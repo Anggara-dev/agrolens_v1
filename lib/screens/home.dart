@@ -41,12 +41,14 @@ class HomePage extends StatelessWidget {
             final st = _status(app.latest);
             final last = app.latest;
             return ListView(padding: EdgeInsets.zero, children: [
-              Stack(children: [
-                Container(
-                  height: 330,
-                  decoration: const BoxDecoration(color: kOlive, borderRadius: BorderRadius.vertical(bottom: Radius.circular(44))),
-                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
-                  child: SafeArea(
+              // Header tidak lagi memakai tinggi tetap (330) + kartu di top:215, karena
+              // itu membuat kartu menimpa baris suhu/jam dan bisa overflow di layar kecil
+              // atau saat font diperbesar. Sekarang tinggi header mengikuti isinya.
+              Container(
+                color: kOlive,
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+                child: SafeArea(
+                    bottom: false,
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                         GestureDetector(
@@ -58,10 +60,11 @@ class HomePage extends StatelessWidget {
                         ),
                         GestureDetector(onTap: () => tabIndex.value = 4, child: ClipOval(child: Image.asset('assets/images/avatar.png', width: 52, height: 52, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const CircleAvatar(radius: 26, backgroundColor: Colors.white24, child: Icon(Icons.agriculture, color: Colors.white))))),
                       ]),
-                      const SizedBox(height: 16),
-                      Text('Hi, $_greet ${app.name}!', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 18),
+                      Text('Hi, $_greet ${app.name}!', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 8),
-                      const Row(children: [Icon(Icons.location_on_outlined, color: Colors.white), SizedBox(width: 6), Text('Wajo, Sulawesi Selatan', style: TextStyle(color: Colors.white, fontSize: 16))]),
+                      const Row(children: [Icon(Icons.location_on_outlined, color: Colors.white), SizedBox(width: 6), Flexible(child: Text('Wajo, Sulawesi Selatan', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white, fontSize: 16)))]),
+                      const SizedBox(height: 4),
                       Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                         Text(app.temp(s.temp), style: const TextStyle(color: Colors.white, fontSize: 60, fontWeight: FontWeight.w300)),
                         const SizedBox(width: 8),
@@ -80,9 +83,16 @@ class HomePage extends StatelessWidget {
                       ]),
                     ]),
                   ),
+              ),
+              // Strip olive di belakang kartu: memberi efek kartu "menumpuk" di header
+              // dengan jarak yang konsisten, tanpa angka posisi tetap.
+              Stack(children: [
+                Positioned(
+                  top: 0, left: 0, right: 0, height: 90,
+                  child: const DecoratedBox(decoration: BoxDecoration(color: kOlive, borderRadius: BorderRadius.vertical(bottom: Radius.circular(44)))),
                 ),
                 Padding(
-                  padding: const EdgeInsets.only(top: 215),
+                  padding: EdgeInsets.zero,
                   child: cardBox(
                     Column(children: [
                       Row(children: [
@@ -101,6 +111,7 @@ class HomePage extends StatelessWidget {
                         _metric(Icons.science_outlined, app.sv('ph', s.ph), 'pH\ntanah'),
                         _metric(Icons.waves, app.sv('soil', s.soil), 'Kelembapan\ntanah'),
                       ]),
+                      const SizedBox(height: 6),
                       SizedBox(
                         height: 96, width: double.infinity,
                         child: Stack(children: [
@@ -115,7 +126,7 @@ class HomePage extends StatelessWidget {
                   ),
                 ),
               ]),
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
               Container(
                 margin: const EdgeInsets.fromLTRB(20, 0, 20, 0),
                 padding: const EdgeInsets.all(14),
@@ -137,18 +148,19 @@ class HomePage extends StatelessWidget {
                     decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(26)),
                     child: Column(children: [
                       Container(width: 100, height: 100, decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF3D7A2A), Color(0xFF16361F)])), child: const Center(child: Text('🌾', style: TextStyle(fontSize: 52)))),
-                      const SizedBox(height: 10),
-                      const Text('Kondisi Padi', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: kDark)),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 14),
+                      const FittedBox(fit: BoxFit.scaleDown, child: Text('Kondisi Padi', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: kDark))),
+                      const SizedBox(height: 12),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 12),
+                        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
                         decoration: BoxDecoration(color: st.bg, borderRadius: BorderRadius.circular(24)),
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [CircleAvatar(radius: 7, backgroundColor: st.dot), const SizedBox(width: 14), Text(st.label, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: st.fg))]),
+                        child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [CircleAvatar(radius: 7, backgroundColor: st.dot), const SizedBox(width: 12), Text(st.label, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: st.fg))])),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 14),
                       Text(st.text, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54, fontSize: 16)),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 16),
                       const Text('Pemeriksaan terakhir', style: TextStyle(color: kGreen)),
+                      const SizedBox(height: 2),
                       Text(last == null ? '-' : '${fmtDate(last.time)}, ${fmtHm(last.time)}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20, color: kDark)),
                     ]),
                   ),

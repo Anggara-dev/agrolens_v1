@@ -13,34 +13,48 @@ class AccountPage extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(children: [
-            Icon(ic, color: kGreen, size: 30),
+            Container(
+              width: 44, height: 44,
+              decoration: BoxDecoration(color: const Color(0x8CD3EE9E), borderRadius: BorderRadius.circular(14)),
+              child: Icon(ic, color: kGreen, size: 24),
+            ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: kDark)),
-                Text(s, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: kDark)),
+                const SizedBox(height: 2),
+                Text(s, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, height: 1.25, color: Colors.black54)),
               ]),
             ),
             if (badge != null) ...[
               const SizedBox(width: 8),
               ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .36),
+                constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .32),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(color: kChip, borderRadius: BorderRadius.circular(16)),
-                  child: Text(badge, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: kDark)),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(color: kChip, borderRadius: BorderRadius.circular(14)),
+                  child: Text(badge, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, height: 1.2, fontWeight: FontWeight.w600, color: kDark)),
                 ),
               ),
             ],
-            const SizedBox(width: 4),
-            const Icon(Icons.chevron_right),
+            const SizedBox(width: 2),
+            const Icon(Icons.chevron_right, color: Colors.black38),
           ]),
         ),
       );
 
+  /// Garis pemisah antar baris, dimulai sejajar teks (bukan dari tepi kartu).
+  Widget get _div => const Divider(height: 1, thickness: 1, indent: 74, endIndent: 16, color: Color(0xFFEAF0E0));
+
   Widget group(String title, List<Widget> c) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Padding(padding: const EdgeInsets.fromLTRB(22, 16, 22, 8), child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: kDark))),
-        cardBox(Column(children: c), padding: const EdgeInsets.symmetric(vertical: 6)),
+        Padding(padding: const EdgeInsets.fromLTRB(24, 20, 24, 10), child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: kDark))),
+        cardBox(
+          Column(children: [
+            for (var i = 0; i < c.length; i++) ...[if (i > 0) _div, c[i]],
+          ]),
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          margin: const EdgeInsets.symmetric(horizontal: 16),
+        ),
       ]);
 
   void _pick(BuildContext c, String title, List<String> opts, String cur, void Function(String) onPick) => showDialog(
@@ -61,22 +75,36 @@ class AccountPage extends StatelessWidget {
       animation: app,
       builder: (_, __) => ListView(padding: EdgeInsets.zero, children: [
         Container(
-          decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFE6F1DA), Color(0xFFEFF6E3)])),
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFE6F1DA), Color(0xFFEFF6E3)]),
+            borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
+          ),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 22),
           child: SafeArea(
+            bottom: false,
             child: Row(children: [
-              CircleAvatar(radius: 52, backgroundColor: Colors.white, child: CircleAvatar(radius: 48, backgroundColor: const Color(0xFFBBD9B0), child: const Icon(Icons.person_outline, size: 46, color: kGreen))),
-              const SizedBox(width: 14),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(app.name, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: kDark)),
-                Text(app.email, style: const TextStyle(color: Colors.black54)),
-              ])),
+              CircleAvatar(radius: 44, backgroundColor: Colors.white, child: CircleAvatar(radius: 40, backgroundColor: const Color(0xFFBBD9B0), child: const Icon(Icons.person_outline, size: 42, color: kGreen))),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(app.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: kDark)),
+                  const SizedBox(height: 2),
+                  Text(app.email, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, color: Colors.black54)),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () => go(context, const ProfilePage()),
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: Colors.white, side: BorderSide.none, minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                    ),
+                    icon: const Icon(Icons.edit_outlined, size: 16, color: kGreen),
+                    label: const Text('Edit Profil', style: TextStyle(fontWeight: FontWeight.bold, color: kDark)),
+                  ),
+                ]),
+              ),
             ]),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(right: 16),
-          child: Align(alignment: Alignment.centerRight, child: OutlinedButton.icon(onPressed: () => go(context, const ProfilePage()), style: OutlinedButton.styleFrom(backgroundColor: Colors.white, side: BorderSide.none, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))), icon: const Icon(Icons.edit_outlined, size: 16, color: kGreen), label: const Text('Edit Profil', style: TextStyle(fontWeight: FontWeight.bold, color: kDark)))),
         ),
         group('Akun Saya', [
           row(context, Icons.person_outline, 'Data Diri', 'Informasi pribadi dan kontak', () => go(context, const ProfilePage())),
@@ -96,15 +124,21 @@ class AccountPage extends StatelessWidget {
           row(context, Icons.eco_outlined, 'Tentang AgroLens', 'Versi aplikasi dan informasi lainnya', () => showAboutDialog(context: context, applicationName: 'AgroLens', applicationVersion: 'v1.2.0', applicationLegalese: 'Monitoring dan deteksi tanaman padi.'), badge: 'v1.2.0'),
         ]),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
-          child: TextButton.icon(
+          padding: const EdgeInsets.fromLTRB(16, 24, 16, 110),
+          child: OutlinedButton.icon(
             onPressed: () {
               app.logout();
               tabIndex.value = 0;
               toLogin(context);
             },
-            icon: const Icon(Icons.logout, color: Colors.red),
-            label: const Text('Keluar', style: TextStyle(color: Colors.red)),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+              backgroundColor: const Color(0xFFFDECEC),
+              side: BorderSide.none,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+            ),
+            icon: const Icon(Icons.logout, color: Color(0xFFD32F2F)),
+            label: const Text('Keluar', style: TextStyle(color: Color(0xFFD32F2F), fontWeight: FontWeight.w800, fontSize: 16)),
           ),
         ),
       ]),

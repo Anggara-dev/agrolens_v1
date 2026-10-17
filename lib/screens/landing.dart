@@ -35,11 +35,16 @@ class _LandingPageState extends State<LandingPage> {
         onTap: () => setState(() => step = 1),
         child: _ring(Container(
           decoration: BoxDecoration(color: const Color(0xFFC8DBA0), borderRadius: BorderRadius.circular(40)),
-          child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Text('Mulai Sekarang', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500)),
-            SizedBox(width: 28),
-            Icon(Icons.keyboard_double_arrow_right),
-          ]),
+          child: const Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text('Mulai Sekarang', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500)),
+                SizedBox(width: 24),
+                Icon(Icons.keyboard_double_arrow_right),
+              ]),
+            ),
+          ),
         )),
       );
 
@@ -47,7 +52,7 @@ class _LandingPageState extends State<LandingPage> {
         const thumb = 58.0;
         final max = c.maxWidth - 10 - thumb;
         return _ring(Stack(alignment: Alignment.centerLeft, children: [
-          const Center(child: Text('Mulai Sekarang', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500))),
+          Center(child: Opacity(opacity: (1 - dx / max * 1.4).clamp(0.0, 1.0).toDouble(), child: const Text('Mulai Sekarang', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500)))),
           Align(
             alignment: Alignment.centerRight,
             child: Container(width: thumb, height: thumb, decoration: const BoxDecoration(color: Color(0xFFD9D9D9), shape: BoxShape.circle), child: const Icon(Icons.check)),
@@ -55,8 +60,15 @@ class _LandingPageState extends State<LandingPage> {
           Positioned(
             left: dx,
             child: GestureDetector(
-              onHorizontalDragUpdate: (d) => setState(() => dx = (dx + d.delta.dx).clamp(0.0, max).toDouble()),
+              onHorizontalDragUpdate: (d) {
+                if (done) return;
+                setState(() => dx = (dx + d.delta.dx).clamp(0.0, max).toDouble());
+              },
+              onHorizontalDragCancel: () {
+                if (!done) setState(() => dx = 0);
+              },
               onHorizontalDragEnd: (_) {
+                if (done) return;
                 if (dx > max * .8) {
                   setState(() => dx = max);
                   _finish();
@@ -92,9 +104,9 @@ class _LandingPageState extends State<LandingPage> {
                       ]),
                     ),
                   ]),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 18),
                   const Text('Lihat Kondisinya', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 6),
                   const FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('Pahami Masalahnya, Jaga Padinya.', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700))),
                 ]),
               ),
