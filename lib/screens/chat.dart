@@ -1,0 +1,133 @@
+import 'package:flutter/material.dart';
+import '../data.dart';
+import '../state.dart';
+import 'common.dart';
+import 'done.dart';
+
+class ChatPage extends StatefulWidget {
+  final ScanResult ctx;
+  final ChatThread? thread; // jika dari tab Chat: lanjutkan percakapan lama
+  const ChatPage({super.key, required this.ctx, this.thread});
+  @override
+  State<ChatPage> createState() => _ChatPageState();
+}
+
+class _ChatPageState extends State<ChatPage> {
+  late final ChatThread t;
+  final ctrl = TextEditingController();
+  final scroll = ScrollController();
+  bool loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final first = widget.ctx.maturity >= 50 ? 'Mengapa padi ini sudah menguning?' : 'Bagaimana kondisi padi ini?';
+    t = widget.thread ?? ChatThread(DateTime.now().microsecondsSinceEpoch.toString(), first, DateTime.now(), [(true, first)]);
+    if (widget.thread != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => app.update(() => t.unread = false));
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) => app.saveThread(t));
+      _reply(first);
+    }
+  }
+
+  @override
+  void dispose() {
+    ctrl.dispose();
+    scroll.dispose();
+    super.dispose();
+  }
+
+  void _down() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (scroll.hasClients) scroll.animateTo(scroll.position.maxScrollExtent, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+      });
+
+  Future<void> _reply(String q) async {
+    setState(() => loading = true);
+    final a = await chatService.ask(q, widget.ctx);
+    if (!mounted) return;
+    app.update(() => t.msgs.add((false, a)));
+    setState(() => loading = false);
+    _down();
+  }
+
+  void send(String q) {
+    if (q.trim().isEmpty || loading) return;
+    ctrl.clear();
+    app.update(() => t.msgs.add((true, q.trim())));
+    setState(() {});
+    _down();
+    _reply(q);
+  }
+
+  Widget _bubble((bool, String) m) {
+    final user = m.$1;
+    final bubble = Container(
+      constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * (user ? .78 : .72)),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(color: user ? const Color(0xFFDDE8F5) : Colors.white, borderRadius: BorderRadius.circular(24), boxShadow: user ? null : const [BoxShadow(color: Color(0x14000000), blurRadius: 8, offset: Offset(0, 2))]),
+      child: Text(m.$2, style: const TextStyle(fontSize: 15, height: 1.5, color: Color(0xFF1F2E1F))),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: user
+          ? Align(alignment: Alignment.centerRight, child: bubble)
+          : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const CircleAvatar(radius: 20, backgroundColor: Color(0xFFEAF1EA), child: Text('🌱', style: TextStyle(fontSize: 18))),
+              const SizedBox(width: 8),
+              Flexible(child: bubble),
+            ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: SafeArea(
+          child: Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
+              child: Row(children: [
+                IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.chevron_left, color: kGreen, size: 30)),
+                const Expanded(child: Text('Ask AgroLens', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: kDark))),
+                GestureDetector(
+                  onTap: () => Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const DonePage()), (r) => r.isFirst),
+                  child: pill('Selesai', bg: const Color(0xFFEAF1EA), fg: kGreen, size: 15),
+                ),
+              ]),
+            ),
+            cardBox(Row(children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: SizedBox(width: 56, height: 56, child: AppImage('rice_close', fallback: Container(color: const Color(0xFF8A6A2A), child: const Icon(Icons.grass, color: Colors.amber)))),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Padi · fase ${widget.ctx.phase.toLowerCase()}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                Text('Hasil scan terbaru · Kesehatan ${widget.ctx.health}% · ${widget.ctx.pest ? "ada hama" : "tanpa hama"}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+              ])),
+            ]), padding: const EdgeInsets.all(12)),
+            Expanded(
+              child: ListView(controller: scroll, padding: const EdgeInsets.all(16), children: [
+                for (final m in t.msgs) _bubble(m),
+                if (loading) const Padding(padding: EdgeInsets.all(8), child: Text('AgroLens sedang mengetik…', style: TextStyle(color: Colors.black54))),
+              ]),
+            ),
+            SizedBox(
+              height: 52,
+              child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
+                for (final q in ['Kapan waktu panen?', 'Perlu pengairan?', 'Ada risiko hama?'])
+                  Padding(padding: const EdgeInsets.only(right: 8), child: ActionChip(label: Text(q), backgroundColor: Colors.white, side: BorderSide.none, onPressed: () => send(q))),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(children: [
+                Expanded(child: TextField(controller: ctrl, onSubmitted: send, decoration: InputDecoration(hintText: 'Tulis pertanyaan...', filled: true, fillColor: Colors.white, contentPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18), border: OutlineInputBorder(borderRadius: BorderRadius.circular(32), borderSide: BorderSide.none)))),
+                const SizedBox(width: 10),
+                CircleAvatar(radius: 30, backgroundColor: const Color(0xFF2E5E48), child: IconButton(onPressed: () => send(ctrl.text), icon: const Icon(Icons.send, color: Colors.white))),
+              ]),
+            ),
+          ]),
+        ),
+      );
+}

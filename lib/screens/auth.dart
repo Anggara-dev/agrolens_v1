@@ -1,0 +1,448 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'package:flutter/material.dart';
+import '../state.dart';
+import 'common.dart';
+import 'shell.dart';
+
+// ---------- util navigasi ----------
+void _toShell(BuildContext c) => Navigator.pushAndRemoveUntil(c, MaterialPageRoute(builder: (_) => const Shell()), (r) => false);
+void toLogin(BuildContext c) => Navigator.pushAndRemoveUntil(c, MaterialPageRoute(builder: (_) => const LoginPage()), (r) => false);
+void _toRegister(BuildContext c) => Navigator.pushAndRemoveUntil(c, MaterialPageRoute(builder: (_) => const RegisterPage()), (r) => false);
+void _snack(BuildContext c, String t, {int sec = 4}) => ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(t), duration: Duration(seconds: sec)));
+final _emailRe = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
+// ---------- komponen ----------
+class AuthScaffold extends StatelessWidget {
+  final Widget card;
+  final bool chips, logo;
+  const AuthScaffold({super.key, required this.card, this.chips = true, this.logo = true});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: Stack(fit: StackFit.expand, children: [
+          gradientBox(const [Color(0xFFB4CC85), Color(0xFFC3D898), Color(0xFF9CB86A)]),
+          LandingArt(faded: true, chips: chips),
+          SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  if (logo) Padding(padding: const EdgeInsets.only(bottom: 26), child: Opacity(opacity: .75, child: Image.asset('assets/images/logo.png', width: 270, errorBuilder: (_, __, ___) => const Text('AgroLens', style: TextStyle(fontSize: 36, fontWeight: FontWeight.w900, color: Color(0xFF8DA84F)))))),
+                  card,
+                ]),
+              ),
+            ),
+          ),
+        ]),
+      );
+}
+
+class AuthCard extends StatelessWidget {
+  final List<Widget> children;
+  const AuthCard(this.children, {super.key});
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.symmetric(horizontal: 22),
+        padding: const EdgeInsets.fromLTRB(24, 26, 24, 22),
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(.93),
+          borderRadius: BorderRadius.circular(36),
+          boxShadow: const [BoxShadow(color: Color(0x66507A3A), offset: Offset(0, 6))],
+        ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: children),
+      );
+}
+
+Widget authTitle(String t, String s) => Column(children: [
+      Text(t, textAlign: TextAlign.center, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Color(0xFF16361F))),
+      const SizedBox(height: 6),
+      Text(s, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54, fontSize: 14)),
+      const SizedBox(height: 20),
+    ]);
+
+class AuthField extends StatelessWidget {
+  final String label, hint;
+  final IconData icon;
+  final TextEditingController ctrl;
+  final bool obscure;
+  final TextInputType? type;
+  final Widget? suffix;
+  final ValueChanged<String>? onChanged;
+  const AuthField(this.label, this.hint, this.icon, this.ctrl, {super.key, this.obscure = false, this.type, this.suffix, this.onChanged});
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF16361F)))),
+          TextField(
+            controller: ctrl, obscureText: obscure, keyboardType: type, onChanged: onChanged,
+            decoration: InputDecoration(
+              hintText: hint, hintStyle: const TextStyle(color: Colors.black38),
+              prefixIcon: Icon(icon, color: const Color(0xFF16361F)), suffixIcon: suffix,
+              filled: true, fillColor: Colors.white, contentPadding: const EdgeInsets.symmetric(vertical: 18),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: const BorderSide(color: Color(0xFFDDE8C8))),
+              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: const BorderSide(color: kGreen, width: 1.5)),
+            ),
+          ),
+        ]),
+      );
+}
+
+class DarkButton extends StatelessWidget {
+  final String text;
+  final IconData? icon;
+  final VoidCallback onTap;
+  const DarkButton(this.text, this.onTap, {super.key, this.icon});
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          height: 58, width: double.infinity, alignment: Alignment.center,
+          decoration: BoxDecoration(color: const Color(0xFF1E4D2B), borderRadius: BorderRadius.circular(20), boxShadow: const [BoxShadow(color: Color(0x66000000), offset: Offset(0, 4))]),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Text(text, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 17)),
+            if (icon != null) ...[const SizedBox(width: 12), Icon(icon, color: Colors.white, size: 22)],
+          ]),
+        ),
+      );
+}
+
+class GoogleButton extends StatelessWidget {
+  final String text;
+  final VoidCallback onTap;
+  const GoogleButton(this.text, this.onTap, {super.key});
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          height: 56, width: double.infinity,
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFDDE8C8))),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            const Text('G', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Color(0xFF4285F4))),
+            const SizedBox(width: 30),
+            Text(text, style: const TextStyle(fontSize: 15, color: Color(0xFF16361F))),
+          ]),
+        ),
+      );
+}
+
+Widget orDivider() => const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: Text('ATAU', style: TextStyle(color: Colors.black45, fontWeight: FontWeight.w700, fontSize: 12)));
+Widget errText(String? e) => e == null ? const SizedBox(height: 4) : Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(e, style: const TextStyle(color: Colors.red, fontSize: 13)));
+
+void _google(BuildContext c) {
+  app.googleSignIn();
+  _snack(c, 'Simulasi Google: akun lokal dibuat (belum terhubung ke Google Sign-In).');
+  _toShell(c);
+}
+
+// ---------- Login ----------
+class LoginPage extends StatefulWidget {
+  const LoginPage({super.key});
+  @override
+  State<LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends State<LoginPage> {
+  final id = TextEditingController(), pw = TextEditingController();
+  String? err;
+  @override
+  void dispose() {
+    id.dispose();
+    pw.dispose();
+    super.dispose();
+  }
+
+  void submit() {
+    if (id.text.trim().isEmpty || pw.text.isEmpty) return setState(() => err = 'Isi email/no. ponsel dan kata sandi.');
+    final e = app.login(id.text, pw.text);
+    if (e != null) return setState(() => err = e);
+    _toShell(context);
+  }
+
+  @override
+  Widget build(BuildContext context) => AuthScaffold(
+        card: AuthCard([
+          authTitle('Selamat Datang Kembali', 'Lanjutkan pemantauan kondisi padi Anda.'),
+          AuthField('Email / No. Ponsel', 'Masukkan akun Anda', Icons.person_outline, id, type: TextInputType.emailAddress),
+          AuthField('Kata Sandi', '••••••••', Icons.lock_outline, pw, obscure: true),
+          Align(alignment: Alignment.centerRight, child: GestureDetector(onTap: () => go(context, const ForgotPage()), child: const Text('Lupa Kata Sandi?', style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF16361F))))),
+          const SizedBox(height: 10),
+          errText(err),
+          DarkButton('Masuk', submit, icon: Icons.arrow_forward),
+          orDivider(),
+          GoogleButton('Masuk dengan Google', () => _google(context)),
+          const SizedBox(height: 16),
+          GestureDetector(onTap: () => _toRegister(context), child: const Text('Belum punya akun? Daftar sekarang', style: TextStyle(color: Color(0xFF16361F)))),
+          const SizedBox(height: 6),
+          const Text('Demo: 404notfound@gmail.com / agrolens123', style: TextStyle(fontSize: 11, color: Colors.black38)),
+        ]),
+      );
+}
+
+// ---------- Daftar ----------
+class RegisterPage extends StatefulWidget {
+  const RegisterPage({super.key});
+  @override
+  State<RegisterPage> createState() => _RegisterPageState();
+}
+
+class _RegisterPageState extends State<RegisterPage> {
+  final n = TextEditingController(), e = TextEditingController(), p = TextEditingController(), p2 = TextEditingController();
+  String? err;
+  @override
+  void dispose() {
+    for (final c in [n, e, p, p2]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void submit() {
+    if (n.text.trim().isEmpty) return setState(() => err = 'Nama lengkap wajib diisi.');
+    if (!_emailRe.hasMatch(e.text.trim())) return setState(() => err = 'Format email tidak valid.');
+    if (app.userExists(e.text)) return setState(() => err = 'Email sudah terdaftar.');
+    if (p.text.length < 8) return setState(() => err = 'Kata sandi minimal 8 karakter.');
+    if (p.text != p2.text) return setState(() => err = 'Konfirmasi kata sandi tidak sama.');
+    final name = n.text, email = e.text, pass = p.text;
+    go(context, VerifyPage(email: email.trim(), onVerified: (ctx) {
+      app.register(name, email, pass);
+      _toShell(ctx);
+    }));
+  }
+
+  @override
+  Widget build(BuildContext context) => AuthScaffold(
+        card: AuthCard([
+          authTitle('Daftar Akun Baru', 'Bergabunglah untuk menjaga kesehatan\npadi dan lahan Anda.'),
+          AuthField('Nama Lengkap', 'Masukkan nama lengkap', Icons.person_outline, n),
+          AuthField('Email', 'contoh@email.com', Icons.mail_outline, e, type: TextInputType.emailAddress),
+          AuthField('Kata Sandi', '••••••••', Icons.lock_outline, p, obscure: true),
+          AuthField('Konfirmasi Kata Sandi', '••••••••', Icons.lock_outline, p2, obscure: true),
+          errText(err),
+          DarkButton('Daftar Sekarang', submit),
+          orDivider(),
+          GoogleButton('Daftar dengan Google', () => _google(context)),
+          const SizedBox(height: 16),
+          GestureDetector(onTap: () => toLogin(context), child: const Text('Sudah punya akun? Masuk di sini', style: TextStyle(color: Color(0xFF16361F)))),
+        ]),
+        chips: false,
+      );
+}
+
+// ---------- Lupa Kata Sandi ----------
+class ForgotPage extends StatefulWidget {
+  const ForgotPage({super.key});
+  @override
+  State<ForgotPage> createState() => _ForgotPageState();
+}
+
+class _ForgotPageState extends State<ForgotPage> {
+  final e = TextEditingController();
+  String? err;
+  @override
+  void dispose() {
+    e.dispose();
+    super.dispose();
+  }
+
+  void submit() {
+    final em = e.text.trim();
+    if (!_emailRe.hasMatch(em)) return setState(() => err = 'Format email tidak valid.');
+    if (!app.userExists(em)) return setState(() => err = 'Email belum terdaftar.');
+    go(context, VerifyPage(email: em, onVerified: (ctx) => Navigator.pushReplacement(ctx, MaterialPageRoute(builder: (_) => NewPasswordPage(email: em)))));
+  }
+
+  @override
+  Widget build(BuildContext context) => AuthScaffold(
+        logo: false,
+        card: AuthCard([
+          Image.asset('assets/images/logo.png', width: 190, errorBuilder: (_, __, ___) => const SizedBox(height: 40)),
+          const SizedBox(height: 8),
+          const Text('AgroLens', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF16361F))),
+          const SizedBox(height: 22),
+          authTitle('Lupa Kata Sandi?', 'Masukkan email Anda yang terdaftar untuk menerima tautan pemulihan kata sandi.'),
+          Align(alignment: Alignment.centerLeft, child: AuthField('ALAMAT EMAIL', 'nama@email.com', Icons.mail_outline, e, type: TextInputType.emailAddress)),
+          errText(err),
+          DarkButton('Kirim Tautan Pemulihan', submit),
+          const SizedBox(height: 22),
+          GestureDetector(onTap: () => toLogin(context), child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.arrow_back, size: 18), SizedBox(width: 8), Text('Kembali ke Masuk')])),
+        ]),
+      );
+}
+
+// ---------- Verifikasi Kode ----------
+class VerifyPage extends StatefulWidget {
+  final String email;
+  final void Function(BuildContext) onVerified;
+  const VerifyPage({super.key, required this.email, required this.onVerified});
+  @override
+  State<VerifyPage> createState() => _VerifyPageState();
+}
+
+class _VerifyPageState extends State<VerifyPage> {
+  String code = '', real = '';
+  int secs = 55;
+  String? err;
+  Timer? t;
+
+  @override
+  void initState() {
+    super.initState();
+    _gen();
+    t = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (secs > 0 && mounted) setState(() => secs--);
+    });
+  }
+
+  @override
+  void dispose() {
+    t?.cancel();
+    super.dispose();
+  }
+
+  void _gen() {
+    real = (100000 + math.Random().nextInt(900000)).toString();
+    // DEMO: tanpa server email, kode ditampilkan di sini. Ganti dengan pengiriman email/OTP (Firebase) kelak.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _snack(context, 'Kode verifikasi (demo): $real', sec: 15);
+    });
+  }
+
+  void _tap(String d) {
+    if (code.length < 6) setState(() { code += d; err = null; });
+  }
+
+  void _verify() {
+    if (code.length < 6) return setState(() => err = 'Masukkan 6 digit kode.');
+    if (code != real) return setState(() { err = 'Kode salah, coba lagi.'; code = ''; });
+    widget.onVerified(context);
+  }
+
+  Widget _key(String d, [String sub = '']) => Expanded(
+        child: GestureDetector(
+          onTap: () => _tap(d),
+          child: Container(
+            height: 76, margin: const EdgeInsets.all(5), alignment: Alignment.center,
+            decoration: BoxDecoration(color: const Color(0xFF2E5E3A).withOpacity(.78), borderRadius: BorderRadius.circular(18)),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(d, style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w600)),
+              if (sub.isNotEmpty) Text(sub, style: const TextStyle(color: Colors.white70, fontSize: 9)),
+            ]),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => AuthScaffold(
+        chips: false,
+        card: Column(mainAxisSize: MainAxisSize.min, children: [
+          AuthCard([
+            authTitle('Verifikasi Kode', 'Masukkan 6-digit kode verifikasi yang telah kami kirimkan ke email Anda.'),
+            Row(children: [
+              for (var i = 0; i < 6; i++)
+                Expanded(
+                  child: Container(
+                    height: 62, margin: const EdgeInsets.symmetric(horizontal: 3), alignment: Alignment.center,
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: i == code.length ? kGreen : Colors.black87, width: i == code.length ? 2 : 1.4)),
+                    child: Text(i < code.length ? code[i] : '', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
+                  ),
+                ),
+            ]),
+            const SizedBox(height: 14),
+            errText(err),
+            const Text('Tidak menerima kode?', style: TextStyle(color: Colors.black54)),
+            GestureDetector(
+              onTap: secs == 0 ? () => setState(() { secs = 55; code = ''; _gen(); }) : null,
+              child: Text(secs == 0 ? 'Kirim ulang kode' : 'Kirim ulang kode (00:${two(secs)})', style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF16361F))),
+            ),
+            const SizedBox(height: 16),
+            DarkButton('Verifikasi', _verify, icon: Icons.check_circle_outline),
+            const SizedBox(height: 12),
+            GestureDetector(
+              onTap: () => Navigator.pop(context),
+              child: Container(height: 50, width: double.infinity, alignment: Alignment.center, decoration: BoxDecoration(color: Colors.white.withOpacity(.7), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFDDE8C8))), child: const Text('Ganti Email')),
+            ),
+          ]),
+          const SizedBox(height: 14),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            child: Column(children: [
+              Row(children: [_key('1'), _key('2', 'ABC'), _key('3', 'DEF')]),
+              Row(children: [_key('4', 'GHI'), _key('5', 'JKL'), _key('6', 'MNO')]),
+              Row(children: [_key('7', 'PQRS'), _key('8', 'TUV'), _key('9', 'WXYZ')]),
+              Row(children: [
+                Expanded(child: Container(height: 76, margin: const EdgeInsets.all(5), decoration: BoxDecoration(color: const Color(0xFF2E5E3A).withOpacity(.3), borderRadius: BorderRadius.circular(18)))),
+                _key('0'),
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () { if (code.isNotEmpty) setState(() => code = code.substring(0, code.length - 1)); },
+                    child: Container(height: 76, margin: const EdgeInsets.all(5), decoration: BoxDecoration(color: const Color(0xFF2E5E3A).withOpacity(.78), borderRadius: BorderRadius.circular(18)), child: const Icon(Icons.backspace_outlined, color: Colors.white)),
+                  ),
+                ),
+              ]),
+            ]),
+          ),
+        ]),
+      );
+}
+
+// ---------- Kata Sandi Baru ----------
+class NewPasswordPage extends StatefulWidget {
+  final String email;
+  const NewPasswordPage({super.key, required this.email});
+  @override
+  State<NewPasswordPage> createState() => _NewPasswordPageState();
+}
+
+class _NewPasswordPageState extends State<NewPasswordPage> {
+  final p = TextEditingController(), p2 = TextEditingController();
+  bool s1 = true, s2 = true;
+  String? err;
+  @override
+  void dispose() {
+    p.dispose();
+    p2.dispose();
+    super.dispose();
+  }
+
+  bool get lenOk => p.text.length >= 8;
+  bool get symOk => RegExp(r'\d').hasMatch(p.text) && RegExp(r'[^A-Za-z0-9]').hasMatch(p.text);
+
+  void save() {
+    if (!lenOk || !symOk) return setState(() => err = 'Kata sandi belum memenuhi syarat.');
+    if (p.text != p2.text) return setState(() => err = 'Konfirmasi kata sandi tidak sama.');
+    app.setPassword(widget.email, p.text);
+    _snack(context, 'Kata sandi berhasil diubah. Silakan masuk.');
+    toLogin(context);
+  }
+
+  Widget _rule(String t, bool ok) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFDDE8C8))),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(ok ? Icons.check_circle : Icons.check_circle_outline, size: 18, color: ok ? kGreen : Colors.black87),
+          const SizedBox(width: 8),
+          Text(t, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) => AuthScaffold(
+        card: AuthCard([
+          Container(width: 100, height: 100, decoration: const BoxDecoration(color: Color(0xFF1E4D2B), shape: BoxShape.circle), child: const Icon(Icons.restart_alt, color: Colors.white, size: 50)),
+          const SizedBox(height: 18),
+          authTitle('Kata Sandi Baru', 'Silakan masukkan kata sandi baru Anda untuk mengamankan akun.'),
+          AuthField('Kata Sandi Baru', 'Min. 8 karakter', Icons.lock_outline, p, obscure: s1, onChanged: (_) => setState(() {}), suffix: IconButton(icon: Icon(s1 ? Icons.visibility_outlined : Icons.visibility_off_outlined), onPressed: () => setState(() => s1 = !s1))),
+          AuthField('Konfirmasi Kata Sandi Baru', 'Ulangi kata sandi', Icons.lock_outline, p2, obscure: s2, suffix: IconButton(icon: Icon(s2 ? Icons.visibility_outlined : Icons.visibility_off_outlined), onPressed: () => setState(() => s2 = !s2))),
+          Align(alignment: Alignment.centerLeft, child: Wrap(spacing: 10, runSpacing: 8, children: [_rule('8+ Karakter', lenOk), _rule('Angka & Simbol', symOk)])),
+          const SizedBox(height: 14),
+          errText(err),
+          DarkButton('Simpan Kata Sandi', save),
+          const SizedBox(height: 18),
+          GestureDetector(
+            onTap: () => showDialog(context: context, builder: (_) => AlertDialog(title: const Text('Support'), content: const Text('Fitur dukungan belum tersambung ke server. Hubungi admin aplikasi Anda.'), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Tutup'))])),
+            child: const Text('Butuh bantuan? Hubungi Support', style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF16361F), fontSize: 13)),
+          ),
+        ]),
+        chips: false,
+      );
+}
