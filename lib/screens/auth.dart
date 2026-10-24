@@ -18,23 +18,45 @@ class AuthScaffold extends StatelessWidget {
   final Widget card;
   final bool logo;
   const AuthScaffold({super.key, required this.card, this.logo = true});
+  /// Isi selalu dimuatkan ke satu layar (diperkecil bila perlu) sehingga tidak perlu di-scroll.
+  /// Scroll hanya aktif saat keyboard terbuka agar kolom isian tidak tertutup keyboard.
   @override
-  Widget build(BuildContext context) => Scaffold(
-        body: Stack(fit: StackFit.expand, children: [
-          gradientBox(const [Color(0xFFB4CC85), Color(0xFFC3D898), Color(0xFF9CB86A)]),
-          const LandingArt(faded: true),
-          SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  if (logo) Padding(padding: const EdgeInsets.only(bottom: 26), child: Opacity(opacity: .75, child: Image.asset('assets/images/logo.png', width: 270, errorBuilder: (_, __, ___) => const Text('AgroLens', style: TextStyle(fontSize: 36, fontWeight: FontWeight.w900, color: Color(0xFF8DA84F)))))),
-                  card,
-                ]),
+  Widget build(BuildContext context) {
+    final kb = MediaQuery.of(context).viewInsets.bottom;
+    return Scaffold(
+      resizeToAvoidBottomInset: false,
+      body: Stack(fit: StackFit.expand, children: [
+        gradientBox(const [Color(0xFFB4CC85), Color(0xFFC3D898), Color(0xFF9CB86A)]),
+        const LandingArt(faded: true),
+        SafeArea(
+          child: LayoutBuilder(
+            builder: (_, c) => SingleChildScrollView(
+              physics: kb > 0 ? const ClampingScrollPhysics() : const NeverScrollableScrollPhysics(),
+              padding: EdgeInsets.only(bottom: kb),
+              child: SizedBox(
+                height: c.maxHeight,
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: SizedBox(
+                      width: c.maxWidth,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          if (logo) Padding(padding: const EdgeInsets.only(bottom: 14), child: Opacity(opacity: .75, child: Image.asset('assets/images/logo.png', width: 200, errorBuilder: (_, __, ___) => const Text('AgroLens', style: TextStyle(fontSize: 32, fontWeight: FontWeight.w900, color: Color(0xFF8DA84F)))))),
+                          card,
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
-        ]),
-      );
+        ),
+      ]),
+    );
+  }
 }
 
 class AuthCard extends StatelessWidget {
@@ -43,7 +65,7 @@ class AuthCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         margin: const EdgeInsets.symmetric(horizontal: 22),
-        padding: const EdgeInsets.fromLTRB(24, 26, 24, 22),
+        padding: const EdgeInsets.fromLTRB(24, 22, 24, 18),
         decoration: BoxDecoration(
           color: Colors.white.withOpacity(.93),
           borderRadius: BorderRadius.circular(36),
@@ -57,7 +79,7 @@ Widget authTitle(String t, String s) => Column(children: [
       Text(t, textAlign: TextAlign.center, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Color(0xFF16361F))),
       const SizedBox(height: 6),
       Text(s, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54, fontSize: 14)),
-      const SizedBox(height: 20),
+      const SizedBox(height: 14),
     ]);
 
 class AuthField extends StatelessWidget {
@@ -71,7 +93,7 @@ class AuthField extends StatelessWidget {
   const AuthField(this.label, this.hint, this.icon, this.ctrl, {super.key, this.obscure = false, this.type, this.suffix, this.onChanged});
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.only(bottom: 10),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF16361F)))),
           TextField(
@@ -79,7 +101,7 @@ class AuthField extends StatelessWidget {
             decoration: InputDecoration(
               hintText: hint, hintStyle: const TextStyle(color: Colors.black38),
               prefixIcon: Icon(icon, color: const Color(0xFF16361F)), suffixIcon: suffix,
-              filled: true, fillColor: Colors.white, contentPadding: const EdgeInsets.symmetric(vertical: 18),
+              filled: true, fillColor: Colors.white, contentPadding: const EdgeInsets.symmetric(vertical: 15),
               enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: const BorderSide(color: Color(0xFFDDE8C8))),
               focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: const BorderSide(color: kGreen, width: 1.5)),
             ),
@@ -97,7 +119,7 @@ class DarkButton extends StatelessWidget {
   Widget build(BuildContext context) => GestureDetector(
         onTap: onTap,
         child: Container(
-          height: 58, width: double.infinity, alignment: Alignment.center,
+          height: 52, width: double.infinity, alignment: Alignment.center,
           decoration: BoxDecoration(color: const Color(0xFF1E4D2B), borderRadius: BorderRadius.circular(20), boxShadow: const [BoxShadow(color: Color(0x66000000), offset: Offset(0, 4))]),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Text(text, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 17)),
@@ -115,7 +137,7 @@ class GoogleButton extends StatelessWidget {
   Widget build(BuildContext context) => GestureDetector(
         onTap: onTap,
         child: Container(
-          height: 56, width: double.infinity,
+          height: 50, width: double.infinity,
           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFDDE8C8))),
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             const Text('G', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Color(0xFF4285F4))),
@@ -126,7 +148,7 @@ class GoogleButton extends StatelessWidget {
       );
 }
 
-Widget orDivider() => const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: Text('ATAU', style: TextStyle(color: Colors.black45, fontWeight: FontWeight.w700, fontSize: 12)));
+Widget orDivider() => const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('ATAU', style: TextStyle(color: Colors.black45, fontWeight: FontWeight.w700, fontSize: 12)));
 Widget errText(String? e) => e == null ? const SizedBox(height: 4) : Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(e, style: const TextStyle(color: Colors.red, fontSize: 13)));
 
 bool _googleBusy = false;
@@ -181,12 +203,12 @@ class _LoginPageState extends State<LoginPage> {
           AuthField(useFirebase ? 'Email' : 'Email / No. Ponsel', useFirebase ? 'nama@email.com' : 'Masukkan akun Anda', Icons.person_outline, id, type: TextInputType.emailAddress),
           AuthField('Kata Sandi', '••••••••', Icons.lock_outline, pw, obscure: true),
           Align(alignment: Alignment.centerRight, child: GestureDetector(onTap: () => go(context, const ForgotPage()), child: const Text('Lupa Kata Sandi?', style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF16361F))))),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           errText(err),
           DarkButton(busy ? 'Memproses…' : 'Masuk', submit, icon: Icons.arrow_forward),
           orDivider(),
           GoogleButton('Masuk dengan Google', () => _google(context)),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           GestureDetector(onTap: () => _toRegister(context), child: const Text('Belum punya akun? Daftar sekarang', style: TextStyle(color: Color(0xFF16361F)))),
           if (!useFirebase) ...[
             const SizedBox(height: 6),
@@ -254,7 +276,7 @@ class _RegisterPageState extends State<RegisterPage> {
           DarkButton(busy ? 'Memproses…' : 'Daftar Sekarang', submit),
           orDivider(),
           GoogleButton('Daftar dengan Google', () => _google(context)),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           GestureDetector(onTap: () => toLogin(context), child: const Text('Sudah punya akun? Masuk di sini', style: TextStyle(color: Color(0xFF16361F)))),
         ]),
       );
