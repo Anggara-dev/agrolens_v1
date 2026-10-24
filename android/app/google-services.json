@@ -13,7 +13,20 @@
           "package_name": "com.kelompok404.agrolens"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "1040453114507-8t242ntqsodhmpekbnbo5nj7ubmpbqod.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.kelompok404.agrolens",
+            "certificate_hash": "07a397b4b3d0b0353922bacaca68e9a84a4e973f"
+          }
+        },
+        {
+          "client_id": "1040453114507-2b4j6lqcibjltosq34ghqbil4fpmvqha.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyDx6gHDHM_nQPdlAEI46HXti5A-HYYdKNA"
@@ -21,7 +34,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1040453114507-2b4j6lqcibjltosq34ghqbil4fpmvqha.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

@@ -67,7 +67,18 @@ devices/agrolens-01/latest = { "temp": 28, "hum": 74, "ph": 5.2, "soil": 62 }
 
 Kalau `ts` tidak diisi, aplikasi memakai waktu data diterima. Data tampil sebagai terkini selama 60 detik, lalu berubah menjadi "belum diperbarui". Ubah salah satu nilai di Console untuk mengirim pembacaan baru. Nilai pH 5,2 di contoh ini akan memicu notifikasi "di bawah batas ideal".
 
-## Yang belum diaktifkan
+## Masuk dengan Google
 
-- **Masuk dengan Google:** butuh paket `google_sign_in` dan SHA-1 keystore di Project settings.
+Kode memakai `google_sign_in` 7 + `FirebaseAuth.signInWithCredential`. Client ID dibaca otomatis dari `google-services.json` (`default_web_client_id`). Agar berfungsi:
+
+1. **Authentication → Sign-in method → Add new provider → Google**, aktifkan, isi *support email*, lalu Save.
+2. **Project settings → Your apps → Android (com.kelompok404.agrolens) → Add fingerprint**, lalu tambahkan SHA-1 dan SHA-256 dari keystore yang dipakai untuk build. Untuk debug keystore, ambil dengan:
+   ```bash
+   keytool -list -v -keystore "%USERPROFILE%\.android\debug.keystore" -alias androiddebugkey -storepass android -keypass android
+   ```
+   Build rilis (APK atau Play Store) memakai keystore lain, jadi SHA-1 keystore rilis juga harus ditambahkan.
+3. Unduh ulang `google-services.json` atau jalankan ulang `flutterfire configure`. File baru harus berisi `oauth_client` dengan `client_type: 3`; kalau tidak ada, login Google gagal dengan pesan "belum dikonfigurasi".
+
+## Belum dikonfigurasi
+
 - **iOS dan web:** jalankan ulang `flutterfire configure --platforms=android,ios,web` jika diperlukan.

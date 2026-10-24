@@ -129,10 +129,16 @@ class GoogleButton extends StatelessWidget {
 Widget orDivider() => const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: Text('ATAU', style: TextStyle(color: Colors.black45, fontWeight: FontWeight.w700, fontSize: 12)));
 Widget errText(String? e) => e == null ? const SizedBox(height: 4) : Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(e, style: const TextStyle(color: Colors.red, fontSize: 13)));
 
-void _google(BuildContext c) {
-  if (useFirebase) return _snack(c, 'Masuk dengan Google belum diaktifkan. Gunakan email dan kata sandi.');
-  app.googleSignIn();
-  _snack(c, 'Simulasi Google: akun lokal dibuat (belum terhubung ke Google Sign-In).');
+bool _googleBusy = false;
+
+Future<void> _google(BuildContext c) async {
+  if (_googleBusy) return;
+  _googleBusy = true;
+  final err = await app.googleSignIn();
+  _googleBusy = false;
+  if (!c.mounted) return;
+  if (err != null) return _snack(c, err, sec: 6);
+  if (!useFirebase) _snack(c, 'Simulasi Google: akun lokal dibuat (versi web).');
   _toShell(c);
 }
 

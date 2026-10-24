@@ -372,13 +372,25 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// Masuk Google hanya simulasi lokal; versi Firebase perlu paket google_sign_in + SHA-1.
-  void googleSignIn() {
+  /// Android: Google Sign-In + Firebase Auth. Web: akun Google simulasi lokal. null = berhasil.
+  Future<String?> googleSignIn() async {
+    if (useFirebase) {
+      try {
+        final u = (await signInWithGoogle()).user!;
+        _clearUserData();
+        await _attach(u.uid, u.displayName, u.email);
+        update(() => loggedIn = true);
+        return null;
+      } catch (e) {
+        return authMessage(e);
+      }
+    }
     const g = {'name': 'Pengguna Google', 'email': 'pengguna.google@gmail.com', 'phone': '', 'pass': ''};
     update(() {
       if (!userExists(g['email']!)) users.add(Map<String, String>.from(g));
       _signIn(g);
     });
+    return null;
   }
 
   void setPassword(String e, String pass) => update(() {
@@ -429,6 +441,7 @@ class AppState extends ChangeNotifier {
       _sync?.cancel();
       await _pushNow().timeout(const Duration(seconds: 5), onTimeout: () {}); // kirim perubahan terakhir
       await fbAuth.signOut().catchError((_) {});
+      await signOutGoogle();
       _clearUserData();
     }
     update(() => loggedIn = false);

@@ -13,6 +13,7 @@ import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'data.dart';
 
 /// Android memakai Firebase; web (pratinjau) memakai akun & data lokal.
@@ -109,6 +110,15 @@ class FirebaseSensorService extends SensorService {
 
 /// Pesan error Firebase Auth dalam Bahasa Indonesia.
 String authMessage(Object e) {
+  if (e is GoogleSignInException) {
+    return switch (e.code) {
+      GoogleSignInExceptionCode.canceled || GoogleSignInExceptionCode.interrupted => 'Masuk dengan Google dibatalkan.',
+      GoogleSignInExceptionCode.clientConfigurationError || GoogleSignInExceptionCode.providerConfigurationError =>
+        'Masuk dengan Google belum dikonfigurasi: tambahkan SHA-1 di Firebase lalu perbarui google-services.json.',
+      GoogleSignInExceptionCode.uiUnavailable => 'Akun Google tidak bisa dipilih di perangkat ini. Pastikan ada akun Google di HP.',
+      _ => 'Masuk dengan Google gagal. Coba lagi.',
+    };
+  }
   if (e is! FirebaseAuthException) return 'Terjadi kesalahan. Periksa koneksi internet lalu coba lagi.';
   return switch (e.code) {
     'invalid-email' => 'Format email tidak valid.',
@@ -119,9 +129,33 @@ String authMessage(Object e) {
     'too-many-requests' => 'Terlalu banyak percobaan. Coba lagi beberapa saat lagi.',
     'network-request-failed' => 'Tidak ada koneksi internet.',
     'requires-recent-login' => 'Silakan keluar lalu masuk lagi untuk mengubah data ini.',
-    'operation-not-allowed' => 'Metode masuk Email/Password belum diaktifkan di Firebase Console.',
+    'operation-not-allowed' => 'Metode masuk ini belum diaktifkan di Firebase Console (Authentication → Sign-in method).',
+    'account-exists-with-different-credential' => 'Email ini sudah terdaftar dengan metode lain. Masuk memakai email dan kata sandi.',
     _ => 'Gagal (${e.code}). Coba lagi.',
   };
+}
+
+bool _googleReady = false;
+
+/// Masuk dengan Google lalu menukar idToken menjadi sesi Firebase.
+/// Client ID dibaca otomatis dari google-services.json (default_web_client_id).
+Future<UserCredential> signInWithGoogle() async {
+  final g = GoogleSignIn.instance;
+  if (!_googleReady) {
+    await g.initialize();
+    _googleReady = true;
+  }
+  final acc = await g.authenticate();
+  final idToken = acc.authentication.idToken;
+  if (idToken == null) {
+    throw const GoogleSignInException(code: GoogleSignInExceptionCode.clientConfigurationError, description: 'idToken kosong');
+  }
+  return fbAuth.signInWithCredential(GoogleAuthProvider.credential(idToken: idToken));
+}
+
+/// Keluar juga dari akun Google agar saat masuk lagi pengguna bisa memilih akun.
+Future<void> signOutGoogle() async {
+  if (_googleReady) await GoogleSignIn.instance.signOut().catchError((_) {});
 }
 
 /// Data milik pengguna di users/{uid}.
