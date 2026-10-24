@@ -88,7 +88,7 @@ class _MonitorPageState extends State<MonitorPage> {
             final ek = envKeys[env];
             final envOn = app.sensorOn(ek);
             final envNow = !envOn ? '–' : [app.temp(d.temp), '${d.soil.round()}%', d.ph.toStringAsFixed(1)][env];
-            final pts = [for (final e in sensorLog) e.$2.of(ek)];
+            final pts = [for (final e in sensorLog) e.$1.of(ek)];
             final trend = pts.length < 2 ? '' : ((pts.last - pts.first).abs() < (ek == 'ph' ? .15 : 1.5) ? 'stabil' : (pts.last > pts.first ? 'naik' : 'turun'));
             final days = app.daysSincePlanting;
             final t = sensorTime.value;
@@ -124,7 +124,7 @@ class _MonitorPageState extends State<MonitorPage> {
                 ),
               ]),
               const SizedBox(height: 14),
-              if (off.isNotEmpty)
+              if (off.isNotEmpty || !app.iotOnline)
                 cardBox(Row(children: [
                   const CircleAvatar(backgroundColor: Color(0xFFFBDADA), child: Icon(Icons.wifi_off, color: Color(0xFFB02A2A))),
                   const SizedBox(width: 12),
@@ -168,7 +168,7 @@ class _MonitorPageState extends State<MonitorPage> {
                   height: 120, width: double.infinity,
                   child: pts.length < 2 ? const Center(child: Text('Mengumpulkan data sensor…', style: TextStyle(color: Colors.black54))) : CustomPaint(painter: _LinePainter(pts)),
                 ),
-                if (sensorLog.length >= 2) Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(fmtHm(sensorLog.first.$1)), Text(t == null ? '' : fmtHm(t))]),
+                if (sensorLog.length >= 2) Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(fmtHm(sensorLog.first.$2)), Text(t == null ? '' : fmtHm(t))]),
               ])),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),

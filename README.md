@@ -48,11 +48,14 @@ Setiap sumber data dipisah lewat *interface* di [`lib/data.dart`](lib/data.dart)
 
 | Komponen | Implementasi saat ini | Rencana pengganti |
 |---|---|---|
-| `SensorService` | `MockSensorService`: data simulasi diperbarui setiap 3 detik | Firebase Realtime Database dari ESP32 |
+| `SensorService` | Android: `FirebaseSensorService` membaca `devices/agrolens-01` di Realtime Database (data dari ESP32). Web: `MockSensorService` (simulasi) | — |
 | `ScanService` | `HeuristicScanService`: analisis warna HSV per frame kamera, berjalan di perangkat | Model CNN/YOLO (TFLite) |
 | `PlantHealthModel` | Skor visual dikurangi penalti untuk sensor di luar batas ideal | Model terlatih |
 | `ChatService` | `MockChatService`: jawaban berbasis aturan dan konteks | API LLM melalui backend |
-| Autentikasi | Akun lokal dengan *hash* kata sandi | Firebase Authentication |
+| Autentikasi | Android: Firebase Authentication (Email/Password). Web: akun lokal dengan *hash* kata sandi | Masuk dengan Google |
+| Data pengguna | Android: profil, riwayat, notifikasi, dan chat disinkronkan ke `users/{uid}` (ada cache lokal untuk offline) | — |
+
+Panduan lengkap struktur data, aturan keamanan, akun ESP32, dan cara uji ada di [`docs/firebase.md`](docs/firebase.md).
 
 ---
 
@@ -60,7 +63,9 @@ Setiap sumber data dipisah lewat *interface* di [`lib/data.dart`](lib/data.dart)
 
 ```
 lib/
-├── main.dart              # Entry point, tema, routing awal
+├── main.dart              # Entry point, inisialisasi Firebase, routing awal
+├── cloud.dart             # Firebase: sensor dari Realtime Database, data pengguna, pesan error Auth
+├── firebase_options.dart  # Dibuat FlutterFire CLI
 ├── data.dart              # Model data, batas ideal sensor, service (sensor, CV, PHM, chat)
 ├── state.dart             # AppState: akun, riwayat, notifikasi, perangkat, persistensi lokal
 └── screens/
@@ -116,7 +121,8 @@ lib/
    File APK ada di `build/app/outputs/flutter-apk/app-release.apk`.
 
 ### Catatan penggunaan
-- **Akun demo:** `404notfound@gmail.com` / `agrolens123`. Bisa juga mendaftar akun baru atau memakai tombol *Masuk dengan Google* (simulasi lokal).
+- **Akun (Android):** daftar akun baru dengan email dan kata sandi; akun tersimpan di Firebase Authentication. *Masuk dengan Google* belum diaktifkan.
+- **Akun demo (web/pratinjau):** `404notfound@gmail.com` / `agrolens123`.
 - Saat pertama membuka **Scan**, aplikasi meminta izin kamera. Jika kamera tidak tersedia (misalnya di emulator tanpa kamera atau di versi web), Scan otomatis berjalan dalam **mode simulasi**.
 - Analisis per frame memakai *image stream* kamera, jadi berjalan penuh di Android/iOS. Versi web hanya untuk pratinjau antarmuka.
 - Menjalankan test dan analisis kode:

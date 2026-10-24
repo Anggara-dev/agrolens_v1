@@ -126,10 +126,10 @@ class AccountPage extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 24, 16, 110),
           child: OutlinedButton.icon(
-            onPressed: () {
-              app.logout();
+            onPressed: () async {
+              await app.logout();
               tabIndex.value = 0;
-              toLogin(context);
+              if (context.mounted) toLogin(context);
             },
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(52),

@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'cloud.dart';
 import 'data.dart';
 
 const _mon = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -50,7 +52,7 @@ class NotifItem {
   bool read;
   NotifItem(this.id, this.title, this.sub, this.level, this.icon, this.time, {this.action = '', this.read = false});
   Map<String, dynamic> toJson() => {'id': id, 'title': title, 'sub': sub, 'level': level, 'icon': icon, 'action': action, 't': time.toIso8601String(), 'read': read};
-  factory NotifItem.fromJson(Map<String, dynamic> j) => NotifItem(j['id'], j['title'], j['sub'], j['level'], j['icon'], DateTime.parse(j['t']), action: j['action'], read: j['read']);
+  factory NotifItem.fromJson(Map<String, dynamic> j) => NotifItem(j['id'], j['title'], j['sub'] ?? '', j['level'], j['icon'], DateTime.parse(j['t']), action: j['action'] ?? '', read: j['read'] ?? false);
 }
 
 class ChatThread {
@@ -62,7 +64,7 @@ class ChatThread {
   ChatThread(this.id, this.title, this.time, this.msgs, {this.unread = false});
   Map<String, dynamic> toJson() => {'id': id, 'title': title, 't': time.toIso8601String(), 'unread': unread, 'm': msgs.map((e) => {'u': e.$1, 'x': e.$2}).toList()};
   factory ChatThread.fromJson(Map<String, dynamic> j) => ChatThread(j['id'], j['title'], DateTime.parse(j['t']),
-      (j['m'] as List).map((e) => ((e['u'] as bool), (e['x'] as String))).toList(), unread: j['unread']);
+      ((j['m'] as List?) ?? const []).map((e) => ((e['u'] as bool), (e['x'] as String))).toList(), unread: j['unread'] ?? false);
 }
 
 String _hash(String s) {
@@ -76,6 +78,7 @@ String _hash(String s) {
 
 class AppState extends ChangeNotifier {
   bool loggedIn = false, metric = true;
+  bool deviceOnline = true; // dari status perangkat di cloud (FR-42)
   String name = '404 not Found', email = '404notfound@gmail.com', phone = '', lang = 'Bahasa Indonesia';
   DateTime plantDate = DateTime.now().subtract(const Duration(days: 100));
   final Map<String, bool> notif = {'Peringatan hama': true, 'Sensor di luar batas ideal': true, 'Jadwal panen': true, 'Pengingat scan harian': false};
@@ -91,17 +94,22 @@ class AppState extends ChangeNotifier {
   List<Map<String, String>> users = [];
   final Set<String> _active = {};
   SharedPreferences? _p;
+  UserStore? _store; // users/{uid} di Realtime Database; null = mode lokal / belum masuk
+  bool _synced = false; // true setelah data cloud dimuat; sebelum itu jangan menimpa cloud
+  Timer? _sync;
 
   int get daysSincePlanting => cl(DateTime.now().difference(plantDate).inDays, 0, 110);
   int get activeDevices => devices.where((d) => d.on).length;
-  bool get iotOnline => activeDevices > 0;
-  bool sensorOn(String key) => devices.any((d) => d.key == key && d.on);
-  Set<String> get availableSensors => {for (final d in devices) if (d.on) d.key};
+  bool get iotOnline => activeDevices > 0 && deviceOnline;
 
-  /// Data dianggap terkini bila dibaca < 30 detik lalu (NFR-09).
+  /// Sensor tersedia bila diaktifkan pengguna dan sudah pernah mengirim data.
+  bool sensorOn(String key) => sensorTime.value != null && devices.any((d) => d.key == key && d.on);
+  Set<String> get availableSensors => {for (final s in sensorSpecs) if (sensorOn(s.key)) s.key};
+
+  /// Data dianggap terkini bila dibaca kurang dari [offlineAfter] lalu (NFR-09).
   bool get sensorFresh {
     final t = sensorTime.value;
-    return iotOnline && t != null && DateTime.now().difference(t) < const Duration(seconds: 30);
+    return iotOnline && t != null && DateTime.now().difference(t) < offlineAfter;
   }
   ScanRecord? get latest => records.isEmpty ? null : records.first;
   int get unreadNotif => notifs.where((n) => !n.read).length;
@@ -155,14 +163,82 @@ class AppState extends ChangeNotifier {
       final raw = p.getString(k);
       return raw == null ? seed() : (jsonDecode(raw) as List).map((e) => f(e as Map<String, dynamic>)).toList();
     }
-    records = dec('records', ScanRecord.fromJson, _seedRecords);
-    notifs = dec('notifs', NotifItem.fromJson, _seedNotifs);
-    threads = dec('threads', ChatThread.fromJson, _seedThreads);
+    // Data contoh hanya untuk mode lokal; akun Firebase dimulai dari data miliknya sendiri.
+    records = dec('records', ScanRecord.fromJson, useFirebase ? () => <ScanRecord>[] : _seedRecords);
+    notifs = dec('notifs', NotifItem.fromJson, useFirebase ? () => <NotifItem>[] : _seedNotifs);
+    threads = dec('threads', ChatThread.fromJson, useFirebase ? () => <ChatThread>[] : _seedThreads);
     final u = p.getString('users');
     users = u == null
         ? [{'name': '404 not Found', 'email': '404notfound@gmail.com', 'phone': '', 'pass': _hash('agrolens123')}]
         : (jsonDecode(u) as List).map((e) => Map<String, String>.from(e as Map)).toList();
+    if (useFirebase) {
+      // Sesi Firebase tersimpan di perangkat; data cloud dimuat di latar agar aplikasi cepat terbuka.
+      final user = fbAuth.currentUser;
+      loggedIn = user != null;
+      if (user != null) unawaited(_attach(user.uid, user.displayName, user.email));
+    }
     _save();
+  }
+
+  // ---------- sinkron cloud (users/{uid}) ----------
+  /// Memuat data pengguna dari cloud. Gagal (offline) = pakai cache lokal dan coba lagi 15 detik kemudian.
+  Future<void> _attach(String uid, String? displayName, String? mail) async {
+    final store = _store = UserStore(uid);
+    _synced = false;
+    Map<String, dynamic>? remote;
+    try {
+      remote = await store.load();
+    } catch (_) {
+      Timer(const Duration(seconds: 15), () {
+        if (_store == store && !_synced) _attach(uid, displayName, mail);
+      });
+      return;
+    }
+    if (_store != store) return;
+    _synced = true;
+    final prof = remote?['profile'];
+    name = (prof is Map ? prof['name'] as String? : null) ?? displayName ?? mail?.split('@').first ?? 'Petani AgroLens';
+    email = (mail ?? (prof is Map ? prof['email'] as String? : null) ?? '').toLowerCase();
+    phone = (prof is Map ? prof['phone'] as String? : null) ?? '';
+    records = nodeList(remote?['records']).map(ScanRecord.fromJson).toList()..sort((a, b) => b.time.compareTo(a.time));
+    notifs = nodeList(remote?['notifs']).map(NotifItem.fromJson).toList()..sort((a, b) => b.time.compareTo(a.time));
+    threads = nodeList(remote?['threads']).map(ChatThread.fromJson).toList()..sort((a, b) => b.time.compareTo(a.time));
+    if (remote == null) {
+      notifs.insert(0, NotifItem(DateTime.now().millisecondsSinceEpoch, 'Selamat datang di AgroLens!', 'Lengkapi profil akun Anda', 'ok', 'plant', DateTime.now(), action: 'profile'));
+    }
+    update(() {});
+  }
+
+  void _pushLater() {
+    if (_store == null || !_synced) return;
+    _sync?.cancel();
+    _sync = Timer(const Duration(milliseconds: 800), _pushNow);
+  }
+
+  // Offline: Firebase menyimpan antrean tulis dan mengirimnya saat online.
+  Future<void> _pushNow() async {
+    final st = _store;
+    if (st == null || !_synced) return;
+    await st
+        .save(
+          profile: {'name': name, 'email': email, 'phone': phone},
+          records: {for (final r in records) '${r.time.millisecondsSinceEpoch}': r.toJson()},
+          notifs: {for (final n in notifs.take(100)) '${n.id}': n.toJson()},
+          threads: {for (final t in threads) t.id: t.toJson()},
+        )
+        .catchError((_) {});
+  }
+
+  /// Memperbarui tampilan tanpa menyimpan (dipakai untuk data sensor yang sering berubah).
+  void refresh() => notifyListeners();
+
+  void _clearUserData() {
+    _sync?.cancel();
+    _store = null;
+    _synced = false;
+    records = [];
+    notifs = [];
+    threads = [];
   }
 
   void _save() {
@@ -185,6 +261,7 @@ class AppState extends ChangeNotifier {
     p.setString('notifs', jsonEncode(notifs.map((e) => e.toJson()).toList()));
     p.setString('threads', jsonEncode(threads.map((e) => e.toJson()).toList()));
     p.setString('users', jsonEncode(users));
+    _pushLater();
   }
 
   void update(void Function() f) {
@@ -222,7 +299,7 @@ class AppState extends ChangeNotifier {
         ChatThread('s2', 'Perlu pengairan?', _d(1, 16, 30), [(true, 'Perlu pengairan?'), (false, 'Hentikan pengairan menjelang panen agar gabah kering merata.')], unread: true),
       ];
 
-  // ---------- auth (lokal; ganti dengan Firebase Auth) ----------
+  // ---------- auth: Firebase Auth di Android, akun lokal di web ----------
   bool userExists(String e) => users.any((u) => u['email'] == e.trim().toLowerCase());
 
   void _signIn(Map<String, String> u) {
@@ -232,8 +309,21 @@ class AppState extends ChangeNotifier {
     loggedIn = true;
   }
 
-  String? login(String id, String pass) {
+  Future<String?> login(String id, String pass) async {
     final k = id.trim().toLowerCase();
+    if (useFirebase) {
+      if (!k.contains('@')) return 'Masuk memakai email yang terdaftar.';
+      try {
+        final cred = await fbAuth.signInWithEmailAndPassword(email: k, password: pass);
+        final u = cred.user!;
+        _clearUserData();
+        await _attach(u.uid, u.displayName, u.email);
+        update(() => loggedIn = true);
+        return null;
+      } catch (e) {
+        return authMessage(e);
+      }
+    }
     final u = users.where((u) => u['email'] == k || (u['phone']!.isNotEmpty && u['phone'] == k)).toList();
     if (u.isEmpty) return 'Akun tidak ditemukan.';
     if (u.first['pass'] != _hash(pass)) return 'Kata sandi salah.';
@@ -241,15 +331,48 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  void register(String n, String e, String pass) {
+  Future<String?> register(String n, String e, String pass) async {
+    if (useFirebase) {
+      try {
+        final cred = await fbAuth.createUserWithEmailAndPassword(email: e.trim().toLowerCase(), password: pass);
+        final u = cred.user!;
+        await u.updateDisplayName(n.trim());
+        unawaited(u.sendEmailVerification().catchError((_) {}));
+        _clearUserData();
+        _store = UserStore(u.uid);
+        _synced = true; // akun baru: belum ada data cloud
+        update(() {
+          name = n.trim();
+          email = u.email ?? e.trim().toLowerCase();
+          phone = '';
+          loggedIn = true;
+          notifs.insert(0, NotifItem(DateTime.now().millisecondsSinceEpoch, 'Selamat datang di AgroLens!', 'Cek email Anda untuk verifikasi akun', 'ok', 'plant', DateTime.now(), action: 'profile'));
+        });
+        return null;
+      } catch (err) {
+        return authMessage(err);
+      }
+    }
     final u = {'name': n.trim(), 'email': e.trim().toLowerCase(), 'phone': '', 'pass': _hash(pass)};
     update(() {
       users.add(u);
       _signIn(u);
       notifs.insert(0, NotifItem(DateTime.now().millisecondsSinceEpoch, 'Selamat datang di AgroLens!', 'Lengkapi profil akun Anda', 'ok', 'plant', DateTime.now(), action: 'profile'));
     });
+    return null;
   }
 
+  /// Firebase: kirim tautan pemulihan ke email (FR-02). null = berhasil.
+  Future<String?> sendPasswordReset(String e) async {
+    try {
+      await fbAuth.sendPasswordResetEmail(email: e.trim().toLowerCase());
+      return null;
+    } catch (err) {
+      return authMessage(err);
+    }
+  }
+
+  /// Masuk Google hanya simulasi lokal; versi Firebase perlu paket google_sign_in + SHA-1.
   void googleSignIn() {
     const g = {'name': 'Pengguna Google', 'email': 'pengguna.google@gmail.com', 'phone': '', 'pass': ''};
     update(() {
@@ -264,7 +387,31 @@ class AppState extends ChangeNotifier {
         }
       });
 
-  void saveProfile(String n, String e, String p) => update(() {
+  /// Mengembalikan pesan untuk ditampilkan ke pengguna.
+  Future<String> saveProfile(String n, String e, String p) async {
+    if (useFirebase) {
+      final u = fbAuth.currentUser;
+      var msg = 'Profil disimpan';
+      try {
+        if (u != null && n != name) await u.updateDisplayName(n);
+        if (u != null && e.toLowerCase() != email) {
+          await u.verifyBeforeUpdateEmail(e.toLowerCase());
+          msg = 'Profil disimpan. Email berubah setelah tautan di email baru dikonfirmasi.';
+        }
+      } catch (err) {
+        msg = authMessage(err);
+      }
+      update(() {
+        name = n;
+        phone = p;
+      });
+      return msg;
+    }
+    _saveLocalProfile(n, e, p);
+    return 'Profil disimpan';
+  }
+
+  void _saveLocalProfile(String n, String e, String p) => update(() {
         for (final u in users) {
           if (u['email'] == email) {
             u['name'] = n;
@@ -277,7 +424,15 @@ class AppState extends ChangeNotifier {
         phone = p;
       });
 
-  void logout() => update(() => loggedIn = false);
+  Future<void> logout() async {
+    if (useFirebase) {
+      _sync?.cancel();
+      await _pushNow().timeout(const Duration(seconds: 5), onTimeout: () {}); // kirim perubahan terakhir
+      await fbAuth.signOut().catchError((_) {});
+      _clearUserData();
+    }
+    update(() => loggedIn = false);
+  }
 
   // ---------- fitur ----------
   void notify(String title, String sub, String level, String icon, {String action = ''}) =>
@@ -288,10 +443,13 @@ class AppState extends ChangeNotifier {
     notify(on ? 'Perangkat IoT terhubung kembali' : 'Perangkat IoT terputus', on ? '${d.name} kembali diperbarui' : 'Periksa daya dan koneksi Wi-Fi', on ? 'ok' : 'alert', on ? 'wifi' : 'wifioff', action: 'devices');
   }
 
-  /// Simulasi menyambung ulang perangkat IoT (NFR-08: mekanisme coba lagi).
+  /// Mengaktifkan kembali sensor & berlangganan ulang data cloud (NFR-08: mekanisme coba lagi).
   void reconnectDevices() {
     final off = devices.where((d) => !d.on).toList();
-    if (off.isEmpty) return;
+    if (off.isEmpty) {
+      startSensors();
+      return;
+    }
     update(() {
       for (final d in off) {
         d.on = true;
@@ -334,12 +492,42 @@ class AppState extends ChangeNotifier {
 
 final AppState app = AppState();
 
-void startSensors() => sensorService.watch().listen((d) {
-      if (!app.iotOnline) return; // perangkat terputus: jangan perbarui seolah data terkini
-      final now = DateTime.now();
+final List<StreamSubscription> _sensorSubs = [];
+
+/// Berlangganan data sensor & status perangkat. Dipanggil ulang oleh tombol "Coba lagi".
+void startSensors() {
+  for (final s in _sensorSubs) {
+    s.cancel();
+  }
+  _sensorSubs
+    ..clear()
+    ..add(sensorService.watch().listen((r) {
+      final (d, t) = r;
+      if (app.activeDevices == 0) return; // semua sensor dinonaktifkan pengguna
+      if (sensorTime.value != null && !t.isAfter(sensorTime.value!)) return; // bukan data baru
       sensorNotifier.value = d;
-      sensorTime.value = now;
-      sensorLog.add((now, d));
+      sensorTime.value = t;
+      sensorLog.add(r);
       if (sensorLog.length > 40) sensorLog.removeAt(0);
       app.checkSensors(d);
+      app.refresh();
+    }, onError: (_) {}))
+    ..add(sensorService.online().distinct().listen((on) {
+      final was = app.deviceOnline;
+      app.deviceOnline = on;
+      app.refresh();
+      if (was && !on && sensorTime.value != null) {
+        app.notify('Perangkat IoT terputus', 'Data sensor tidak diperbarui. Periksa daya dan Wi-Fi', 'alert', 'wifioff', action: 'devices');
+      } else if (!was && on) {
+        app.notify('Perangkat IoT terhubung kembali', 'Data sensor kembali diperbarui', 'ok', 'wifi', action: 'devices');
+      }
+    }, onError: (_) {}));
+  if (sensorLog.isEmpty) {
+    sensorService.history().then((h) {
+      if (sensorLog.isEmpty && h.isNotEmpty) {
+        sensorLog.addAll(h.length > 40 ? h.sublist(h.length - 40) : h);
+        app.refresh();
+      }
     });
+  }
+}

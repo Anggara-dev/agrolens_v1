@@ -1,1 +1,24 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"agrolens-a2723","appId":"1:1040453114507:android:b2baff528cbeb56f8a528e","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"agrolens-a2723","configurations":{"android":"1:1040453114507:android:b2baff528cbeb56f8a528e"}}}}}}
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "agrolens-a2723",
+          "appId": "1:1040453114507:android:b2baff528cbeb56f8a528e",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "agrolens-a2723",
+          "configurations": {
+            "android": "1:1040453114507:android:b2baff528cbeb56f8a528e"
+          }
+        }
+      }
+    }
+  },
+  "database": {
+    "rules": "database.rules.json"
+  }
+}

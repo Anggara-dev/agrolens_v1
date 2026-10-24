@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../cloud.dart';
 import '../state.dart';
 import 'common.dart';
 import 'shell.dart';
@@ -129,6 +130,7 @@ Widget orDivider() => const Padding(padding: EdgeInsets.symmetric(vertical: 14),
 Widget errText(String? e) => e == null ? const SizedBox(height: 4) : Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(e, style: const TextStyle(color: Colors.red, fontSize: 13)));
 
 void _google(BuildContext c) {
+  if (useFirebase) return _snack(c, 'Masuk dengan Google belum diaktifkan. Gunakan email dan kata sandi.');
   app.googleSignIn();
   _snack(c, 'Simulasi Google: akun lokal dibuat (belum terhubung ke Google Sign-In).');
   _toShell(c);
@@ -144,6 +146,7 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   final id = TextEditingController(), pw = TextEditingController();
   String? err;
+  bool busy = false;
   @override
   void dispose() {
     id.dispose();
@@ -151,9 +154,16 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  void submit() {
-    if (id.text.trim().isEmpty || pw.text.isEmpty) return setState(() => err = 'Isi email/no. ponsel dan kata sandi.');
-    final e = app.login(id.text, pw.text);
+  Future<void> submit() async {
+    if (busy) return;
+    if (id.text.trim().isEmpty || pw.text.isEmpty) return setState(() => err = useFirebase ? 'Isi email dan kata sandi.' : 'Isi email/no. ponsel dan kata sandi.');
+    setState(() {
+      busy = true;
+      err = null;
+    });
+    final e = await app.login(id.text, pw.text);
+    if (!mounted) return;
+    setState(() => busy = false);
     if (e != null) return setState(() => err = e);
     _toShell(context);
   }
@@ -162,18 +172,20 @@ class _LoginPageState extends State<LoginPage> {
   Widget build(BuildContext context) => AuthScaffold(
         card: AuthCard([
           authTitle('Selamat Datang Kembali', 'Lanjutkan pemantauan kondisi padi Anda.'),
-          AuthField('Email / No. Ponsel', 'Masukkan akun Anda', Icons.person_outline, id, type: TextInputType.emailAddress),
+          AuthField(useFirebase ? 'Email' : 'Email / No. Ponsel', useFirebase ? 'nama@email.com' : 'Masukkan akun Anda', Icons.person_outline, id, type: TextInputType.emailAddress),
           AuthField('Kata Sandi', '••••••••', Icons.lock_outline, pw, obscure: true),
           Align(alignment: Alignment.centerRight, child: GestureDetector(onTap: () => go(context, const ForgotPage()), child: const Text('Lupa Kata Sandi?', style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF16361F))))),
           const SizedBox(height: 10),
           errText(err),
-          DarkButton('Masuk', submit, icon: Icons.arrow_forward),
+          DarkButton(busy ? 'Memproses…' : 'Masuk', submit, icon: Icons.arrow_forward),
           orDivider(),
           GoogleButton('Masuk dengan Google', () => _google(context)),
           const SizedBox(height: 16),
           GestureDetector(onTap: () => _toRegister(context), child: const Text('Belum punya akun? Daftar sekarang', style: TextStyle(color: Color(0xFF16361F)))),
-          const SizedBox(height: 6),
-          const Text('Demo: 404notfound@gmail.com / agrolens123', style: TextStyle(fontSize: 11, color: Colors.black38)),
+          if (!useFirebase) ...[
+            const SizedBox(height: 6),
+            const Text('Demo: 404notfound@gmail.com / agrolens123', style: TextStyle(fontSize: 11, color: Colors.black38)),
+          ],
         ]),
       );
 }
@@ -188,6 +200,7 @@ class RegisterPage extends StatefulWidget {
 class _RegisterPageState extends State<RegisterPage> {
   final n = TextEditingController(), e = TextEditingController(), p = TextEditingController(), p2 = TextEditingController();
   String? err;
+  bool busy = false;
   @override
   void dispose() {
     for (final c in [n, e, p, p2]) {
@@ -196,13 +209,27 @@ class _RegisterPageState extends State<RegisterPage> {
     super.dispose();
   }
 
-  void submit() {
+  Future<void> submit() async {
+    if (busy) return;
     if (n.text.trim().isEmpty) return setState(() => err = 'Nama lengkap wajib diisi.');
     if (!_emailRe.hasMatch(e.text.trim())) return setState(() => err = 'Format email tidak valid.');
-    if (app.userExists(e.text)) return setState(() => err = 'Email sudah terdaftar.');
+    if (!useFirebase && app.userExists(e.text)) return setState(() => err = 'Email sudah terdaftar.');
     if (p.text.length < 8) return setState(() => err = 'Kata sandi minimal 8 karakter.');
     if (p.text != p2.text) return setState(() => err = 'Konfirmasi kata sandi tidak sama.');
     final name = n.text, email = e.text, pass = p.text;
+    if (useFirebase) {
+      // Firebase: akun dibuat langsung, tautan verifikasi dikirim ke email.
+      setState(() {
+        busy = true;
+        err = null;
+      });
+      final res = await app.register(name, email, pass);
+      if (!mounted) return;
+      setState(() => busy = false);
+      if (res != null) return setState(() => err = res);
+      _snack(context, 'Akun dibuat. Tautan verifikasi telah dikirim ke $email.');
+      return _toShell(context);
+    }
     go(context, VerifyPage(email: email.trim(), onVerified: (ctx) {
       app.register(name, email, pass);
       _toShell(ctx);
@@ -218,7 +245,7 @@ class _RegisterPageState extends State<RegisterPage> {
           AuthField('Kata Sandi', '••••••••', Icons.lock_outline, p, obscure: true),
           AuthField('Konfirmasi Kata Sandi', '••••••••', Icons.lock_outline, p2, obscure: true),
           errText(err),
-          DarkButton('Daftar Sekarang', submit),
+          DarkButton(busy ? 'Memproses…' : 'Daftar Sekarang', submit),
           orDivider(),
           GoogleButton('Daftar dengan Google', () => _google(context)),
           const SizedBox(height: 16),
@@ -237,15 +264,29 @@ class ForgotPage extends StatefulWidget {
 class _ForgotPageState extends State<ForgotPage> {
   final e = TextEditingController();
   String? err;
+  bool busy = false;
   @override
   void dispose() {
     e.dispose();
     super.dispose();
   }
 
-  void submit() {
+  Future<void> submit() async {
+    if (busy) return;
     final em = e.text.trim();
     if (!_emailRe.hasMatch(em)) return setState(() => err = 'Format email tidak valid.');
+    if (useFirebase) {
+      setState(() {
+        busy = true;
+        err = null;
+      });
+      final res = await app.sendPasswordReset(em);
+      if (!mounted) return;
+      setState(() => busy = false);
+      if (res != null) return setState(() => err = res);
+      _snack(context, 'Tautan pemulihan kata sandi dikirim ke $em. Periksa juga folder spam.', sec: 6);
+      return toLogin(context);
+    }
     if (!app.userExists(em)) return setState(() => err = 'Email belum terdaftar.');
     go(context, VerifyPage(email: em, onVerified: (ctx) => Navigator.pushReplacement(ctx, MaterialPageRoute(builder: (_) => NewPasswordPage(email: em)))));
   }
@@ -261,7 +302,7 @@ class _ForgotPageState extends State<ForgotPage> {
           authTitle('Lupa Kata Sandi?', 'Masukkan email Anda yang terdaftar untuk menerima tautan pemulihan kata sandi.'),
           Align(alignment: Alignment.centerLeft, child: AuthField('ALAMAT EMAIL', 'nama@email.com', Icons.mail_outline, e, type: TextInputType.emailAddress)),
           errText(err),
-          DarkButton('Kirim Tautan Pemulihan', submit),
+          DarkButton(busy ? 'Mengirim…' : 'Kirim Tautan Pemulihan', submit),
           const SizedBox(height: 22),
           GestureDetector(onTap: () => toLogin(context), child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.arrow_back, size: 18), SizedBox(width: 8), Text('Kembali ke Masuk')])),
         ]),

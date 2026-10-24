@@ -34,9 +34,10 @@ class _ProfilePageState extends State<ProfilePage> {
             width: double.infinity, height: 50,
             child: FilledButton(
               style: FilledButton.styleFrom(backgroundColor: kGreen),
-              onPressed: () {
-                app.saveProfile(n.text.trim().isEmpty ? app.name : n.text.trim(), e.text.trim(), p.text.trim());
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profil disimpan')));
+              onPressed: () async {
+                final msg = await app.saveProfile(n.text.trim().isEmpty ? app.name : n.text.trim(), e.text.trim(), p.text.trim());
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
                 Navigator.pop(context);
               },
               child: const Text('Simpan'),

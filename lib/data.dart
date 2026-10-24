@@ -52,8 +52,17 @@ class ScanResult {
   String get headline => maturity >= 85 ? 'Menjelang panen' : (maturity >= 50 ? 'Pengisian bulir' : 'Masa pertumbuhan');
 }
 
+/// Pembacaan sensor beserta waktu pembacaannya (FR-10, NFR-19).
+typedef SensorReading = (SensorData data, DateTime time);
+
 abstract class SensorService {
-  Stream<SensorData> watch(); // TODO: ganti dengan Firebase Realtime Database dari ESP32
+  Stream<SensorReading> watch();
+
+  /// Status koneksi perangkat IoT (FR-42).
+  Stream<bool> online();
+
+  /// Riwayat pembacaan terakhir untuk grafik Monitoring (FR-11).
+  Future<List<SensorReading>> history() async => [];
 }
 
 abstract class ScanService {
@@ -65,19 +74,23 @@ abstract class ChatService {
   Future<String> ask(String q, ScanResult ctx, SensorData env); // TODO: ganti dengan API LLM (via backend)
 }
 
-class MockSensorService implements SensorService {
+/// Data simulasi untuk versi web/pratinjau. Android memakai FirebaseSensorService (cloud.dart).
+class MockSensorService extends SensorService {
   @override
-  Stream<SensorData> watch() async* {
+  Stream<SensorReading> watch() async* {
     final r = math.Random();
     var d = const SensorData(28, 74, 6.4, 62);
-    yield d;
+    yield (d, DateTime.now());
     while (true) {
       await Future.delayed(const Duration(seconds: 3));
       double j(double v, double lo, double hi, double step) => (v + (r.nextDouble() - .5) * step).clamp(lo, hi).toDouble();
       d = SensorData(j(d.temp, 25, 31, 1), j(d.hum, 66, 82, 3), j(d.ph, 5.4, 7.1, .12), j(d.soil, 48, 70, 2.5));
-      yield d;
+      yield (d, DateTime.now());
     }
   }
+
+  @override
+  Stream<bool> online() => Stream.value(true);
 }
 
 /// Analisis warna per-frame on-device (bukan ML): rasio piksel kuning vs hijau => kematangan,
@@ -191,7 +204,7 @@ class MockChatService implements ChatService {
   }
 }
 
-final SensorService sensorService = MockSensorService();
+SensorService sensorService = MockSensorService(); // diganti FirebaseSensorService di main.dart
 final ScanService scanService = HeuristicScanService();
 final PlantHealthModel plantHealthModel = PlantHealthModel();
 final ChatService chatService = MockChatService();
@@ -202,4 +215,4 @@ final ValueNotifier<SensorData> sensorNotifier = ValueNotifier(const SensorData(
 final ValueNotifier<DateTime?> sensorTime = ValueNotifier(null);
 
 /// Riwayat pembacaan sensor sesi ini untuk grafik Monitoring (FR-11).
-final List<(DateTime, SensorData)> sensorLog = [];
+final List<SensorReading> sensorLog = [];

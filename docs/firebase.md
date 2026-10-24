@@ -1,0 +1,73 @@
+# Integrasi Firebase AgroLens
+
+Proyek Firebase: **agrolens-a2723** · Realtime Database region **asia-southeast1**.
+
+Aplikasi Android memakai Firebase Authentication (Email/Password) dan Realtime Database. Versi web tetap memakai akun dan data lokal untuk pratinjau antarmuka.
+
+## Struktur data
+
+```
+devices/
+  agrolens-01/
+    latest:   { temp, hum, ph, soil, ts }     ← ditulis ESP32 setiap pembacaan
+    history/
+      <pushId>: { temp, hum, ph, soil, ts }   ← ditulis ESP32 (riwayat grafik Monitoring)
+    status:   { online, lastSeen }            ← ditulis ESP32 (opsional)
+deviceAccounts/
+  <uid akun ESP32>: "agrolens-01"             ← diisi manual di Console
+users/
+  <uid>/
+    profile:  { name, email, phone }
+    records/<waktu ms>: sesi pemeriksaan + snapshot data sensor
+    notifs/<id>:        notifikasi
+    threads/<id>:       percakapan Ask AgroLens
+```
+
+| Field | Tipe | Keterangan |
+|---|---|---|
+| `temp` | angka | Suhu udara (°C), DHT22 |
+| `hum` | angka | Kelembapan udara (%), DHT22 |
+| `ph` | angka | pH tanah (0–14) |
+| `soil` | angka | Kelembapan tanah (%) |
+| `ts` | angka | Waktu pembacaan: epoch **detik** (NTP) atau **milidetik** (`ServerValue.timestamp`) |
+
+Perangkat dianggap **terputus** jika tidak ada data baru selama 60 detik. Karena itu ESP32 sebaiknya mengirim data paling lama setiap 15–30 detik.
+
+## Aturan keamanan
+
+Aturan ada di [`database.rules.json`](../database.rules.json):
+- Pengguna hanya bisa membaca dan menulis data miliknya (`users/<uid>`).
+- Data perangkat bisa dibaca semua pengguna yang sudah masuk, tetapi hanya bisa ditulis oleh akun ESP32 yang terdaftar di `deviceAccounts`.
+- Nilai sensor divalidasi (misalnya pH 0–14, kelembapan 0–100).
+
+Ada dua cara menerapkannya:
+- **Console:** Realtime Database → tab **Rules** → tempel isi file → **Publish**.
+- **CLI:** jalankan `firebase deploy --only database` dari folder proyek.
+
+## Menyiapkan akun ESP32
+
+1. Buka **Authentication → Users → Add user**. Buat akun khusus perangkat, misalnya `esp32-agrolens01@agrolens.id`, dengan kata sandi yang kuat.
+2. Salin **User UID** akun tersebut.
+3. Buka **Realtime Database → Data**. Tambahkan node `deviceAccounts` → child `<UID tadi>` dengan nilai `"agrolens-01"`.
+4. Di firmware ESP32 (library *Firebase ESP Client*), masuk dengan email dan kata sandi akun tersebut. Isi API key dari `android/app/google-services.json` dan database URL `https://agrolens-a2723-default-rtdb.asia-southeast1.firebasedatabase.app`.
+
+Contoh data yang dikirim ESP32 ke `devices/agrolens-01/latest` (dan juga di-*push* ke `history`):
+
+```json
+{ "temp": 28.4, "hum": 74, "ph": 6.4, "soil": 62, "ts": { ".sv": "timestamp" } }
+```
+
+## Uji coba tanpa ESP32
+
+Di **Realtime Database → Data**, buat node berikut secara manual:
+
+```
+devices/agrolens-01/latest = { "temp": 28, "hum": 74, "ph": 5.2, "soil": 62 }
+```
+
+Kalau `ts` tidak diisi, aplikasi memakai waktu data diterima. Data tampil sebagai terkini selama 60 detik, lalu berubah menjadi "belum diperbarui". Ubah salah satu nilai di Console untuk mengirim pembacaan baru. Nilai pH 5,2 di contoh ini akan memicu notifikasi "di bawah batas ideal".
+
+## Yang belum diaktifkan
+
+- **Masuk dengan Google:** butuh paket `google_sign_in` dan SHA-1 keystore di Project settings.
+- **iOS dan web:** jalankan ulang `flutterfire configure --platforms=android,ios,web` jika diperlukan.
