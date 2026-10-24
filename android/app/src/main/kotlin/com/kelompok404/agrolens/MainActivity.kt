@@ -1,4 +1,4 @@
-package com.example.agrolens_v1
+package com.kelompok404.agrolens
 
 import io.flutter.embedding.android.FlutterActivity
 
