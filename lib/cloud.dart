@@ -139,12 +139,17 @@ bool _googleReady = false;
 
 /// Masuk dengan Google lalu menukar idToken menjadi sesi Firebase.
 /// Client ID dibaca otomatis dari google-services.json (default_web_client_id).
+Future<void> _initGoogle() async {
+  if (_googleReady) return;
+  await GoogleSignIn.instance.initialize();
+  _googleReady = true;
+}
+
 Future<UserCredential> signInWithGoogle() async {
   final g = GoogleSignIn.instance;
-  if (!_googleReady) {
-    await g.initialize();
-    _googleReady = true;
-  }
+  await _initGoogle();
+  // Lupakan akun Google sebelumnya agar pengguna selalu bisa memilih akun.
+  await g.signOut().catchError((_) {});
   final acc = await g.authenticate();
   final idToken = acc.authentication.idToken;
   if (idToken == null) {
@@ -154,8 +159,12 @@ Future<UserCredential> signInWithGoogle() async {
 }
 
 /// Keluar juga dari akun Google agar saat masuk lagi pengguna bisa memilih akun.
+/// Tetap dijalankan walau aplikasi sudah dibuka ulang sejak login Google.
 Future<void> signOutGoogle() async {
-  if (_googleReady) await GoogleSignIn.instance.signOut().catchError((_) {});
+  try {
+    await _initGoogle();
+    await GoogleSignIn.instance.signOut();
+  } catch (_) {}
 }
 
 /// Data milik pengguna di users/{uid}.

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'cloud.dart';
@@ -96,6 +97,7 @@ class AppState extends ChangeNotifier {
   SharedPreferences? _p;
   UserStore? _store; // users/{uid} di Realtime Database; null = mode lokal / belum masuk
   bool _synced = false; // true setelah data cloud dimuat; sebelum itu jangan menimpa cloud
+  bool _deniedShown = false;
   Timer? _sync;
 
   int get daysSincePlanting => cl(DateTime.now().difference(plantDate).inDays, 0, 110);
@@ -185,10 +187,17 @@ class AppState extends ChangeNotifier {
   Future<void> _attach(String uid, String? displayName, String? mail) async {
     final store = _store = UserStore(uid);
     _synced = false;
+    // Identitas dari Firebase Auth dipakai langsung, jadi tidak pernah tampil akun sebelumnya.
+    name = displayName ?? mail?.split('@').first ?? 'Petani AgroLens';
+    email = (mail ?? '').toLowerCase();
     Map<String, dynamic>? remote;
     try {
       remote = await store.load();
-    } catch (_) {
+    } catch (e) {
+      if (e is FirebaseException && e.code == 'permission-denied' && !_deniedShown) {
+        _deniedShown = true;
+        notify('Data akun gagal dimuat dari cloud', 'Akses ditolak: publish database.rules.json di Firebase Console', 'alert', 'wifioff');
+      }
       Timer(const Duration(seconds: 15), () {
         if (_store == store && !_synced) _attach(uid, displayName, mail);
       });
@@ -236,6 +245,9 @@ class AppState extends ChangeNotifier {
     _sync?.cancel();
     _store = null;
     _synced = false;
+    name = '';
+    email = '';
+    phone = '';
     records = [];
     notifs = [];
     threads = [];
