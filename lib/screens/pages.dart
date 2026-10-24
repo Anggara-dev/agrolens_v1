@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../data.dart';
 import '../state.dart';
 import 'common.dart';
 
@@ -57,7 +58,7 @@ class DevicesPage extends StatelessWidget {
                 value: d.on, activeColor: kGreen,
                 onChanged: (v) => app.setDevice(d, v),
                 title: Text(d.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Text('${d.type} • ${d.on ? "Terhubung (data simulasi)" : "Dimatikan"}'),
+                subtitle: Text('${d.type} • ${d.on ? "Terhubung · data ${sensorTime.value == null ? "belum tersedia" : "terakhir ${fmtHm(sensorTime.value!)}"}" : "Terputus · data tidak diperbarui"}'),
               ),
           ])),
         ),
@@ -82,8 +83,9 @@ class NotifSettingsPage extends StatelessWidget {
 class HelpPage extends StatelessWidget {
   const HelpPage({super.key});
   static const faq = [
-    ('Bagaimana cara scan tanaman?', 'Buka tombol Deteksi, arahkan kamera ke malai atau daun padi, lalu ketuk tombol Deteksi di tengah untuk memindai.'),
-    ('Seberapa akurat hasilnya?', 'Versi ini memakai analisis warna foto sebagai estimasi kematangan dan bercak, bukan diagnosis pasti.'),
+    ('Bagaimana cara scan tanaman?', 'Ketuk tombol Deteksi, kamera langsung aktif. Arahkan kamera ke malai atau daun padi; analisis berjalan otomatis tanpa perlu mengambil atau mengunggah foto. Hasil muncul sebagai overlay AR setelah stabil ±1,5 detik.'),
+    ('Seberapa akurat hasilnya?', 'Versi ini memakai analisis warna frame kamera (Computer Vision heuristik) yang digabung dengan data sensor oleh Plant Health Model. Hasilnya informasi pendukung, bukan pengganti pemeriksaan penyuluh/ahli pertanian.'),
+    ('Apakah AR mendiagnosis tanaman?', 'Tidak. AR hanya media visualisasi hasil analisis pada tampilan kamera.'),
     ('Kenapa data sensor berubah sendiri?', 'Perangkat IoT belum tersambung, data yang tampil masih simulasi.'),
     ('Di mana data saya disimpan?', 'Akun, riwayat, notifikasi, dan chat disimpan lokal di perangkat ini.'),
   ];

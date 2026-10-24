@@ -35,9 +35,12 @@ class HomePage extends StatelessWidget {
         builder: (_, __) => ValueListenableBuilder<SensorData>(
           valueListenable: sensorNotifier,
           builder: (_, s, __) {
-            final now = DateTime.now();
-            final okCount = sensorSpecs.where((sp) => sp.ok(s.of(sp.key))).length;
-            final allOk = okCount == sensorSpecs.length;
+            final t = sensorTime.value;
+            final avail = sensorSpecs.where((sp) => app.sensorOn(sp.key)).toList();
+            final okCount = avail.where((sp) => sp.ok(s.of(sp.key))).length;
+            final online = app.iotOnline;
+            final allOk = online && okCount == avail.length;
+            String val(String k) => app.sensorOn(k) ? app.sv(k, s.of(k)) : '–';
             final st = _status(app.latest);
             final last = app.latest;
             return ListView(padding: EdgeInsets.zero, children: [
@@ -66,7 +69,8 @@ class HomePage extends StatelessWidget {
                       const Row(children: [Icon(Icons.location_on_outlined, color: Colors.white), SizedBox(width: 6), Flexible(child: Text('Wajo, Sulawesi Selatan', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white, fontSize: 16)))]),
                       const SizedBox(height: 4),
                       Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                        Text(app.temp(s.temp), style: const TextStyle(color: Colors.white, fontSize: 60, fontWeight: FontWeight.w300)),
+                        Padding(padding: const EdgeInsets.only(bottom: 52), child: Transform.rotate(angle: -.6, child: const Icon(Icons.thermostat, color: Color(0xFFE57373), size: 20))),
+                        Text(app.sensorOn('temp') ? app.temp(s.temp) : '--°C', style: const TextStyle(color: Colors.white, fontSize: 60, fontWeight: FontWeight.w300)),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Padding(
@@ -74,8 +78,8 @@ class HomePage extends StatelessWidget {
                             child: FittedBox(
                               fit: BoxFit.scaleDown, alignment: Alignment.centerRight,
                               child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                                const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.access_time, color: Colors.white70), SizedBox(width: 6), Text('Data Terakhir', style: TextStyle(color: Colors.white, fontSize: 18))]),
-                                Text('${fmtTime(now)} | ${fmtDate(now)}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                                Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.access_time, color: Colors.white70), const SizedBox(width: 6), Text(app.sensorFresh ? 'Data Terakhir' : 'Data Belum Diperbarui', style: const TextStyle(color: Colors.white, fontSize: 18))]),
+                                Text(t == null ? 'Belum ada data sensor' : '${fmtTime(t)} | ${fmtDate(t)}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
                               ]),
                             ),
                           ),
@@ -102,21 +106,21 @@ class HomePage extends StatelessWidget {
                           const FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('Ringkasan Kondisi Tanaman', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
                           Text('${app.activeDevices} sensor aktif', style: const TextStyle(color: Colors.black54)),
                         ])),
-                        Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8), decoration: BoxDecoration(color: allOk ? const Color(0xFFC9E39A) : const Color(0xFFFFE2A8), borderRadius: BorderRadius.circular(20)), child: Text(allOk ? 'Optimal' : 'Perlu cek', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: kDark))),
+                        Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8), decoration: BoxDecoration(color: allOk ? const Color(0xFFC9E39A) : const Color(0xFFFFE2A8), borderRadius: BorderRadius.circular(20)), child: Text(!online ? 'Offline' : (allOk ? 'Optimal' : 'Perlu cek'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: kDark))),
                       ]),
                       const Divider(height: 28, thickness: 2, color: kDark),
                       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        _metric(Icons.thermostat, app.sv('temp', s.temp), 'Suhu\nudara'),
-                        _metric(Icons.water_drop_outlined, app.sv('hum', s.hum), 'Kelembapan\nudara'),
-                        _metric(Icons.science_outlined, app.sv('ph', s.ph), 'pH\ntanah'),
-                        _metric(Icons.waves, app.sv('soil', s.soil), 'Kelembapan\ntanah'),
+                        _metric(Icons.thermostat, val('temp'), 'Suhu\nudara'),
+                        _metric(Icons.water_drop_outlined, val('hum'), 'Kelembapan\nudara'),
+                        _metric(Icons.science_outlined, val('ph'), 'pH\ntanah'),
+                        _metric(Icons.waves, val('soil'), 'Kelembapan\ntanah'),
                       ]),
                       const SizedBox(height: 6),
                       SizedBox(
                         height: 96, width: double.infinity,
                         child: Stack(children: [
-                          Positioned.fill(child: CustomPaint(painter: _ArcPainter(.2 + .45 * okCount / sensorSpecs.length))),
-                          Center(child: Padding(padding: const EdgeInsets.only(top: 34), child: Text(allOk ? 'Semua sensor dalam batas ideal' : '${sensorSpecs.length - okCount} sensor di luar batas ideal', style: const TextStyle(color: Colors.black54)))),
+                          Positioned.fill(child: CustomPaint(painter: _ArcPainter(.2 + .45 * (avail.isEmpty ? 0 : okCount / avail.length)))),
+                          Center(child: Padding(padding: const EdgeInsets.only(top: 34), child: Text(!online ? 'Perangkat IoT tidak terhubung' : (allOk ? 'Semua sensor dalam batas ideal' : '${avail.length - okCount} sensor di luar batas ideal'), style: const TextStyle(color: Colors.black54)))),
                           const Positioned(left: 4, bottom: 0, child: Text('Rendah', style: TextStyle(fontWeight: FontWeight.w800, color: kDark))),
                           const Positioned(right: 4, bottom: 0, child: Text('Tinggi', style: TextStyle(fontWeight: FontWeight.w800, color: kDark))),
                         ]),

@@ -121,7 +121,7 @@ class AccountPage extends StatelessWidget {
         ]),
         group('Bantuan', [
           row(context, Icons.help_outline, 'Pusat Bantuan', 'FAQ, panduan, dan kontak dukungan', () => go(context, const HelpPage())),
-          row(context, Icons.eco_outlined, 'Tentang AgroLens', 'Versi aplikasi dan informasi lainnya', () => showAboutDialog(context: context, applicationName: 'AgroLens', applicationVersion: 'v1.2.0', applicationLegalese: 'Monitoring dan deteksi tanaman padi.'), badge: 'v1.2.0'),
+          row(context, Icons.eco_outlined, 'Tentang AgroLens', 'Versi aplikasi dan informasi lainnya', () => showAboutDialog(context: context, applicationName: 'AgroLens', applicationVersion: 'v1.2.0', applicationLegalese: 'Sistem cerdas pemantauan dan diagnosis kesehatan tanaman padi berbasis IoT, Computer Vision, dan Augmented Reality.\nKelompok 404 not Found · ITH Parepare'), badge: 'v1.2.0'),
         ]),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 24, 16, 110),

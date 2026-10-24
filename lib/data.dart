@@ -1,10 +1,11 @@
 // Sumber data dipisah lewat interface agar mudah diganti dari MOCK ke backend/IoT/ML asli.
 import 'dart:math' as math;
-import 'dart:typed_data';
-import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 
 int cl(num v, int lo, int hi) => v < lo ? lo : (v > hi ? hi : v.toInt());
+
+/// Versi model yang dicatat di setiap pemeriksaan (NFR-17).
+const modelVersion = 'CV-heuristik v0.2 · PHM v0.1';
 
 /// temp (°C), hum (% udara), ph, soil (% kelembapan tanah)
 class SensorData {
@@ -20,14 +21,26 @@ class Spec {
   const Spec(this.key, this.label, this.ideal, this.lo, this.hi, this.min, this.max);
   bool ok(double v) => v >= lo && v <= hi;
   double frac(double v) => ((v - min) / (max - min)).clamp(0.0, 1.0).toDouble();
+
+  /// 100 di rentang ideal, turun linear sampai 0 di batas min/max.
+  int score(double v) {
+    if (ok(v)) return 100;
+    return v < lo ? cl(100 * (v - min) / (lo - min), 0, 100) : cl(100 * (max - v) / (max - hi), 0, 100);
+  }
 }
 
+/// Tiga parameter utama SRS (suhu udara, pH tanah, kelembapan tanah) + kelembapan udara dari DHT22.
 const sensorSpecs = [
   Spec('temp', 'Suhu udara', '24–32 °C', 24, 32, 15, 40),
   Spec('ph', 'pH tanah', '5,5–7,0', 5.5, 7.0, 4, 9),
   Spec('soil', 'Kelembapan tanah', '50–80 %', 50, 80, 0, 100),
   Spec('hum', 'Kelembapan udara', '60–90 %', 60, 90, 0, 100),
 ];
+Spec specOf(String key) => sensorSpecs.firstWhere((s) => s.key == key);
+
+/// Indikator olahan Monitoring (FR-12).
+int waterIndex(SensorData d) => specOf('soil').score(d.soil);
+int soilQualityIndex(SensorData d) => ((specOf('ph').score(d.ph) * 2 + specOf('soil').score(d.soil)) / 3).round();
 
 class ScanResult {
   final int health, maturity, spot; // spot = % area bebas bercak
@@ -40,15 +53,16 @@ class ScanResult {
 }
 
 abstract class SensorService {
-  Stream<SensorData> watch(); // TODO: ganti dengan MQTT / REST / Firebase dari perangkat IoT
+  Stream<SensorData> watch(); // TODO: ganti dengan Firebase Realtime Database dari ESP32
 }
 
 abstract class ScanService {
-  Future<ScanResult> analyze(Uint8List? photo); // TODO: ganti dengan model TFLite / API CV
+  /// [rgba] = sampel piksel frame kamera (4 byte/piksel). null = tanpa kamera (simulasi).
+  ScanResult analyzeFrame(Uint8List? rgba); // TODO: ganti dengan model CNN/YOLO (TFLite)
 }
 
 abstract class ChatService {
-  Future<String> ask(String q, ScanResult ctx); // TODO: ganti dengan API LLM (via backend)
+  Future<String> ask(String q, ScanResult ctx, SensorData env); // TODO: ganti dengan API LLM (via backend)
 }
 
 class MockSensorService implements SensorService {
@@ -66,28 +80,20 @@ class MockSensorService implements SensorService {
   }
 }
 
-/// Analisis warna on-device (bukan ML): rasio piksel kuning vs hijau => kematangan,
-/// piksel gelap => indikasi bercak/hama. Tanpa foto -> hasil simulasi.
+/// Analisis warna per-frame on-device (bukan ML): rasio piksel kuning vs hijau => kematangan,
+/// piksel gelap => indikasi bercak/hama. Tanpa kamera -> hasil simulasi.
 class HeuristicScanService implements ScanService {
-  @override
-  Future<ScanResult> analyze(Uint8List? photo) async {
-    await Future.delayed(const Duration(seconds: 3));
-    if (photo != null) {
-      try {
-        return await _fromPhoto(photo);
-      } catch (_) {}
-    }
-    return const ScanResult(87, 90, false, 'Bulir menguning merata (±90%), malai merunduk.', spot: 88);
-  }
+  final _r = math.Random();
 
-  Future<ScanResult> _fromPhoto(Uint8List photo) async {
-    final codec = await ui.instantiateImageCodec(photo, targetWidth: 96);
-    final frame = await codec.getNextFrame();
-    final bd = await frame.image.toByteData(format: ui.ImageByteFormat.rawRgba);
-    final px = bd!.buffer.asUint8List();
+  @override
+  ScanResult analyzeFrame(Uint8List? rgba) {
+    if (rgba == null) {
+      final m = 88 + _r.nextInt(4);
+      return ScanResult(87, m, false, 'Bulir menguning merata (±$m%), malai merunduk. Tidak ada bercak penyakit.', spot: 88);
+    }
     var yellow = 0, green = 0, dark = 0, n = 0;
-    for (var i = 0; i + 3 < px.length; i += 4) {
-      final r = px[i], g = px[i + 1], b = px[i + 2];
+    for (var i = 0; i + 3 < rgba.length; i += 4) {
+      final r = rgba[i], g = rgba[i + 1], b = rgba[i + 2];
       final mx = math.max(r, math.max(g, b)), mn = math.min(r, math.min(g, b));
       final v = mx / 255, d = mx - mn;
       if (v < .18) continue;
@@ -126,11 +132,40 @@ class HeuristicScanService implements ScanService {
   }
 }
 
+/// Plant Health Model (FR-22, FR-23): menggabungkan hasil visual CV dengan data lingkungan
+/// yang tersedia. Sensor yang tidak terhubung tidak ikut dihitung.
+class PlantHealthModel {
+  static const _w = {'temp': 4, 'ph': 6, 'soil': 5};
+
+  ScanResult assess(ScanResult visual, SensorData env, Set<String> available) {
+    var health = visual.health;
+    final issues = <String>[];
+    for (final e in _w.entries) {
+      if (!available.contains(e.key)) continue;
+      final sp = specOf(e.key), v = env.of(e.key);
+      if (!sp.ok(v)) {
+        health -= e.value;
+        issues.add('${sp.label.toLowerCase()} ${v < sp.lo ? "di bawah" : "di atas"} ideal');
+      }
+    }
+    final envNote = available.isEmpty
+        ? ' Data sensor tidak tersedia, penilaian hanya dari visual.'
+        : (issues.isEmpty ? ' Lingkungan (sensor) dalam batas ideal.' : ' Lingkungan: ${issues.join(", ")}.');
+    return ScanResult(cl(health, 0, 100), visual.maturity, visual.pest, visual.note + envNote, spot: visual.spot);
+  }
+}
+
 class MockChatService implements ChatService {
   @override
-  Future<String> ask(String q, ScanResult ctx) async {
+  Future<String> ask(String q, ScanResult ctx, SensorData env) async {
     await Future.delayed(const Duration(milliseconds: 900));
     final s = q.toLowerCase();
+    String sensorLine(String key) {
+      final sp = specOf(key), v = env.of(key);
+      final val = key == 'ph' ? v.toStringAsFixed(1) : (key == 'temp' ? '${v.round()} °C' : '${v.round()}%');
+      return '${sp.label} $val (${sp.ok(v) ? "ideal" : "di luar batas ideal ${sp.ideal}"})';
+    }
+
     if (s.contains('panen')) {
       return ctx.maturity >= 85
           ? 'Perkiraan panen ±7–10 hari lagi. Bisa bergeser sesuai varietas dan cuaca.'
@@ -138,10 +173,13 @@ class MockChatService implements ChatService {
               ? 'Perkiraan panen ±3–4 minggu lagi, setelah pengisian bulir selesai.'
               : 'Tanaman belum memasuki fase pemasakan; panen masih lebih dari 1 bulan.';
     }
-    if (s.contains('air') || s.contains('pengairan')) {
-      return ctx.maturity >= 85
-          ? 'Hentikan pengairan menjelang panen agar gabah kering merata.'
-          : 'Jaga genangan dangkal (±3–5 cm) selama pengisian bulir, jangan sampai kekeringan.';
+    if (s.contains('air') || s.contains('pengairan') || s.contains('lembap')) {
+      final dry = env.soil < specOf('soil').lo;
+      return '${sensorLine('soil')}. ${ctx.maturity >= 85 ? "Hentikan pengairan menjelang panen agar gabah kering merata." : (dry ? "Tanah mulai kering, tambah pengairan hingga genangan dangkal (±3–5 cm)." : "Jaga genangan dangkal (±3–5 cm) selama pengisian bulir.")}';
+    }
+    if (s.contains('ph') || s.contains('tanah') || s.contains('suhu') || s.contains('lingkungan') || s.contains('sensor')) {
+      final low = env.ph < specOf('ph').lo;
+      return 'Kondisi lingkungan saat ini:\n• ${sensorLine('temp')}\n• ${sensorLine('ph')}\n• ${sensorLine('soil')}\n${low ? "pH tanah asam: pertimbangkan pengapuran (dolomit) sesuai anjuran penyuluh." : "Pertahankan pemantauan rutin."}';
     }
     if (s.contains('hama') || s.contains('risiko')) {
       return ctx.pest
@@ -149,12 +187,19 @@ class MockChatService implements ChatService {
           : 'Tidak ada hama terdeteksi pada scan terbaru. Tetap pantau berkala.';
     }
     final head = ctx.pest ? 'Padi Anda perlu diperiksa lebih lanjut:' : 'Padi Anda dalam kondisi baik, dan fasenya wajar karena:';
-    return '$head\n• Tanaman berada di fase ${ctx.phase.toLowerCase()} (kematangan ±${ctx.maturity}%).\n• ${ctx.note}\n• ${ctx.pest ? "Ada area gelap/bercak yang perlu dicek." : "Tidak ada bercak penyakit atau hama yang terdeteksi."}\n${ctx.harvest}. Perkiraan ini bisa bergeser sesuai varietas dan cuaca.';
+    return '$head\n• Tanaman berada di fase ${ctx.phase.toLowerCase()} (kematangan ±${ctx.maturity}%).\n• ${ctx.note}\n• ${ctx.pest ? "Ada area gelap/bercak yang perlu dicek." : "Tidak ada bercak penyakit atau hama yang terdeteksi."}\n${ctx.harvest}. Perkiraan ini bisa bergeser sesuai varietas dan cuaca.\n\nCatatan: ini informasi pendukung, bukan pengganti pemeriksaan penyuluh/ahli pertanian.';
   }
 }
 
 final SensorService sensorService = MockSensorService();
 final ScanService scanService = HeuristicScanService();
+final PlantHealthModel plantHealthModel = PlantHealthModel();
 final ChatService chatService = MockChatService();
 
 final ValueNotifier<SensorData> sensorNotifier = ValueNotifier(const SensorData(28, 74, 6.4, 62));
+
+/// Waktu pembacaan sensor terakhir (FR-10). null = belum ada data.
+final ValueNotifier<DateTime?> sensorTime = ValueNotifier(null);
+
+/// Riwayat pembacaan sensor sesi ini untuk grafik Monitoring (FR-11).
+final List<(DateTime, SensorData)> sensorLog = [];

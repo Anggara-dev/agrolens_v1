@@ -206,55 +206,13 @@ class _CornerPainter extends CustomPainter {
   bool shouldRepaint(_) => false;
 }
 
-/// Ilustrasi landing: sungai, padi, termometer, garis & label 30°C / 65% / 78% (aset dari desain).
+/// Ilustrasi landing (satu gambar dari desain): termometer, padi, sungai, label 30°C / 65% / 78%.
 class LandingArt extends StatelessWidget {
-  final bool faded, chips;
-  const LandingArt({super.key, this.faded = false, this.chips = true});
+  final bool faded;
+  const LandingArt({super.key, this.faded = false});
   @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (_, c) {
-        final w = c.maxWidth, h = c.maxHeight;
-        Widget img(String n, {double? l, double? r, double? t, double? b, required double width}) => Positioned(
-            left: l, right: r, top: t, bottom: b, width: width,
-            child: Image.asset('assets/images/$n.png', fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox()));
-        Widget chip(String t, double x, double y) => Positioned(
-            left: w * x, top: h * y,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-              decoration: BoxDecoration(color: const Color(0xFF9DB56A), borderRadius: BorderRadius.circular(22), border: Border.all(color: const Color(0xFFE9D96C))),
-              child: Text(t, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-            ));
-        return Opacity(
-          opacity: faded ? .4 : 1,
-          child: Stack(children: [
-            img('river', r: 0, b: 0, width: w * .47),
-            img('rice', l: 0, b: h * .035, width: w),
-            img('thermo', l: w * .015, t: h * .32, width: w * .175),
-            if (chips) ...[
-              Positioned.fill(child: CustomPaint(painter: _DecorPainter())),
-              chip('30° C', .16, .272), chip('65 %', .317, .343), chip('78%', .497, .288),
-            ],
-          ]),
-        );
-      });
-}
-
-class _DecorPainter extends CustomPainter {
-  @override
-  void paint(Canvas c, Size s) {
-    final line = Paint()..color = const Color(0xFFD96B2B)..strokeWidth = 2.6..style = PaintingStyle.stroke;
-    final dot = Paint()..color = const Color(0xFFEBDC6E);
-    Offset o(double x, double y) => Offset(s.width * x, s.height * y);
-    c.drawLine(o(.104, .286), o(.104, .53), line);
-    c.drawLine(o(.104, .286), o(.157, .286), line);
-    c.drawLine(o(.393, .374), o(.393, .45), line);
-    c.drawLine(o(.393, .45), o(.243, .557), line);
-    c.drawLine(o(.571, .325), o(.571, .383), line);
-    c.drawLine(o(.571, .383), o(.908, .673), line);
-    for (final p in [o(.104, .286), o(.157, .286), o(.104, .361), o(.393, .374), o(.393, .45), o(.571, .325), o(.571, .383), o(.908, .673)]) {
-      c.drawCircle(p, 11, dot);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_) => false;
+  Widget build(BuildContext context) => Opacity(
+        opacity: faded ? .4 : 1,
+        child: Image.asset('assets/images/landing_bg.jpg', fit: BoxFit.cover, alignment: Alignment.bottomCenter, width: double.infinity, height: double.infinity, errorBuilder: (_, __, ___) => const SizedBox()),
+      );
 }

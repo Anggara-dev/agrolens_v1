@@ -7,7 +7,9 @@ import 'done.dart';
 class ChatPage extends StatefulWidget {
   final ScanResult ctx;
   final ChatThread? thread; // jika dari tab Chat: lanjutkan percakapan lama
-  const ChatPage({super.key, required this.ctx, this.thread});
+  final bool sheet; // true: panel di atas kamera Scan/AR (FR-29)
+  final ValueChanged<ChatThread>? onThread;
+  const ChatPage({super.key, required this.ctx, this.thread, this.sheet = false, this.onThread});
   @override
   State<ChatPage> createState() => _ChatPageState();
 }
@@ -27,6 +29,7 @@ class _ChatPageState extends State<ChatPage> {
       WidgetsBinding.instance.addPostFrameCallback((_) => app.update(() => t.unread = false));
     } else {
       WidgetsBinding.instance.addPostFrameCallback((_) => app.saveThread(t));
+      widget.onThread?.call(t);
       _reply(first);
     }
   }
@@ -44,7 +47,7 @@ class _ChatPageState extends State<ChatPage> {
 
   Future<void> _reply(String q) async {
     setState(() => loading = true);
-    final a = await chatService.ask(q, widget.ctx);
+    final a = await chatService.ask(q, widget.ctx, sensorNotifier.value);
     if (!mounted) return;
     app.update(() => t.msgs.add((false, a)));
     setState(() => loading = false);
@@ -80,8 +83,60 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
+  Widget _input() => Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(children: [
+          Expanded(child: TextField(controller: ctrl, onSubmitted: send, decoration: InputDecoration(hintText: 'Tulis pertanyaan...', filled: true, fillColor: Colors.white, contentPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18), border: OutlineInputBorder(borderRadius: BorderRadius.circular(32), borderSide: BorderSide.none)))),
+          const SizedBox(width: 10),
+          CircleAvatar(radius: 30, backgroundColor: const Color(0xFF2E5E48), child: IconButton(onPressed: () => send(ctrl.text), icon: const Icon(Icons.send, color: Colors.white))),
+        ]),
+      );
+
+  Widget _messages() => ListView(controller: scroll, padding: const EdgeInsets.all(16), children: [
+        for (final m in t.msgs) _bubble(m),
+        if (loading) const Padding(padding: EdgeInsets.all(8), child: Text('AgroLens sedang mengetik…', style: TextStyle(color: Colors.black54))),
+      ]);
+
+  Widget _chips() => SizedBox(
+        height: 52,
+        child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
+          for (final q in ['Kapan waktu panen?', 'Perlu pengairan?', 'Ada risiko hama?', 'Bagaimana kondisi lingkungan?'])
+            Padding(padding: const EdgeInsets.only(right: 8), child: ActionChip(label: Text(q), backgroundColor: Colors.white, side: BorderSide.none, onPressed: () => send(q))),
+        ]),
+      );
+
+  /// Panel chat di atas tampilan kamera: overlay AR tetap terlihat di bagian atas.
+  Widget _sheet(BuildContext context) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+        child: Container(
+          height: MediaQuery.of(context).size.height * .62,
+          decoration: const BoxDecoration(color: kBg, borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
+          child: SafeArea(
+            top: false,
+            child: Column(children: [
+              Container(width: 44, height: 5, margin: const EdgeInsets.only(top: 10), decoration: BoxDecoration(color: Colors.black26, borderRadius: BorderRadius.circular(4))),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 8, 0),
+                child: Row(children: [
+                  const Text('✨ Ask AgroLens', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: kDark)),
+                  const Spacer(),
+                  IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close, color: kGreen)),
+                ]),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Align(alignment: Alignment.centerLeft, child: Text('Konteks: hasil scan · Kesehatan ${widget.ctx.health}% · ${widget.ctx.pest ? "ada hama" : "tanpa hama"} · data sensor terkini', style: const TextStyle(fontSize: 12, color: Colors.black54))),
+              ),
+              Expanded(child: _messages()),
+              _chips(),
+              _input(),
+            ]),
+          ),
+        ),
+      );
+
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => widget.sheet ? _sheet(context) : Scaffold(
         body: SafeArea(
           child: Column(children: [
             Padding(
@@ -106,27 +161,9 @@ class _ChatPageState extends State<ChatPage> {
                 Text('Hasil scan terbaru · Kesehatan ${widget.ctx.health}% · ${widget.ctx.pest ? "ada hama" : "tanpa hama"}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
               ])),
             ]), padding: const EdgeInsets.all(12)),
-            Expanded(
-              child: ListView(controller: scroll, padding: const EdgeInsets.all(16), children: [
-                for (final m in t.msgs) _bubble(m),
-                if (loading) const Padding(padding: EdgeInsets.all(8), child: Text('AgroLens sedang mengetik…', style: TextStyle(color: Colors.black54))),
-              ]),
-            ),
-            SizedBox(
-              height: 52,
-              child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
-                for (final q in ['Kapan waktu panen?', 'Perlu pengairan?', 'Ada risiko hama?'])
-                  Padding(padding: const EdgeInsets.only(right: 8), child: ActionChip(label: Text(q), backgroundColor: Colors.white, side: BorderSide.none, onPressed: () => send(q))),
-              ]),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(children: [
-                Expanded(child: TextField(controller: ctrl, onSubmitted: send, decoration: InputDecoration(hintText: 'Tulis pertanyaan...', filled: true, fillColor: Colors.white, contentPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18), border: OutlineInputBorder(borderRadius: BorderRadius.circular(32), borderSide: BorderSide.none)))),
-                const SizedBox(width: 10),
-                CircleAvatar(radius: 30, backgroundColor: const Color(0xFF2E5E48), child: IconButton(onPressed: () => send(ctrl.text), icon: const Icon(Icons.send, color: Colors.white))),
-              ]),
-            ),
+            Expanded(child: _messages()),
+            _chips(),
+            _input(),
           ]),
         ),
       );

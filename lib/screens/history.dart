@@ -53,9 +53,7 @@ class RecordCard extends StatelessWidget {
       Row(children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(16),
-          child: r.photo != null
-              ? Image.memory(r.photo!, width: 64, height: 64, fit: BoxFit.cover)
-              : Container(width: 64, height: 64, color: const Color(0xFF2E5A1E), child: const Icon(Icons.grass, color: Color(0xFFE0A93B))),
+          child: Container(width: 64, height: 64, color: const Color(0xFF2E5A1E), child: const Icon(Icons.grass, color: Color(0xFFE0A93B))),
         ),
         const SizedBox(width: 14),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -66,12 +64,17 @@ class RecordCard extends StatelessWidget {
       ]),
       const Divider(height: 28),
       _cap('HASIL COMPUTER VISION'),
-      _metric('Bercak berkurang', r.spot),
+      _metric('Area bebas bercak', r.spot),
+      _metric('Kematangan malai', r.maturity),
+      const SizedBox(height: 6),
+      Text(r.note, style: const TextStyle(fontSize: 12, color: Colors.black54)),
       _cap('HEALTH ASSESSMENT'),
       _metric('Skor kesehatan tanaman', r.score),
       _cap('DATA SENSOR SAAT PEMERIKSAAN'),
       const SizedBox(height: 8),
       Wrap(spacing: 8, runSpacing: 8, children: [_chip('Suhu', app.temp(r.temp)), _chip('pH', r.ph.toStringAsFixed(1)), _chip('Kelembapan Tanah', '${r.soil.round()}%')]),
+      const SizedBox(height: 8),
+      Text('Dibaca ${fmtDate(r.time)}, ${fmtTime(r.time)}${r.validSec == null ? "" : " · tervalidasi dalam ${r.validSec!.toStringAsFixed(1).replaceAll('.', ',')} detik"} · ${r.model}', style: const TextStyle(fontSize: 11, color: Colors.black45)),
       _cap('REKOMENDASI AI'),
       const SizedBox(height: 8),
       Container(
@@ -97,7 +100,6 @@ class RecordDetailPage extends StatelessWidget {
           },
         ),
         children: [
-          if (r.photo != null) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 14), child: ClipRRect(borderRadius: BorderRadius.circular(24), child: Image.memory(r.photo!, height: 220, width: double.infinity, fit: BoxFit.cover))),
           RecordCard(r),
         ],
       );

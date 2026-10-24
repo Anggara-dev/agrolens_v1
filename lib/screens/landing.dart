@@ -4,7 +4,7 @@ import 'auth.dart';
 import 'common.dart';
 import 'shell.dart';
 
-/// Landing Page -> (ketuk "Mulai Sekarang") -> After Landing Page (geser untuk masuk).
+/// Landing Page (geser "Mulai Sekarang") -> After Landing Page (ketuk "Mulai Sekarang") -> Login/Utama.
 class LandingPage extends StatefulWidget {
   const LandingPage({super.key});
   @override
@@ -32,7 +32,7 @@ class _LandingPageState extends State<LandingPage> {
       );
 
   Widget _button() => GestureDetector(
-        onTap: () => setState(() => step = 1),
+        onTap: _finish,
         child: _ring(Container(
           decoration: BoxDecoration(color: const Color(0xFFC8DBA0), borderRadius: BorderRadius.circular(40)),
           child: const Center(
@@ -71,7 +71,9 @@ class _LandingPageState extends State<LandingPage> {
                 if (done) return;
                 if (dx > max * .8) {
                   setState(() => dx = max);
-                  _finish();
+                  Future.delayed(const Duration(milliseconds: 200), () {
+                    if (mounted) setState(() => step = 1);
+                  });
                 } else {
                   setState(() => dx = 0);
                 }
@@ -93,7 +95,7 @@ class _LandingPageState extends State<LandingPage> {
                 padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Image.asset('assets/images/logo.png', height: 56, errorBuilder: (_, __, ___) => const Text('AgroLens', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Color(0xFF6B8E3A)))),
+                    Image.asset('assets/images/logo.png', height: 72, errorBuilder: (_, __, ___) => const Text('AgroLens', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Color(0xFF6B8E3A)))),
                     const Spacer(),
                     Padding(
                       padding: const EdgeInsets.only(top: 14),
@@ -107,10 +109,10 @@ class _LandingPageState extends State<LandingPage> {
                   const SizedBox(height: 18),
                   const Text('Lihat Kondisinya', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 6),
-                  const FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('Pahami Masalahnya, Jaga Padinya.', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700))),
+                  const Text('Pahami Masalahnya, Jaga Padinya.', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, height: 1.4)),
                 ]),
               ),
-              Positioned(left: 40, right: 40, bottom: 40, child: AnimatedSwitcher(duration: const Duration(milliseconds: 250), child: step == 0 ? KeyedSubtree(key: const ValueKey(0), child: _button()) : KeyedSubtree(key: const ValueKey(1), child: _slider()))),
+              Positioned(left: 40, right: 40, bottom: 56, child: AnimatedSwitcher(duration: const Duration(milliseconds: 250), child: step == 0 ? KeyedSubtree(key: const ValueKey(0), child: _slider()) : KeyedSubtree(key: const ValueKey(1), child: _button()))),
             ]),
           ),
         ]),

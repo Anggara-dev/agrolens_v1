@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'data.dart';
@@ -23,22 +22,25 @@ class ScanRecord {
   final int score, maturity, spot;
   final bool pest;
   final double temp, hum, ph, soil;
-  final Uint8List? photo; // hanya di memori
+  final DateTime? started; // Waktu_Mulai_Deteksi; [time] = Waktu_Validasi (ERD)
+  final String model; // versi model CV/PHM (NFR-17)
   const ScanRecord({
     required this.time, required this.title, required this.status, required this.note,
     required this.score, required this.maturity, required this.pest,
-    this.spot = 88, this.temp = 28, this.hum = 74, this.ph = 6.4, this.soil = 62, this.photo,
+    this.spot = 88, this.temp = 28, this.hum = 74, this.ph = 6.4, this.soil = 62, this.started, this.model = modelVersion,
   });
-  Map<String, dynamic> toJson() => {'t': time.toIso8601String(), 'title': title, 'status': status, 'note': note, 'score': score, 'mat': maturity, 'spot': spot, 'pest': pest, 'temp': temp, 'hum': hum, 'ph': ph, 'soil': soil};
+  double? get validSec => started == null ? null : time.difference(started!).inMilliseconds / 1000;
+  Map<String, dynamic> toJson() => {'t': time.toIso8601String(), 'ts': started?.toIso8601String(), 'model': model, 'title': title, 'status': status, 'note': note, 'score': score, 'mat': maturity, 'spot': spot, 'pest': pest, 'temp': temp, 'hum': hum, 'ph': ph, 'soil': soil};
   factory ScanRecord.fromJson(Map<String, dynamic> j) => ScanRecord(
-        time: DateTime.parse(j['t']), title: j['title'], status: j['status'], note: j['note'], score: j['score'], maturity: j['mat'], pest: j['pest'],
+        time: DateTime.parse(j['t']), started: j['ts'] == null ? null : DateTime.parse(j['ts']), model: (j['model'] ?? modelVersion) as String,
+        title: j['title'], status: j['status'], note: j['note'], score: j['score'], maturity: j['mat'], pest: j['pest'],
         spot: (j['spot'] ?? 88) as int, temp: (j['temp'] as num).toDouble(), hum: ((j['hum'] ?? 74) as num).toDouble(), ph: (j['ph'] as num).toDouble(), soil: (j['soil'] as num).toDouble());
 }
 
 class Device {
-  final String name, type;
+  final String name, type, key; // key = parameter sensor yang dibaca
   bool on;
-  Device(this.name, this.type, this.on);
+  Device(this.name, this.type, this.key, this.on);
 }
 
 class NotifItem {
@@ -78,10 +80,10 @@ class AppState extends ChangeNotifier {
   DateTime plantDate = DateTime.now().subtract(const Duration(days: 100));
   final Map<String, bool> notif = {'Peringatan hama': true, 'Sensor di luar batas ideal': true, 'Jadwal panen': true, 'Pengingat scan harian': false};
   final List<Device> devices = [
-    Device('Sensor Suhu Udara', 'DHT22', true),
-    Device('Sensor Kelembapan Udara', 'DHT22', true),
-    Device('Sensor pH Tanah', 'pH probe', true),
-    Device('Sensor Kelembapan Tanah', 'Capacitive', true),
+    Device('Sensor Suhu Udara', 'DHT22', 'temp', true),
+    Device('Sensor Kelembapan Udara', 'DHT22', 'hum', true),
+    Device('Sensor pH Tanah', 'pH probe', 'ph', true),
+    Device('Sensor Kelembapan Tanah', 'Soil Moisture + Probe', 'soil', true),
   ];
   List<ScanRecord> records = [];
   List<NotifItem> notifs = [];
@@ -92,6 +94,15 @@ class AppState extends ChangeNotifier {
 
   int get daysSincePlanting => cl(DateTime.now().difference(plantDate).inDays, 0, 110);
   int get activeDevices => devices.where((d) => d.on).length;
+  bool get iotOnline => activeDevices > 0;
+  bool sensorOn(String key) => devices.any((d) => d.key == key && d.on);
+  Set<String> get availableSensors => {for (final d in devices) if (d.on) d.key};
+
+  /// Data dianggap terkini bila dibaca < 30 detik lalu (NFR-09).
+  bool get sensorFresh {
+    final t = sensorTime.value;
+    return iotOnline && t != null && DateTime.now().difference(t) < const Duration(seconds: 30);
+  }
   ScanRecord? get latest => records.isEmpty ? null : records.first;
   int get unreadNotif => notifs.where((n) => !n.read).length;
   int get unreadChat => threads.where((t) => t.unread).length;
@@ -277,8 +288,24 @@ class AppState extends ChangeNotifier {
     notify(on ? 'Perangkat IoT terhubung kembali' : 'Perangkat IoT terputus', on ? '${d.name} kembali diperbarui' : 'Periksa daya dan koneksi Wi-Fi', on ? 'ok' : 'alert', on ? 'wifi' : 'wifioff', action: 'devices');
   }
 
+  /// Simulasi menyambung ulang perangkat IoT (NFR-08: mekanisme coba lagi).
+  void reconnectDevices() {
+    final off = devices.where((d) => !d.on).toList();
+    if (off.isEmpty) return;
+    update(() {
+      for (final d in off) {
+        d.on = true;
+      }
+    });
+    notify('Perangkat IoT terhubung kembali', 'Data sensor kembali diperbarui', 'ok', 'wifi', action: 'devices');
+  }
+
   void checkSensors(SensorData d) {
     for (final s in sensorSpecs) {
+      if (!sensorOn(s.key)) {
+        _active.remove(s.key);
+        continue;
+      }
       final v = d.of(s.key);
       final out = !s.ok(v);
       final txt = '${s.label} ${sv(s.key, v)}';
@@ -290,10 +317,11 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  void addScan(ScanResult r, Uint8List? photo) {
+  /// Menyimpan sesi pemeriksaan + snapshot data sensor saat itu (FR-33, FR-36).
+  void addScan(ScanResult r, DateTime started) {
     final s = sensorNotifier.value;
     final status = r.pest ? 'gangguan' : (r.health >= 90 ? 'baik' : (r.health >= 80 ? 'normal' : 'pantau'));
-    update(() => records.insert(0, ScanRecord(time: DateTime.now(), title: 'Scan padi – ${r.phase.toLowerCase()}', status: status, note: r.note, score: r.health, maturity: r.maturity, spot: r.spot, pest: r.pest, temp: s.temp, hum: s.hum, ph: s.ph, soil: s.soil, photo: photo)));
+    update(() => records.insert(0, ScanRecord(time: DateTime.now(), started: started, title: 'Scan padi – ${r.phase.toLowerCase()}', status: status, note: r.note, score: r.health, maturity: r.maturity, spot: r.spot, pest: r.pest, temp: s.temp, hum: s.hum, ph: s.ph, soil: s.soil)));
     if (status == 'gangguan' || status == 'pantau') {
       notify('Kesehatan padi: Perlu Perhatian.', 'Lakukan Scan untuk cek visual', status == 'gangguan' ? 'alert' : 'warn', 'plant', action: 'scan');
     }
@@ -307,6 +335,11 @@ class AppState extends ChangeNotifier {
 final AppState app = AppState();
 
 void startSensors() => sensorService.watch().listen((d) {
+      if (!app.iotOnline) return; // perangkat terputus: jangan perbarui seolah data terkini
+      final now = DateTime.now();
       sensorNotifier.value = d;
+      sensorTime.value = now;
+      sensorLog.add((now, d));
+      if (sensorLog.length > 40) sensorLog.removeAt(0);
       app.checkSensors(d);
     });

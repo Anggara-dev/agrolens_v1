@@ -1,5 +1,6 @@
-import 'dart:typed_data';
+import 'dart:async';
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../data.dart';
 import '../state.dart';
@@ -7,9 +8,10 @@ import 'chat.dart';
 import 'common.dart';
 import 'done.dart';
 
-enum _Stage { ready, analyzing, result }
+enum _Stage { scanning, result }
 
-/// Alur: kamera (ketuk tombol Deteksi) -> menganalisis -> hasil AR -> Ask AgroLens / Selesai.
+/// Alur (SRS FR-14..FR-28): kamera langsung aktif -> frame dianalisis real-time (tanpa ambil/upload foto)
+/// -> hasil divalidasi bila stabil ±1,5 detik -> Plant Health Model + data sensor -> overlay AR -> Ask AgroLens.
 class ScanPage extends StatefulWidget {
   const ScanPage({super.key});
   @override
@@ -17,13 +19,19 @@ class ScanPage extends StatefulWidget {
 }
 
 class _ScanPageState extends State<ScanPage> {
-  _Stage stage = _Stage.ready;
-  int step = 2;
-  bool busy = false;
-  ScanResult? result;
-  Uint8List? photo;
+  static const _interval = Duration(milliseconds: 500);
+  static const _minValid = Duration(milliseconds: 1500);
+
+  _Stage stage = _Stage.scanning;
   CameraController? cam;
   String? camError;
+  bool camChecked = false, streaming = false;
+  ScanResult? live, result;
+  final List<ScanResult> window = [];
+  DateTime started = DateTime.now(), _lastFrame = DateTime(0);
+  int frames = 0;
+  Timer? sim;
+  ChatThread? thread;
 
   @override
   void initState() {
@@ -35,7 +43,12 @@ class _ScanPageState extends State<ScanPage> {
     try {
       final cams = await availableCameras();
       if (cams.isEmpty) throw 'tidak ada kamera';
-      final c = CameraController(cams.firstWhere((x) => x.lensDirection == CameraLensDirection.back, orElse: () => cams.first), ResolutionPreset.medium, enableAudio: false);
+      final c = CameraController(
+        cams.firstWhere((x) => x.lensDirection == CameraLensDirection.back, orElse: () => cams.first),
+        ResolutionPreset.medium,
+        enableAudio: false,
+        imageFormatGroup: defaultTargetPlatform == TargetPlatform.iOS ? ImageFormatGroup.bgra8888 : ImageFormatGroup.yuv420,
+      );
       await c.initialize();
       if (!mounted) {
         c.dispose();
@@ -45,47 +58,145 @@ class _ScanPageState extends State<ScanPage> {
     } catch (_) {
       if (mounted) setState(() => camError = 'Kamera tidak tersedia, memakai mode simulasi.');
     }
-  }
-
-  @override
-  void dispose() {
-    cam?.dispose();
-    super.dispose();
-  }
-
-  Future<void> run() async {
-    if (busy || stage != _Stage.ready) return;
-    busy = true;
-    Uint8List? bytes;
-    try {
-      final c = cam;
-      if (c != null && c.value.isInitialized) {
-        final f = await c.takePicture();
-        bytes = await f.readAsBytes();
-      }
-    } catch (_) {}
     if (!mounted) return;
+    setState(() => camChecked = true);
+    _start();
+  }
+
+  Future<void> _start() async {
     setState(() {
-      photo = bytes;
-      stage = _Stage.analyzing;
-      step = 2;
+      stage = _Stage.scanning;
+      started = DateTime.now();
+      window.clear();
+      frames = 0;
+      live = result = null;
+      thread = null;
     });
-    Future.delayed(const Duration(seconds: 2), () {
-      if (mounted) setState(() => step = 3);
+    final c = cam;
+    if (c != null && !kIsWeb) {
+      try {
+        await c.startImageStream(_onFrame);
+        streaming = true;
+        return;
+      } catch (_) {}
+    }
+    sim = Timer.periodic(_interval, (_) => _feed(scanService.analyzeFrame(null)));
+  }
+
+  Future<void> _stop() async {
+    sim?.cancel();
+    sim = null;
+    if (streaming) {
+      streaming = false;
+      try {
+        await cam?.stopImageStream();
+      } catch (_) {}
+    }
+  }
+
+  void _onFrame(CameraImage img) {
+    final now = DateTime.now();
+    if (now.difference(_lastFrame) < _interval) return;
+    _lastFrame = now;
+    Uint8List? px;
+    try {
+      px = _sample(img);
+    } catch (_) {}
+    _feed(scanService.analyzeFrame(px));
+  }
+
+  /// Ambil 48x64 sampel piksel RGBA dari frame kamera (YUV420/NV21 Android, BGRA iOS).
+  static Uint8List? _sample(CameraImage img) {
+    const gw = 48, gh = 64;
+    final w = img.width, h = img.height, p = img.planes;
+    final out = Uint8List(gw * gh * 4);
+    final bgra = img.format.group == ImageFormatGroup.bgra8888;
+    var o = 0;
+    for (var gy = 0; gy < gh; gy++) {
+      final y = ((gy * 2 + 1) * h) ~/ (gh * 2);
+      for (var gx = 0; gx < gw; gx++) {
+        final x = ((gx * 2 + 1) * w) ~/ (gw * 2);
+        int r, g, b;
+        if (bgra) {
+          final i = y * p[0].bytesPerRow + x * 4;
+          b = p[0].bytes[i];
+          g = p[0].bytes[i + 1];
+          r = p[0].bytes[i + 2];
+        } else {
+          final yy = p[0].bytes[y * p[0].bytesPerRow + x];
+          int u, v;
+          if (p.length >= 3) {
+            final i = (y >> 1) * p[1].bytesPerRow + (x >> 1) * (p[1].bytesPerPixel ?? 1);
+            u = p[1].bytes[i] - 128;
+            v = p[2].bytes[i] - 128;
+          } else {
+            // NV21: V,U berselang-seling setelah bidang Y
+            final vu = p.length == 2 ? p[1].bytes : p[0].bytes;
+            final i = (p.length == 2 ? 0 : w * h) + (y >> 1) * (p.length == 2 ? p[1].bytesPerRow : w) + (x & ~1);
+            v = vu[i] - 128;
+            u = vu[i + 1] - 128;
+          }
+          r = cl(yy + 1.402 * v, 0, 255);
+          g = cl(yy - .344 * u - .714 * v, 0, 255);
+          b = cl(yy + 1.772 * u, 0, 255);
+        }
+        out[o++] = r;
+        out[o++] = g;
+        out[o++] = b;
+        out[o++] = 255;
+      }
+    }
+    return out;
+  }
+
+  void _feed(ScanResult r) {
+    if (!mounted || stage != _Stage.scanning) return;
+    setState(() {
+      frames++;
+      live = r;
+      window.add(r);
+      if (window.length > 3) window.removeAt(0);
     });
-    final r = await scanService.analyze(bytes);
-    if (!mounted) return;
-    app.addScan(r, bytes);
+    final mats = window.map((e) => e.maturity);
+    final stable = window.length == 3 && mats.reduce((a, b) => a > b ? a : b) - mats.reduce((a, b) => a < b ? a : b) <= 8 && window.every((e) => e.pest == r.pest);
+    if (stable && DateTime.now().difference(started) >= _minValid) _validate();
+  }
+
+  /// Hasil stabil -> frame median jendela -> Plant Health Model (visual + sensor) -> simpan ke Riwayat.
+  Future<void> _validate() async {
+    final visual = ([...window]..sort((a, b) => a.maturity.compareTo(b.maturity)))[window.length ~/ 2];
+    final r = plantHealthModel.assess(visual, sensorNotifier.value, app.availableSensors);
     setState(() {
       result = r;
       stage = _Stage.result;
     });
+    await _stop();
+    app.addScan(r, started);
+  }
+
+  /// Ask AgroLens terbuka sebagai panel di atas kamera; satu percakapan per sesi scan.
+  void _ask(ScanResult r) => showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        barrierColor: Colors.black26,
+        builder: (_) => ChatPage(ctx: r, thread: thread, sheet: true, onThread: (t) => thread = t),
+      );
+
+  void _rescan() {
+    if (stage == _Stage.result && camChecked) _start();
+  }
+
+  @override
+  void dispose() {
+    sim?.cancel();
+    cam?.dispose();
+    super.dispose();
   }
 
   Widget _bg() {
     final c = cam;
-    if (photo != null && stage != _Stage.ready) return SizedBox.expand(child: Image.memory(photo!, fit: BoxFit.cover));
-    if (stage == _Stage.ready && c != null && c.value.isInitialized) {
+    if (c != null && c.value.isInitialized) {
       final size = MediaQuery.of(context).size;
       var scale = size.aspectRatio * c.value.aspectRatio;
       if (scale < 1) scale = 1 / scale;
@@ -96,11 +207,11 @@ class _ScanPageState extends State<ScanPage> {
 
   @override
   Widget build(BuildContext context) => NavScaffold(
-        onScan: run,
+        onScan: _rescan,
         body: Stack(fit: StackFit.expand, children: [
           _bg(),
           Container(color: Colors.black.withOpacity(.1)),
-          SafeArea(child: switch (stage) { _Stage.ready => ready(), _Stage.analyzing => analyzing(), _Stage.result => resultView() }),
+          SafeArea(child: switch (stage) { _Stage.scanning => scanning(), _Stage.result => resultView() }),
         ]),
       );
 
@@ -112,40 +223,41 @@ class _ScanPageState extends State<ScanPage> {
         ]),
       );
 
-  Widget ready() => Column(children: [
-        topBar(),
-        const Padding(padding: EdgeInsets.fromLTRB(40, 28, 40, 0), child: Text('Arahkan kamera ke bagian tanaman padi yang ingin diperiksa.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 17, shadows: [Shadow(blurRadius: 6, color: Colors.black54)]))),
-        if (camError != null) Padding(padding: const EdgeInsets.only(top: 10), child: pill(camError!, bg: Colors.black54, fg: Colors.white)),
-        const Spacer(),
-        const SizedBox(width: 280, height: 320, child: CornerFrame()),
-        const Spacer(),
-        pill('Ketuk tombol Deteksi untuk memindai', bg: Colors.black45, fg: Colors.white, size: 13),
-        const SizedBox(height: 108),
-      ]);
-
-  Widget analyzing() {
+  Widget scanning() {
+    final step = !camChecked ? 0 : (frames == 0 ? 1 : 2);
     Widget s(int i, String t) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 14),
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 14),
           child: Row(children: [
             SizedBox(width: 22, child: step > i ? const Icon(Icons.check, color: Color(0xFF2E7D32), size: 20) : (step == i ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black87)) : const Icon(Icons.circle_outlined, color: Colors.black45, size: 18))),
             const SizedBox(width: 14),
-            Text(t, style: TextStyle(fontWeight: step == i ? FontWeight.w800 : FontWeight.w400, color: step > i ? const Color(0xFF2E7D32) : (step == i ? Colors.black : Colors.black54), fontSize: 18)),
+            Flexible(child: Text(t, style: TextStyle(fontWeight: step == i ? FontWeight.w800 : FontWeight.w400, color: step > i ? const Color(0xFF2E7D32) : (step == i ? Colors.black : Colors.black54), fontSize: 16))),
           ]),
         );
+    final l = live;
     return Column(children: [
       topBar(),
+      const Padding(padding: EdgeInsets.fromLTRB(40, 20, 40, 0), child: Text('Arahkan kamera ke malai atau daun padi. Analisis berjalan otomatis.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 16, shadows: [Shadow(blurRadius: 6, color: Colors.black54)]))),
+      if (camError != null) Padding(padding: const EdgeInsets.only(top: 10), child: pill(camError!, bg: Colors.black54, fg: Colors.white)),
       Expanded(
-        child: LayoutBuilder(builder: (_, c) {
-          final w = c.maxWidth, h = c.maxHeight;
-          return Stack(children: [
-            Positioned(left: w * .22, right: w * .03, top: h * .05, bottom: h * .22, child: const DashBox(radius: 22)),
-            Positioned(left: w * .31, width: w * .16, top: h * .27, bottom: h * .02, child: const DashBox(radius: 14)),
-            Positioned(left: w * .36, right: w * .01, top: h * .55, height: h * .2, child: const DashBox(radius: 26)),
-            Center(child: Container(width: 160, height: 160, decoration: const BoxDecoration(color: kLime, shape: BoxShape.circle), child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [Text('🌾', style: TextStyle(fontSize: 38)), SizedBox(height: 6), Text('MENGANALISIS', style: TextStyle(fontWeight: FontWeight.w800))]))),
-          ]);
-        }),
+        child: Center(
+          child: SizedBox(
+            width: 260, height: 290,
+            child: Stack(alignment: Alignment.center, children: [
+              const Positioned.fill(child: CornerFrame()),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                decoration: BoxDecoration(color: kLime, borderRadius: BorderRadius.circular(24)),
+                child: Text(l == null ? '🌾 MENGANALISIS…' : '🌾 Kematangan ±${l.maturity}% · ${l.pest ? "bercak terdeteksi" : "tanpa bercak"}', style: const TextStyle(fontWeight: FontWeight.w800)),
+              ),
+            ]),
+          ),
+        ),
       ),
-      Container(margin: const EdgeInsets.fromLTRB(10, 0, 10, 104), padding: const EdgeInsets.symmetric(vertical: 10), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(30)), child: Column(children: [s(0, 'Kamera smartphone aktif'), s(1, 'Deteksi tanaman padi'), s(2, 'Analisis malai & daun'), s(3, 'Membuat AR overlay')])),
+      Container(
+        margin: const EdgeInsets.fromLTRB(10, 0, 10, 104), padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(30)),
+        child: Column(children: [s(0, 'Kamera smartphone aktif'), s(1, 'Analisis citra real-time (Computer Vision)'), s(2, 'Validasi hasil stabil ±1,5 detik'), s(3, 'Plant Health Model + data sensor, lalu AR')]),
+      ),
     ]);
   }
 
@@ -203,7 +315,7 @@ class _ScanPageState extends State<ScanPage> {
         }),
       ),
       ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: sh * .34),
+        constraints: BoxConstraints(maxHeight: sh * .42),
         child: cardBox(
           SingleChildScrollView(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -212,11 +324,11 @@ class _ScanPageState extends State<ScanPage> {
                 pill(r.harvest, bg: kLime, fg: Colors.black, size: 13),
               ]),
               const SizedBox(height: 6),
-              Text(r.note, style: const TextStyle(color: Colors.black54, fontSize: 14)),
-              const SizedBox(height: 3),
-              const Text('Estimasi dari analisis warna foto, bukan diagnosis pasti.', style: TextStyle(color: Colors.black38, fontSize: 11)),
-              const SizedBox(height: 10),
-              Center(child: FilledButton(onPressed: () => go(context, ChatPage(ctx: r)), style: FilledButton.styleFrom(backgroundColor: const Color(0xFF16210F), padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 16)), child: const Text('✨ Ask AgroLens', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)))),
+              Text(r.note, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.black54, fontSize: 14)),
+              const SizedBox(height: 12),
+              Center(child: FilledButton(onPressed: () => _ask(r), style: FilledButton.styleFrom(backgroundColor: const Color(0xFF16210F), padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 16)), child: const Text('✨ Ask AgroLens', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)))),
+              const SizedBox(height: 8),
+              Text('Informasi pendukung, bukan pengganti pemeriksaan ahli · AR hanya visualisasi · $modelVersion', textAlign: TextAlign.center, style: const TextStyle(color: Colors.black38, fontSize: 10.5)),
             ]),
           ),
           margin: const EdgeInsets.fromLTRB(12, 8, 12, 100),

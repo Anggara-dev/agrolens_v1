@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Kamera untuk fitur Scan real-time (NFR-12: izin diminta ke pengguna) -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.INTERNET" />
     <application
-        android:label="agrolens_v1"
+        android:label="AgroLens"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

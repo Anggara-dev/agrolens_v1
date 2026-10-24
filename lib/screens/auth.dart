@@ -15,13 +15,13 @@ final _emailRe = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 // ---------- komponen ----------
 class AuthScaffold extends StatelessWidget {
   final Widget card;
-  final bool chips, logo;
-  const AuthScaffold({super.key, required this.card, this.chips = true, this.logo = true});
+  final bool logo;
+  const AuthScaffold({super.key, required this.card, this.logo = true});
   @override
   Widget build(BuildContext context) => Scaffold(
         body: Stack(fit: StackFit.expand, children: [
           gradientBox(const [Color(0xFFB4CC85), Color(0xFFC3D898), Color(0xFF9CB86A)]),
-          LandingArt(faded: true, chips: chips),
+          const LandingArt(faded: true),
           SafeArea(
             child: Center(
               child: SingleChildScrollView(
@@ -224,7 +224,6 @@ class _RegisterPageState extends State<RegisterPage> {
           const SizedBox(height: 16),
           GestureDetector(onTap: () => toLogin(context), child: const Text('Sudah punya akun? Masuk di sini', style: TextStyle(color: Color(0xFF16361F)))),
         ]),
-        chips: false,
       );
 }
 
@@ -333,7 +332,6 @@ class _VerifyPageState extends State<VerifyPage> {
 
   @override
   Widget build(BuildContext context) => AuthScaffold(
-        chips: false,
         card: Column(mainAxisSize: MainAxisSize.min, children: [
           AuthCard([
             authTitle('Verifikasi Kode', 'Masukkan 6-digit kode verifikasi yang telah kami kirimkan ke email Anda.'),
@@ -443,6 +441,5 @@ class _NewPasswordPageState extends State<NewPasswordPage> {
             child: const Text('Butuh bantuan? Hubungi Support', style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF16361F), fontSize: 13)),
           ),
         ]),
-        chips: false,
       );
 }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data.dart';
 import '../state.dart';
 import 'common.dart';
+import 'pages.dart';
 
 class MonitorPage extends StatefulWidget {
   const MonitorPage({super.key});
@@ -13,20 +14,38 @@ class MonitorPage extends StatefulWidget {
 class _MonitorPageState extends State<MonitorPage> {
   int period = 1, env = 0;
 
-  // MOCK series (ganti dengan data historis dari backend)
-  static const List<List<double>> health = [
-    [.80, .85, .90, .88, .92, .90, .92],
-    [.60, .66, .70, .74, .78, .85, .92, 1.0, .95, .80, .90, .92, .85, .90, .95],
-    [.50, .55, .62, .70, .76, .82, .85, .88, .90, .91, .92, .92],
-  ];
-  static const orange = [3, 9, 5];
-  static const lbl = [('7 hari lalu', 'Hari ini'), ('1 Sep', '30 Sep'), ('Jan', 'Des')];
-  static const delta = ['▲ 1% dari kemarin', '▼ 2% dari minggu lalu', '▲ 8% dari bulan lalu'];
-  static const List<List<double>> envSeries = [
-    [26.5, 27, 28.5, 30, 29, 28, 28.5],
-    [60, 58, 61, 64, 63, 62, 62],
-    [6.3, 6.4, 6.4, 6.5, 6.4, 6.4, 6.4],
-  ];
+  static const lbl = [('7 hari lalu', 'Hari ini'), ('30 hari lalu', 'Hari ini'), ('12 bln lalu', 'Bulan ini')];
+  static const envKeys = ['temp', 'soil', 'ph'];
+
+  /// Rata-rata skor pemeriksaan per hari (M), per 2 hari (B), per bulan (T) dari Riwayat.
+  List<(double, bool)> healthSeries() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final n = [7, 15, 12][period];
+    return List.generate(n, (i) {
+      final back = n - 1 - i;
+      bool inBin(DateTime t) {
+        if (period == 0) return sameDay(t, today.subtract(Duration(days: back)));
+        if (period == 1) {
+          final start = today.subtract(Duration(days: back * 2 + 1));
+          return !t.isBefore(start) && t.isBefore(start.add(const Duration(days: 2)));
+        }
+        final m = DateTime(now.year, now.month - back);
+        return t.year == m.year && t.month == m.month;
+      }
+
+      final rs = app.records.where((r) => inBin(r.time)).toList();
+      if (rs.isEmpty) return (0.0, false);
+      return (rs.fold<int>(0, (a, r) => a + r.score) / rs.length / 100, rs.any((r) => r.pest));
+    });
+  }
+
+  String delta(List<(double, bool)> h) {
+    final v = h.where((e) => e.$1 > 0).map((e) => e.$1).toList();
+    if (v.length < 2) return 'Belum cukup data';
+    final d = ((v.last - v[v.length - 2]) * 100).round();
+    return d == 0 ? '= sama dengan sebelumnya' : '${d > 0 ? "▲" : "▼"} ${d.abs()}% dari sebelumnya';
+  }
 
   Widget stat(IconData ic, String l, String v) => Expanded(
         child: Container(
@@ -63,10 +82,17 @@ class _MonitorPageState extends State<MonitorPage> {
         builder: (_, __) => ValueListenableBuilder<SensorData>(
           valueListenable: sensorNotifier,
           builder: (_, d, __) {
-            final h = health[period];
-            final score = app.latest?.score ?? 92;
-            final envNow = [app.temp(d.temp), '${d.soil.round()}%', d.ph.toStringAsFixed(1)][env];
+            final h = healthSeries();
+            final dl = delta(h);
+            final score = app.latest?.score;
+            final ek = envKeys[env];
+            final envOn = app.sensorOn(ek);
+            final envNow = !envOn ? '–' : [app.temp(d.temp), '${d.soil.round()}%', d.ph.toStringAsFixed(1)][env];
+            final pts = [for (final e in sensorLog) e.$2.of(ek)];
+            final trend = pts.length < 2 ? '' : ((pts.last - pts.first).abs() < (ek == 'ph' ? .15 : 1.5) ? 'stabil' : (pts.last > pts.first ? 'naik' : 'turun'));
             final days = app.daysSincePlanting;
+            final t = sensorTime.value;
+            final off = app.devices.where((x) => !x.on).toList();
 
             return ListView(padding: EdgeInsets.zero, children: [
               Stack(children: [
@@ -80,11 +106,15 @@ class _MonitorPageState extends State<MonitorPage> {
                       const SizedBox(height: 8),
                       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                         const Text('LAHAN SAWAH · PADI', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
-                        pill('● live', bg: const Color(0xFFE5484D), fg: Colors.white),
+                        pill(app.sensorFresh ? '● live' : '● offline', bg: app.sensorFresh ? const Color(0xFFE5484D) : Colors.black45, fg: Colors.white),
                       ]),
                       Text('2 ha • Tanam ${fmtDate(app.plantDate)}', style: const TextStyle(color: Colors.white70)),
                       const SizedBox(height: 14),
-                      Row(children: [stat(Icons.eco, 'Kesehatan tanaman', '$score%'), stat(Icons.water_drop, 'Kondisi air', '85%'), stat(Icons.landscape, 'Kualitas tanah', '74%')]),
+                      Row(children: [
+                        stat(Icons.eco, 'Kesehatan tanaman', score == null ? '–' : '$score%'),
+                        stat(Icons.water_drop, 'Kadar air', app.sensorOn('soil') ? '${waterIndex(d)}%' : '–'),
+                        stat(Icons.landscape, 'Kualitas tanah', app.sensorOn('soil') && app.sensorOn('ph') ? '${soilQualityIndex(d)}%' : '–'),
+                      ]),
                       const SizedBox(height: 14),
                       ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: days / 110, minHeight: 6, color: kLime, backgroundColor: Colors.white30)),
                       const SizedBox(height: 6),
@@ -94,6 +124,19 @@ class _MonitorPageState extends State<MonitorPage> {
                 ),
               ]),
               const SizedBox(height: 14),
+              if (off.isNotEmpty)
+                cardBox(Row(children: [
+                  const CircleAvatar(backgroundColor: Color(0xFFFBDADA), child: Icon(Icons.wifi_off, color: Color(0xFFB02A2A))),
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(app.iotOnline ? '${off.length} sensor tidak terhubung' : 'Perangkat IoT tidak terhubung', style: const TextStyle(fontWeight: FontWeight.w800)),
+                    Text(app.iotOnline ? off.map((x) => x.name).join(', ') : 'Data tidak dapat diperbarui. Nilai terakhir tidak ditampilkan sebagai data terkini.', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                    Row(children: [
+                      TextButton(onPressed: app.reconnectDevices, child: const Text('Coba lagi')),
+                      TextButton(onPressed: () => go(context, const DevicesPage()), child: const Text('Kelola perangkat')),
+                    ]),
+                  ])),
+                ])),
               cardBox(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                   const Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('Perubahan Kesehatan', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)))),
@@ -101,17 +144,17 @@ class _MonitorPageState extends State<MonitorPage> {
                   seg(const ['M', 'B', 'T'], period, (i) => setState(() => period = i)),
                 ]),
                 const SizedBox(height: 8),
-                Row(children: [Text('$score%', style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold)), const SizedBox(width: 10), Text(delta[period], style: TextStyle(color: delta[period].startsWith('▲') ? kGreen : Colors.red))]),
+                Row(children: [Text(score == null ? '–' : '$score%', style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold)), const SizedBox(width: 10), Flexible(child: Text(dl, style: TextStyle(color: dl.startsWith('▼') ? Colors.red : (dl.startsWith('▲') ? kGreen : Colors.black54))))]),
                 const SizedBox(height: 10),
                 SizedBox(
                   height: 130,
                   child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                     for (var i = 0; i < h.length; i++)
-                      Expanded(child: Container(margin: const EdgeInsets.symmetric(horizontal: 3), height: 130 * h[i], decoration: BoxDecoration(color: i == orange[period] ? const Color(0xFFE9A94B) : const Color(0xFF4C7F42), borderRadius: BorderRadius.circular(6)))),
+                      Expanded(child: Container(margin: const EdgeInsets.symmetric(horizontal: 3), height: h[i].$1 == 0 ? 4 : 130 * h[i].$1, decoration: BoxDecoration(color: h[i].$1 == 0 ? Colors.black12 : (h[i].$2 ? const Color(0xFFE9A94B) : const Color(0xFF4C7F42)), borderRadius: BorderRadius.circular(6)))),
                   ]),
                 ),
                 const SizedBox(height: 6),
-                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(lbl[period].$1, style: const TextStyle(fontSize: 12)), const SizedBox(width: 6), const Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text('Bar oranye: serangan hama ringan', style: TextStyle(fontSize: 12, color: Colors.black54)))), const SizedBox(width: 6), Text(lbl[period].$2, style: const TextStyle(fontSize: 12))]),
+                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(lbl[period].$1, style: const TextStyle(fontSize: 12)), const SizedBox(width: 6), const Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text('Bar oranye: ada indikasi hama/bercak', style: TextStyle(fontSize: 12, color: Colors.black54)))), const SizedBox(width: 6), Text(lbl[period].$2, style: const TextStyle(fontSize: 12))]),
               ])),
               cardBox(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -120,9 +163,12 @@ class _MonitorPageState extends State<MonitorPage> {
                   seg(const ['Suhu', 'Lembap', 'pH'], env, (i) => setState(() => env = i)),
                 ]),
                 const SizedBox(height: 8),
-                Row(children: [Text(envNow, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold)), const SizedBox(width: 8), const Text('stabil', style: TextStyle(color: kGreen))]),
-                SizedBox(height: 120, width: double.infinity, child: CustomPaint(painter: _LinePainter(envSeries[env]))),
-                const Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('06.00'), Text('12.00'), Text('18.00'), Text('Sekarang')]),
+                Row(children: [Text(envNow, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold)), const SizedBox(width: 8), Text(envOn ? trend : 'sensor tidak tersedia', style: TextStyle(color: envOn ? kGreen : Colors.black54))]),
+                SizedBox(
+                  height: 120, width: double.infinity,
+                  child: pts.length < 2 ? const Center(child: Text('Mengumpulkan data sensor…', style: TextStyle(color: Colors.black54))) : CustomPaint(painter: _LinePainter(pts)),
+                ),
+                if (sensorLog.length >= 2) Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(fmtHm(sensorLog.first.$1)), Text(t == null ? '' : fmtHm(t))]),
               ])),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
@@ -134,10 +180,10 @@ class _MonitorPageState extends State<MonitorPage> {
               SizedBox(
                 height: 250,
                 child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), children: [
-                  for (final sp in sensorSpecs) _GaugeCard(sp, d.of(sp.key)),
+                  for (final sp in sensorSpecs) _GaugeCard(sp, d.of(sp.key), app.sensorOn(sp.key)),
                 ]),
               ),
-              const Padding(padding: EdgeInsets.fromLTRB(20, 8, 20, 0), child: Text('Sensor terakhir sinkron baru saja (data simulasi)', style: TextStyle(color: Colors.black54, fontSize: 12))),
+              Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 0), child: Text(t == null ? 'Belum ada pembacaan sensor.' : 'Pembacaan sensor terakhir: ${fmtTime(t)}, ${fmtDate(t)}${app.sensorFresh ? "" : " (belum diperbarui)"} · data simulasi', style: const TextStyle(color: Colors.black54, fontSize: 12))),
               const SizedBox(height: 90),
             ]);
           },
@@ -171,7 +217,8 @@ class _LinePainter extends CustomPainter {
 class _GaugeCard extends StatelessWidget {
   final Spec sp;
   final double v;
-  const _GaugeCard(this.sp, this.v);
+  final bool on;
+  const _GaugeCard(this.sp, this.v, this.on);
   @override
   Widget build(BuildContext context) {
     final ok = sp.ok(v);
@@ -184,12 +231,14 @@ class _GaugeCard extends StatelessWidget {
         SizedBox(
           width: 170, height: 100,
           child: Stack(alignment: Alignment.bottomCenter, children: [
-            Positioned.fill(child: CustomPaint(painter: _GaugePainter(sp.frac(v)))),
-            Padding(padding: const EdgeInsets.only(bottom: 14), child: Text(app.sv(sp.key, v), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: kDark))),
+            Positioned.fill(child: CustomPaint(painter: _GaugePainter(on ? sp.frac(v) : 0))),
+            Padding(padding: const EdgeInsets.only(bottom: 14), child: Text(on ? app.sv(sp.key, v) : '–', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: kDark))),
           ]),
         ),
         const SizedBox(height: 8),
-        pill(ok ? 'Optimal' : 'Perlu cek', bg: ok ? kChip : const Color(0xFFF6DDB0), fg: ok ? kDark : const Color(0xFF8A5A00), size: 14),
+        on
+            ? pill(ok ? 'Optimal' : 'Perlu cek', bg: ok ? kChip : const Color(0xFFF6DDB0), fg: ok ? kDark : const Color(0xFF8A5A00), size: 14)
+            : pill('Tidak tersedia', bg: const Color(0xFFEEEEEE), fg: Colors.black54, size: 14),
         const SizedBox(height: 8),
         Text('Ideal ${sp.ideal}', style: const TextStyle(color: Colors.black54, fontSize: 12)),
       ]),
@@ -206,7 +255,7 @@ class _GaugePainter extends CustomPainter {
     final center = Offset(s.width / 2, s.height - 8);
     final r = s.width / 2 - 14;
     const step = math.pi / n;
-    final filled = (frac * n).round().clamp(1, n);
+    final filled = (frac * n).round().clamp(0, n);
     for (var i = 0; i < n; i++) {
       final p = Paint()..style = PaintingStyle.stroke..strokeWidth = 15..strokeCap = StrokeCap.round..color = i < filled ? const Color(0xFF2E6B34) : const Color(0xFFD3E3D8);
       c.drawArc(Rect.fromCircle(center: center, radius: r), math.pi + i * step + .1, step - .2, false, p);
