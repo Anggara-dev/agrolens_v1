@@ -1,0 +1,205 @@
+// Pra-proses frame kamera -> tensor model. Dart murni (tanpa Flutter), bisa dipakai di isolate.
+//
+// Algoritma IDENTIK dengan colab/agrolens_reference.py (area_resize_rgb / area_resize_yuv):
+//   1. Frame sensor diputar sesuai sensorOrientation (via pemetaan indeks, tanpa salinan).
+//   2. Di-"stretch" ke ukuran model memakai rata-rata kotak (box filter) sx*sy titik sampel
+//      per piksel output (sx, sy = ceil(skala), dibatasi 1..4). Ini setara antialias,
+//      sehingga cocok dengan cara Roboflow/PIL memperkecil gambar dataset.
+//   3. YOLO: NCHW float32, piksel/255.  CNN: NHWC float32, piksel 0..255 (tanpa normalisasi).
+import 'dart:typed_data';
+
+/// Gambar RGB padat (r,g,b,r,g,b,...) dalam orientasi sensor.
+class RgbImage {
+  final int width;
+  final int height;
+  final Uint8List data;
+
+  RgbImage(this.width, this.height, this.data) {
+    if (data.length < width * height * 3) {
+      throw ArgumentError('RgbImage: data terlalu pendek');
+    }
+  }
+}
+
+/// Frame YUV 4:2:0 (Android YUV_420_888 / NV21) dalam orientasi sensor.
+class YuvFrame {
+  final int width;
+  final int height;
+  final Uint8List y;
+  final Uint8List u;
+  final Uint8List v;
+  final int yRowStride;
+  final int uvRowStride;
+  final int uvPixelStride;
+
+  const YuvFrame({
+    required this.width,
+    required this.height,
+    required this.y,
+    required this.u,
+    required this.v,
+    required this.yRowStride,
+    required this.uvRowStride,
+    required this.uvPixelStride,
+  });
+}
+
+int _clampInt(int v, int lo, int hi) => v < lo ? lo : (v > hi ? hi : v);
+
+double _clamp255(double v) => v < 0.0 ? 0.0 : (v > 255.0 ? 255.0 : v);
+
+class _Grid {
+  final int sx, sy;
+  final Int32List cx; // koordinat-x sampel (ruang terotasi), panjang outW*sx
+  final Int32List cy; // koordinat-y sampel, panjang outH*sy
+  _Grid(this.sx, this.sy, this.cx, this.cy);
+}
+
+_Grid _makeGrid(int w, int h, int rotation, int outW, int outH) {
+  if (rotation != 0 && rotation != 90 && rotation != 180 && rotation != 270) {
+    throw ArgumentError('rotation harus 0/90/180/270, bukan $rotation');
+  }
+  final rot90 = rotation == 90 || rotation == 270;
+  final rw = rot90 ? h : w;
+  final rh = rot90 ? w : h;
+  final sx = _clampInt((rw + outW - 1) ~/ outW, 1, 4);
+  final sy = _clampInt((rh + outH - 1) ~/ outH, 1, 4);
+  final cx = Int32List(outW * sx);
+  for (var o = 0; o < outW; o++) {
+    for (var i = 0; i < sx; i++) {
+      cx[o * sx + i] = ((2 * (o * sx + i) + 1) * rw) ~/ (2 * sx * outW);
+    }
+  }
+  final cy = Int32List(outH * sy);
+  for (var o = 0; o < outH; o++) {
+    for (var j = 0; j < sy; j++) {
+      cy[o * sy + j] = ((2 * (o * sy + j) + 1) * rh) ~/ (2 * sy * outH);
+    }
+  }
+  return _Grid(sx, sy, cx, cy);
+}
+
+/// Resize (+rotasi) RGB. Hasil: Float64List panjang outW*outH*3, nilai 0..255, urutan baris (HWC).
+Float64List areaResizeRgb(RgbImage src, int outW, int outH, {int rotation = 0}) {
+  final w = src.width, h = src.height, d = src.data;
+  final g = _makeGrid(w, h, rotation, outW, outH);
+  final n = (g.sx * g.sy).toDouble();
+  final out = Float64List(outW * outH * 3);
+  var k = 0;
+  for (var oy = 0; oy < outH; oy++) {
+    for (var ox = 0; ox < outW; ox++) {
+      var r = 0, gg = 0, b = 0;
+      for (var j = 0; j < g.sy; j++) {
+        final ry = g.cy[oy * g.sy + j];
+        for (var i = 0; i < g.sx; i++) {
+          final rx = g.cx[ox * g.sx + i];
+          int sxp, syp;
+          switch (rotation) {
+            case 90:
+              sxp = ry;
+              syp = h - 1 - rx;
+              break;
+            case 180:
+              sxp = w - 1 - rx;
+              syp = h - 1 - ry;
+              break;
+            case 270:
+              sxp = w - 1 - ry;
+              syp = rx;
+              break;
+            default:
+              sxp = rx;
+              syp = ry;
+          }
+          final p = (syp * w + sxp) * 3;
+          r += d[p];
+          gg += d[p + 1];
+          b += d[p + 2];
+        }
+      }
+      out[k++] = r / n;
+      out[k++] = gg / n;
+      out[k++] = b / n;
+    }
+  }
+  return out;
+}
+
+/// Resize (+rotasi) langsung dari YUV 4:2:0, konversi BT.601 full-range per titik sampel.
+Float64List areaResizeYuv(YuvFrame f, int outW, int outH, {int rotation = 0}) {
+  final w = f.width, h = f.height;
+  final g = _makeGrid(w, h, rotation, outW, outH);
+  final n = (g.sx * g.sy).toDouble();
+  final out = Float64List(outW * outH * 3);
+  var k = 0;
+  for (var oy = 0; oy < outH; oy++) {
+    for (var ox = 0; ox < outW; ox++) {
+      var r = 0.0, gg = 0.0, b = 0.0;
+      for (var j = 0; j < g.sy; j++) {
+        final ry = g.cy[oy * g.sy + j];
+        for (var i = 0; i < g.sx; i++) {
+          final rx = g.cx[ox * g.sx + i];
+          int sxp, syp;
+          switch (rotation) {
+            case 90:
+              sxp = ry;
+              syp = h - 1 - rx;
+              break;
+            case 180:
+              sxp = w - 1 - rx;
+              syp = h - 1 - ry;
+              break;
+            case 270:
+              sxp = w - 1 - ry;
+              syp = rx;
+              break;
+            default:
+              sxp = rx;
+              syp = ry;
+          }
+          final yv = f.y[syp * f.yRowStride + sxp].toDouble();
+          final uvIdx = (syp >> 1) * f.uvRowStride + (sxp >> 1) * f.uvPixelStride;
+          final u = f.u[uvIdx] - 128.0;
+          final v = f.v[uvIdx] - 128.0;
+          r += _clamp255(yv + 1.402 * v);
+          gg += _clamp255(yv - 0.344136 * u - 0.714136 * v);
+          b += _clamp255(yv + 1.772 * u);
+        }
+      }
+      out[k++] = r / n;
+      out[k++] = gg / n;
+      out[k++] = b / n;
+    }
+  }
+  return out;
+}
+
+/// HWC 0..255 (size x size) -> NCHW float32 dibagi 255 (input YOLO26 [1,3,size,size]).
+Float32List toYoloNchw(Float64List hwc, int size) {
+  final plane = size * size;
+  final t = Float32List(3 * plane);
+  for (var p = 0; p < plane; p++) {
+    t[p] = hwc[p * 3] / 255.0;
+    t[plane + p] = hwc[p * 3 + 1] / 255.0;
+    t[2 * plane + p] = hwc[p * 3 + 2] / 255.0;
+  }
+  return t;
+}
+
+/// HWC 0..255 -> NHWC float32 tanpa normalisasi (input MobileNetV3 [1,size,size,3]).
+Float32List toCnnNhwc(Float64List hwc) => Float32List.fromList(hwc);
+
+/// Ringkasan tensor untuk uji golden (dibandingkan dengan hasil Colab).
+Map<String, Object> tensorChecksum(Float32List t) {
+  var s = 0.0, s2 = 0.0;
+  for (final v in t) {
+    s += v;
+    s2 += v * v;
+  }
+  return {
+    'n': t.length,
+    'sum': s,
+    'sum_sq': s2,
+    'first8': [for (var i = 0; i < 8 && i < t.length; i++) t[i].toDouble()],
+  };
+}

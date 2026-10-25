@@ -1,0 +1,92 @@
+// Validasi kestabilan hasil Scan (SRS: hasil dinyatakan valid bila stabil ±1–2 detik).
+// Dart murni. Kembaran class ScanValidator di agrolens_reference.py.
+
+class ValidationEvent {
+  final String key; // "status:label"
+  final int startMs; // Waktu_Mulai_Deteksi
+  final int validatedMs; // Waktu_Validasi
+  final int frames;
+  final double meanScore;
+
+  const ValidationEvent(this.key, this.startMs, this.validatedMs, this.frames, this.meanScore);
+}
+
+class _Entry {
+  final int t;
+  final String key;
+  final double score;
+  const _Entry(this.t, this.key, this.score);
+}
+
+class ScanValidator {
+  final int stableMs;
+  final int minFrames;
+  final double agreeRatio;
+  final double minMeanScore;
+
+  final List<_Entry> _window = [];
+  String? _dominantKey;
+  int? _sinceMs;
+  String? _validatedKey;
+
+  ScanValidator({
+    this.stableMs = 1500,
+    this.minFrames = 3,
+    this.agreeRatio = 0.8,
+    this.minMeanScore = 0.45,
+  });
+
+  /// Progres menuju valid (0..1), untuk indikator di UI.
+  double progress(int nowMs) {
+    if (_dominantKey == null || _sinceMs == null) return 0;
+    if (_validatedKey == _dominantKey) return 1;
+    final p = (nowMs - _sinceMs!) / stableMs;
+    return p < 0 ? 0 : (p > 1 ? 1 : p);
+  }
+
+  bool get isValidated => _validatedKey != null && _validatedKey == _dominantKey;
+
+  void reset() {
+    _window.clear();
+    _dominantKey = null;
+    _sinceMs = null;
+    _validatedKey = null;
+  }
+
+  /// Tambahkan hasil satu frame. Mengembalikan event tepat sekali saat hasil menjadi valid.
+  ValidationEvent? add(int tMs, String status, String? label, double score) {
+    final key = '$status:${label ?? 'None'}';
+    _window.add(_Entry(tMs, key, score));
+    _window.removeWhere((e) => tMs - e.t > stableMs);
+
+    final counts = <String, int>{};
+    for (final e in _window) {
+      counts[e.key] = (counts[e.key] ?? 0) + 1;
+    }
+    var best = 0;
+    for (final c in counts.values) {
+      if (c > best) best = c;
+    }
+    final cand = counts[key] == best ? key : counts.entries.firstWhere((e) => e.value == best).key;
+    final ratio = counts[cand]! / _window.length;
+    if (cand.startsWith('tidak_pasti') || ratio < agreeRatio) {
+      _dominantKey = null;
+      _sinceMs = null;
+      _validatedKey = null;
+      return null;
+    }
+    if (cand != _dominantKey) {
+      _dominantKey = cand;
+      _sinceMs = tMs;
+      _validatedKey = null;
+    }
+    if (_validatedKey == cand) return null;
+    final same = _window.where((e) => e.key == cand).toList();
+    final mean = same.fold<double>(0, (a, e) => a + e.score) / same.length;
+    if (tMs - _sinceMs! >= stableMs && same.length >= minFrames && mean >= minMeanScore) {
+      _validatedKey = cand;
+      return ValidationEvent(cand, _sinceMs!, tMs, same.length, mean);
+    }
+    return null;
+  }
+}

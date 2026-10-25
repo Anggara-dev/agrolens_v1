@@ -1,0 +1,319 @@
+// Plant Health Model (rule-based). Dart murni. Kembaran plant_health() di agrolens_reference.py.
+//
+// Menggabungkan: (1) deteksi YOLO, (2) probabilitas CNN, (3) data sensor IoT (bila ada & terkini).
+// Hasil adalah INFORMASI PENDUKUNG, bukan pengganti pemeriksaan ahli (SRS NFR-20).
+// Faktor lingkungan per penyakit mengacu pada: PhilRice, "Major diseases of the rice plant in the
+// Philippines" (blas: kondisi tanah kering/aerobik; hawar daun bakteri: lahan tergenang terus-menerus;
+// tungro: ditularkan wereng hijau). Ambang pH & kelembapan = NILAI AWAL, wajib dikalibrasi.
+import 'detection.dart';
+import 'sensor_reading.dart';
+
+const List<String> kYoloLabels = ['Blast', 'Blight', 'Brown Spot', 'Healthy', 'Tungro'];
+const List<String> kDiseases = ['Blast', 'Blight', 'Brown Spot', 'Tungro'];
+const List<String> kLesionClasses = ['Blast', 'Brown Spot']; // dianotasi per bercak
+
+class PlantHealthConfig {
+  final double wYolo, wCnn;
+  final double detConfMin;
+  final double uncertainBelow;
+  final double healthyConflictDet;
+  final double confHigh, confMid;
+  final int lesionMid, lesionHigh;
+  final Duration sensorMaxAge;
+  final double phLow, phHigh;
+  final double moistureDry, moistureWet;
+
+  const PlantHealthConfig({
+    this.wYolo = 0.6,
+    this.wCnn = 0.4,
+    this.detConfMin = 0.25,
+    this.uncertainBelow = 0.35,
+    this.healthyConflictDet = 0.5,
+    this.confHigh = 0.70,
+    this.confMid = 0.50,
+    this.lesionMid = 3,
+    this.lesionHigh = 10,
+    this.sensorMaxAge = const Duration(minutes: 15),
+    this.phLow = 5.5,
+    this.phHigh = 7.0,
+    this.moistureDry = 40.0,
+    this.moistureWet = 85.0,
+  });
+}
+
+class PlantHealthResult {
+  /// 'terindikasi' | 'sehat' | 'waspada' | 'tidak_pasti'
+  final String status;
+
+  /// Nama kelas YOLO (Blast, Blight, Brown Spot, Healthy, Tungro) atau null bila tidak pasti.
+  final String? label;
+  final double score; // skor fusi visual 0..1
+  final String level; // 'tinggi' | 'sedang' | 'rendah'
+  final bool modelsAgree;
+  final String? cnnTop;
+  final int lesionCount;
+  final String? lesionLevel; // 'sedikit' | 'sedang' | 'banyak' (hanya Blast/Brown Spot)
+  final String envState; // 'terkini' | 'kedaluwarsa' | 'tidak_tersedia'
+  final String envRisk; // 'normal' | 'perhatian' | 'tidak_diketahui'
+  final List<String> envNotes;
+  final Map<String, double> fused;
+  final SensorReading? sensor;
+
+  const PlantHealthResult({
+    required this.status,
+    required this.label,
+    required this.score,
+    required this.level,
+    required this.modelsAgree,
+    required this.cnnTop,
+    required this.lesionCount,
+    required this.lesionLevel,
+    required this.envState,
+    required this.envRisk,
+    required this.envNotes,
+    required this.fused,
+    required this.sensor,
+  });
+}
+
+PlantHealthResult evaluatePlantHealth(
+  List<Detection> dets,
+  Map<String, double>? cnnProbs,
+  SensorReading? sensor,
+  DateTime now, {
+  PlantHealthConfig cfg = const PlantHealthConfig(),
+}) {
+  const names = kYoloLabels;
+  final yolo = {for (final n in names) n: 0.0};
+  for (final d in dets) {
+    final cur = yolo[d.label];
+    if (cur == null) continue;
+    if (d.conf >= cfg.detConfMin && d.conf > cur) yolo[d.label] = d.conf;
+  }
+  final hasCnn = cnnProbs != null;
+  final cnn = <String, double>{
+    for (final n in names) n: cnnProbs != null ? (cnnProbs[n] ?? 0.0) : 0.0,
+  };
+  final wy = hasCnn ? cfg.wYolo : 1.0;
+  final wc = hasCnn ? cfg.wCnn : 0.0;
+  final fused = {for (final n in names) n: wy * yolo[n]! + wc * cnn[n]!};
+
+  var top = names.first;
+  for (final n in names) {
+    if (fused[n]! > fused[top]!) top = n;
+  }
+  final topScore = fused[top]!;
+  String? cnnTop;
+  if (hasCnn) {
+    cnnTop = names.first;
+    for (final n in names) {
+      if (cnn[n]! > cnn[cnnTop]!) cnnTop = n;
+    }
+  }
+  final agree = hasCnn && cnnTop == top && yolo[top]! >= cfg.detConfMin;
+  final lesions = dets.where((d) => kLesionClasses.contains(d.label) && d.conf >= cfg.detConfMin).length;
+  var maxDiseaseDet = 0.0;
+  for (final n in kDiseases) {
+    if (yolo[n]! > maxDiseaseDet) maxDiseaseDet = yolo[n]!;
+  }
+
+  String status;
+  String? label;
+  if (topScore < cfg.uncertainBelow) {
+    status = 'tidak_pasti';
+    label = null;
+  } else if (top == 'Healthy') {
+    status = maxDiseaseDet >= cfg.healthyConflictDet ? 'waspada' : 'sehat';
+    label = 'Healthy';
+  } else {
+    status = 'terindikasi';
+    label = top;
+  }
+
+  String level;
+  if (status == 'tidak_pasti') {
+    level = 'rendah';
+  } else if (topScore >= cfg.confHigh && agree) {
+    level = 'tinggi';
+  } else if (topScore >= cfg.confMid) {
+    level = 'sedang';
+  } else {
+    level = 'rendah';
+  }
+
+  String? lesionLevel;
+  if (label != null && kLesionClasses.contains(label)) {
+    lesionLevel = lesions >= cfg.lesionHigh ? 'banyak' : (lesions >= cfg.lesionMid ? 'sedang' : 'sedikit');
+  }
+
+  final notes = <String>[];
+  var envFlag = false;
+  String envState;
+  if (sensor == null) {
+    envState = 'tidak_tersedia';
+    notes.add('sensor_tidak_tersedia');
+  } else if (now.difference(sensor.timestamp).inMilliseconds / 1000.0 > cfg.sensorMaxAge.inSeconds) {
+    envState = 'kedaluwarsa';
+    notes.add('sensor_kedaluwarsa');
+  } else {
+    envState = 'terkini';
+    final ph = sensor.soilPh, mo = sensor.soilMoisturePct;
+    if (ph != null && ph < cfg.phLow) {
+      notes.add('ph_rendah');
+      envFlag = true;
+    }
+    if (ph != null && ph > cfg.phHigh) {
+      notes.add('ph_tinggi');
+      envFlag = true;
+    }
+    if (label == 'Blast' && mo != null && mo < cfg.moistureDry) {
+      notes.add('blast_tanah_kering');
+      envFlag = true;
+    }
+    if (label == 'Blight' && mo != null && mo >= cfg.moistureWet) {
+      notes.add('blight_tergenang');
+      envFlag = true;
+    }
+  }
+  if (label == 'Tungro') notes.add('tungro_vektor');
+  final envRisk = envState != 'terkini' ? 'tidak_diketahui' : (envFlag ? 'perhatian' : 'normal');
+
+  return PlantHealthResult(
+    status: status,
+    label: label,
+    score: topScore,
+    level: level,
+    modelsAgree: agree,
+    cnnTop: cnnTop,
+    lesionCount: lesions,
+    lesionLevel: lesionLevel,
+    envState: envState,
+    envRisk: envRisk,
+    envNotes: notes,
+    fused: fused,
+    sensor: sensor,
+  );
+}
+
+// ------------------------------------------------------------------ teks untuk pengguna (NFR-05)
+const Map<String, String> kNamaPenyakit = {
+  'Blast': 'Blas',
+  'Blight': 'Hawar Daun Bakteri',
+  'Brown Spot': 'Bercak Cokelat',
+  'Tungro': 'Tungro',
+  'Healthy': 'Sehat',
+};
+
+const String kDisclaimer =
+    'Hasil ini adalah informasi pendukung, bukan pengganti pemeriksaan oleh ahli/penyuluh pertanian.';
+
+class HealthDescription {
+  final String title;
+  final String subtitle;
+  final List<String> notes;
+  final List<String> recommendations;
+  const HealthDescription(this.title, this.subtitle, this.notes, this.recommendations);
+}
+
+String _fmt(double? v, [int digits = 1]) => v == null ? '-' : v.toStringAsFixed(digits).replaceAll('.', ',');
+
+HealthDescription describeHealth(PlantHealthResult r, {PlantHealthConfig cfg = const PlantHealthConfig()}) {
+  final name = r.label == null ? null : kNamaPenyakit[r.label] ?? r.label!;
+  final pct = '${(r.score * 100).round()}%';
+  String title;
+  switch (r.status) {
+    case 'terindikasi':
+      title = 'Terindikasi $name';
+      break;
+    case 'sehat':
+      title = 'Tanaman tampak sehat';
+      break;
+    case 'waspada':
+      title = 'Perlu diperiksa lebih lanjut';
+      break;
+    default:
+      title = 'Belum dapat dipastikan';
+  }
+  final agreeTxt = r.modelsAgree ? 'kedua model sepakat' : 'model belum sepakat';
+  final subtitle = r.status == 'tidak_pasti'
+      ? 'Arahkan kamera lebih dekat ke daun'
+      : 'Keyakinan ${r.level} ($pct, $agreeTxt)';
+
+  final s = r.sensor;
+  final notes = <String>[];
+  if (r.status == 'waspada') {
+    notes.add('Sebagian besar daun tampak sehat, tetapi terdeteksi gejala penyakit pada sebagian area.');
+  }
+  if (r.lesionLevel != null) {
+    notes.add('Terdeteksi ${r.lesionCount} bercak pada tampilan kamera (${r.lesionLevel}).');
+  }
+  for (final n in r.envNotes) {
+    switch (n) {
+      case 'sensor_tidak_tersedia':
+        notes.add('Data sensor IoT tidak tersedia — penilaian hanya berdasarkan analisis visual.');
+        break;
+      case 'sensor_kedaluwarsa':
+        notes.add('Data sensor terakhir bukan data terkini — penilaian hanya berdasarkan analisis visual.');
+        break;
+      case 'ph_rendah':
+        notes.add('pH tanah ${_fmt(s?.soilPh)} di bawah nilai acuan ${_fmt(cfg.phLow)}.');
+        break;
+      case 'ph_tinggi':
+        notes.add('pH tanah ${_fmt(s?.soilPh)} di atas nilai acuan ${_fmt(cfg.phHigh)}.');
+        break;
+      case 'blast_tanah_kering':
+        notes.add('Kelembapan tanah rendah (${_fmt(s?.soilMoisturePct, 0)}%). Tanah kering/aerobik termasuk '
+            'kondisi yang mendukung penyakit blas.');
+        break;
+      case 'blight_tergenang':
+        notes.add('Kelembapan tanah sangat tinggi (${_fmt(s?.soilMoisturePct, 0)}%). Lahan yang terus-menerus '
+            'tergenang mendukung hawar daun bakteri.');
+        break;
+      case 'tungro_vektor':
+        notes.add('Tungro ditularkan oleh wereng hijau; data sensor tidak menentukan risiko tungro.');
+        break;
+    }
+  }
+
+  final rec = <String>[];
+  switch (r.status == 'tidak_pasti' ? null : r.label) {
+    case 'Blast':
+      rec.addAll([
+        'Hindari pemupukan nitrogen berlebih.',
+        'Atur pengairan dan hindari jarak tanam terlalu rapat.',
+        'Musnahkan sisa tanaman yang terinfeksi.',
+        'Konsultasikan penggunaan fungisida dan varietas tahan dengan penyuluh.',
+      ]);
+      break;
+    case 'Blight':
+      rec.addAll([
+        'Hindari genangan terus-menerus; pertahankan tinggi air sekitar 2–3 cm.',
+        'Gunakan pupuk sesuai dosis (hindari nitrogen berlebih).',
+        'Kurangi pelukaan tanaman dan bersihkan gulma secara rutin.',
+        'Gunakan benih sehat atau varietas tahan pada musim berikutnya.',
+      ]);
+      break;
+    case 'Tungro':
+      rec.addAll([
+        'Cabut dan musnahkan tanaman bergejala sedini mungkin.',
+        'Waspadai populasi wereng hijau sebagai penular.',
+        'Terapkan tanam serempak dan masa bera di area terdampak.',
+        'Gunakan varietas tahan pada musim berikutnya.',
+      ]);
+      break;
+    case 'Brown Spot':
+      rec.addAll([
+        'Lakukan uji kondisi hara tanah.',
+        'Konsultasikan langkah pengendalian bercak cokelat dengan penyuluh pertanian.',
+      ]);
+      break;
+    case 'Healthy':
+      rec.add(r.status == 'waspada'
+          ? 'Periksa daun di sekitar area yang terdeteksi bergejala.'
+          : 'Lanjutkan pemantauan rutin.');
+      break;
+    default:
+      rec.add('Dekatkan kamera ke daun (±20–30 cm), pastikan cahaya cukup, dan tahan kamera tetap stabil.');
+  }
+  return HealthDescription(title, subtitle, notes, rec);
+}

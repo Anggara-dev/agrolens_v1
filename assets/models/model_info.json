@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "yolo": {
+    "asset": "assets/models/yolo/agrolens_yolo26n_v1.tflite",
+    "version": "yolo26n_v1",
+    "input_size": 416,
+    "layout": "NCHW",
+    "normalize": "div255",
+    "output": "end2end_xyxy_pixel",
+    "conf_threshold": 0.25,
+    "labels": ["Blast", "Blight", "Brown Spot", "Healthy", "Tungro"]
+  },
+  "cnn": {
+    "asset": "assets/models/cnn/agrolens_cnn_v1.tflite",
+    "version": "mobilenetv3_v1",
+    "input_size": 224,
+    "layout": "NHWC",
+    "normalize": "none_0_255",
+    "labels": ["bacterial_leaf_blight", "blast", "brown_spot", "normal", "tungro"],
+    "to_yolo": {
+      "bacterial_leaf_blight": "Blight",
+      "blast": "Blast",
+      "brown_spot": "Brown Spot",
+      "normal": "Healthy",
+      "tungro": "Tungro"
+    }
+  }
+}
