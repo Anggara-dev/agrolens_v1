@@ -21,6 +21,7 @@ class ModelSelfTestPage extends StatefulWidget {
 class _ModelSelfTestPageState extends State<ModelSelfTestPage> {
   final List<GoldenCheck> _checks = [];
   final List<double> _latency = [];
+  final List<double> _pre = [], _yolo = [], _cnn = [];
   String _status = 'Menyiapkan…';
   bool _done = false;
 
@@ -51,6 +52,9 @@ class _ModelSelfTestPageState extends State<ModelSelfTestPage> {
             raw.buffer.asUint8List(raw.offsetInBytes, raw.lengthInBytes));
         final out = await worker.process(FrameInput.fromRgb(img), debugChecksum: true);
         _latency.add(out.totalMs);
+        _pre.add(out.preprocessMs);
+        _yolo.add(out.yoloMs);
+        _cnn.add(out.cnnMs);
         final dets = parseYoloEnd2End(out.yoloRaw, info.yolo.labels,
             confThreshold: info.yolo.confThreshold, inputSize: info.yolo.inputSize);
         _checks.add(compareGolden(
@@ -63,10 +67,11 @@ class _ModelSelfTestPageState extends State<ModelSelfTestPage> {
         ));
       }
       final lulus = _checks.where((c) => c.pass).length;
-      final rata = _latency.isEmpty ? 0 : _latency.reduce((a, b) => a + b) / _latency.length;
+      String avg(List<double> v) => v.isEmpty ? '-' : (v.reduce((a, b) => a + b) / v.length).toStringAsFixed(0);
       setState(() {
-        _status = '$lulus/${_checks.length} sampel LULUS · rata-rata ${rata.toStringAsFixed(0)} ms/frame '
-            '(${info.yolo.version}, ${info.cnn.version})';
+        _status = '$lulus/${_checks.length} sampel LULUS · rata-rata ${avg(_latency)} ms/frame '
+            '(pra-proses ${avg(_pre)} · YOLO ${avg(_yolo)} · CNN ${avg(_cnn)} ms) · '
+            '${info.yolo.version}, ${info.cnn.version}';
         _done = true;
       });
     } catch (e) {

@@ -207,7 +207,9 @@ class _LiveScanPageState extends State<LiveScanPage> with WidgetsBindingObserver
             ? 'Hasil tervalidasi'
             : 'Memindai… arahkan kamera ke daun padi';
     final perf = (widget.showDebugInfo && out != null)
-        ? '  ·  ${_session.fps.toStringAsFixed(1)} fps · ${out.totalMs.toStringAsFixed(0)} ms'
+        ? '  ·  ${_session.fps.toStringAsFixed(1)} fps · ${out.totalMs.toStringAsFixed(0)} ms '
+            '(pra ${out.preprocessMs.toStringAsFixed(0)} · yolo ${out.yoloMs.toStringAsFixed(0)} · '
+            'cnn ${out.cnnMs.toStringAsFixed(0)})'
         : '';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -218,8 +220,7 @@ class _LiveScanPageState extends State<LiveScanPage> with WidgetsBindingObserver
               color: validated ? Colors.lightGreenAccent : Colors.white, size: 18),
           const SizedBox(width: 8),
           Expanded(
-            child: Text('$txt$perf',
-                style: const TextStyle(color: Colors.white, fontSize: 13), overflow: TextOverflow.ellipsis),
+            child: Text('$txt$perf', style: const TextStyle(color: Colors.white, fontSize: 12), maxLines: 2),
           ),
         ],
       ),

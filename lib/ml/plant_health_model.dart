@@ -56,6 +56,7 @@ class PlantHealthResult {
   final String envState; // 'terkini' | 'kedaluwarsa' | 'tidak_tersedia'
   final String envRisk; // 'normal' | 'perhatian' | 'tidak_diketahui'
   final List<String> envNotes;
+  final List<String> visualNotes; // 'hanya_cnn'
   final Map<String, double> fused;
   final SensorReading? sensor;
 
@@ -71,6 +72,7 @@ class PlantHealthResult {
     required this.envState,
     required this.envRisk,
     required this.envNotes,
+    required this.visualNotes,
     required this.fused,
     required this.sensor,
   });
@@ -119,9 +121,16 @@ PlantHealthResult evaluatePlantHealth(
 
   String status;
   String? label;
+  final visualNotes = <String>[];
   if (topScore < cfg.uncertainBelow) {
     status = 'tidak_pasti';
     label = null;
+  } else if (yolo[top]! < cfg.detConfMin) {
+    // v2: hanya CNN yang "melihat" kelas ini (YOLO tidak menemukan kotak) -> bukti tidak cukup.
+    // CNN selalu memilih 1 dari 5 kelas, termasuk untuk objek yang bukan daun padi.
+    status = 'tidak_pasti';
+    label = null;
+    visualNotes.add('hanya_cnn');
   } else if (top == 'Healthy') {
     status = maxDiseaseDet >= cfg.healthyConflictDet ? 'waspada' : 'sehat';
     label = 'Healthy';
@@ -190,6 +199,7 @@ PlantHealthResult evaluatePlantHealth(
     envState: envState,
     envRisk: envRisk,
     envNotes: notes,
+    visualNotes: visualNotes,
     fused: fused,
     sensor: sensor,
   );
@@ -244,7 +254,10 @@ HealthDescription describeHealth(PlantHealthResult r, {PlantHealthConfig cfg = c
   if (r.status == 'waspada') {
     notes.add('Sebagian besar daun tampak sehat, tetapi terdeteksi gejala penyakit pada sebagian area.');
   }
-  if (r.lesionLevel != null) {
+  if (r.visualNotes.contains('hanya_cnn')) {
+    notes.add('Model deteksi belum menemukan gejala pada daun; hasil klasifikasi saja belum cukup.');
+  }
+  if (r.lesionLevel != null && r.lesionCount > 0) {
     notes.add('Terdeteksi ${r.lesionCount} bercak pada tampilan kamera (${r.lesionLevel}).');
   }
   for (final n in r.envNotes) {

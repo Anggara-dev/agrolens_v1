@@ -40,6 +40,7 @@ void main() {
       expect(r.envState, e['env_state']);
       expect(r.envRisk, e['env_risk']);
       expect(r.envNotes, (e['env_notes'] as List).cast<String>());
+      expect(r.visualNotes, (e['visual_notes'] as List).cast<String>());
       // teks untuk pengguna tidak boleh kosong
       final d = describeHealth(r);
       expect(d.title, isNotEmpty);
