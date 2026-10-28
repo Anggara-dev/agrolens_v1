@@ -12,7 +12,8 @@ import '../../ml/detection.dart';
 import '../../ml/model_info.dart';
 import '../../ml/plant_health_model.dart';
 import '../../ml/scan_validator.dart';
-import '../../ml/scan_worker.dart';
+// Web tidak punya dart:ffi (tflite_flutter): pakai stub, Scan jatuh ke mode simulasi.
+import '../../ml/scan_worker_stub.dart' if (dart.library.ffi) '../../ml/scan_worker.dart';
 import '../../ml/sensor_reading.dart';
 import 'scan_repository.dart';
 

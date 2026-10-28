@@ -10,7 +10,7 @@ import '../features/scan_live/scan_session.dart';
 import '../ml/detection.dart';
 import '../ml/plant_health_model.dart';
 import '../ml/scan_validator.dart';
-import '../ml/scan_worker.dart';
+import '../ml/frame_input.dart';
 import '../state.dart';
 import 'chat.dart';
 import 'common.dart';
@@ -57,9 +57,10 @@ class _ScanPageState extends State<ScanPage> {
   }
 
   Future<void> _boot() async {
-    await _ml.init(); // memuat model .tflite (±1–2 detik)
+    // Model .tflite hanya berjalan di Android; web (pratinjau) langsung memakai mode simulasi.
+    if (!kIsWeb) await _ml.init(); // memuat model .tflite (±1–2 detik)
     if (!mounted) return;
-    if (!_ml.ready) setState(() => camError = 'Model AI gagal dimuat, memakai mode simulasi.');
+    if (!_ml.ready) setState(() => camError = kIsWeb ? 'Model AI hanya tersedia di Android, memakai mode simulasi.' : 'Model AI gagal dimuat, memakai mode simulasi.');
     await _initCam();
   }
 
