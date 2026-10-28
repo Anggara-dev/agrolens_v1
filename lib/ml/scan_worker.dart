@@ -39,11 +39,49 @@ class FrameInput {
         'rgb': img.data,
         'rot': rotation,
       });
+
+  /// Gambar pratinjau frame ini (sudah diputar ke orientasi tampilan) untuk disimpan ke Riwayat.
+  /// Hasil RGBA 8-bit; lebar maksimal [width] piksel, tinggi mengikuti rasio frame.
+  ({Uint8List rgba, int width, int height}) previewRgba({int width = 240}) {
+    final w = _msg['w'] as int, h = _msg['h'] as int, rot = _msg['rot'] as int;
+    final rot90 = rot == 90 || rot == 270;
+    final rw = rot90 ? h : w, rh = rot90 ? w : h;
+    final ow = width < rw ? width : rw;
+    final oh = (rh * ow / rw).round();
+    final Float64List hwc;
+    if (_msg['kind'] == 'yuv') {
+      hwc = areaResizeYuv(
+        YuvFrame(
+          width: w,
+          height: h,
+          y: _msg['y'] as Uint8List,
+          u: _msg['u'] as Uint8List,
+          v: _msg['v'] as Uint8List,
+          yRowStride: _msg['yRow'] as int,
+          uvRowStride: _msg['uvRow'] as int,
+          uvPixelStride: _msg['uvPix'] as int,
+        ),
+        ow,
+        oh,
+        rotation: rot,
+      );
+    } else {
+      hwc = areaResizeRgb(RgbImage(w, h, _msg['rgb'] as Uint8List), ow, oh, rotation: rot);
+    }
+    final rgba = Uint8List(ow * oh * 4);
+    for (var p = 0; p < ow * oh; p++) {
+      rgba[p * 4] = hwc[p * 3].round().clamp(0, 255);
+      rgba[p * 4 + 1] = hwc[p * 3 + 1].round().clamp(0, 255);
+      rgba[p * 4 + 2] = hwc[p * 3 + 2].round().clamp(0, 255);
+      rgba[p * 4 + 3] = 255;
+    }
+    return (rgba: rgba, width: ow, height: oh);
+  }
 }
 
 class InferenceOutput {
   final Float32List yoloRaw; // [300*6]
-  final Float32List cnnProbs; // [5]
+  final Float32List? cnnProbs; // [5]; null bila CNN dilewati pada frame ini (runtime.cnn_every)
   final double preprocessMs, yoloMs, cnnMs;
   final Map<String, Object>? yoloChecksum, cnnChecksum; // hanya bila debugChecksum = true
 
@@ -74,7 +112,8 @@ class ScanWorker {
     required ModelInfo info,
     required Uint8List yoloModel,
     required Uint8List cnnModel,
-    int threads = 4,
+    String? delegate,
+    int? threads,
   }) async {
     final rp = ReceivePort();
     final isolate = await Isolate.spawn(_workerMain, rp.sendPort, debugName: 'agrolens-ml');
@@ -85,7 +124,8 @@ class ScanWorker {
       'cmd': 'init',
       'yolo': yoloModel,
       'cnn': cnnModel,
-      'threads': threads,
+      'threads': threads ?? info.runtime.threads,
+      'delegate': delegate ?? info.runtime.delegate,
       'yoloSize': info.yolo.inputSize,
       'cnnSize': info.cnn.inputSize,
       'cnnClasses': info.cnn.labels.length,
@@ -113,7 +153,7 @@ class ScanWorker {
       } else {
         c.complete(InferenceOutput(
           yoloRaw: m['yolo'] as Float32List,
-          cnnProbs: m['cnn'] as Float32List,
+          cnnProbs: m['cnn'] as Float32List?,
           preprocessMs: (m['preMs'] as num).toDouble(),
           yoloMs: (m['yoloMs'] as num).toDouble(),
           cnnMs: (m['cnnMs'] as num).toDouble(),
@@ -124,12 +164,12 @@ class ScanWorker {
     }
   }
 
-  Future<InferenceOutput> process(FrameInput frame, {bool debugChecksum = false}) {
+  Future<InferenceOutput> process(FrameInput frame, {bool debugChecksum = false, bool runCnn = true}) {
     if (_closed) return Future.error(StateError('Worker sudah ditutup'));
     final id = _nextId++;
     final c = Completer<InferenceOutput>();
     _pending[id] = c;
-    _toWorker.send({...frame._msg, 'cmd': 'frame', 'id': id, 'checksum': debugChecksum});
+    _toWorker.send({...frame._msg, 'cmd': 'frame', 'id': id, 'checksum': debugChecksum, 'runCnn': runCnn});
     return c.future;
   }
 
@@ -150,6 +190,41 @@ class ScanWorker {
 class _WorkerState {
   Interpreter? yolo, cnn;
   int yoloSize = 416, cnnSize = 224;
+  final List<Delegate> delegates = [];
+}
+
+/// Opsi interpreter sesuai runtime.delegate (cpu | xnnpack | gpu | gpu_fp16 | nnapi).
+InterpreterOptions _makeOptions(String delegate, int threads, List<Delegate> keep) {
+  final o = InterpreterOptions();
+  if (delegate == 'xnnpack') {
+    o.threads = threads;
+    final d = XNNPackDelegate(options: XNNPackDelegateOptions(numThreads: threads));
+    o.addDelegate(d);
+    keep.add(d);
+  } else if (delegate == 'gpu' || delegate == 'gpu_fp16') {
+    final d = GpuDelegateV2(options: GpuDelegateOptionsV2(isPrecisionLossAllowed: delegate == 'gpu_fp16'));
+    o.addDelegate(d);
+    keep.add(d);
+  } else if (delegate == 'nnapi') {
+    o.threads = threads;
+    o.useNnApiForAndroid = true;
+  } else {
+    o.threads = threads;
+  }
+  return o;
+}
+
+void _closeAll(_WorkerState st) {
+  st.yolo?.close();
+  st.cnn?.close();
+  st.yolo = null;
+  st.cnn = null;
+  for (final d in st.delegates) {
+    try {
+      d.delete();
+    } catch (_) {}
+  }
+  st.delegates.clear();
 }
 
 void _workerMain(SendPort toMain) {
@@ -164,8 +239,7 @@ void _workerMain(SendPort toMain) {
     } else if (cmd == 'frame') {
       _handleFrame(st, m, toMain);
     } else if (cmd == 'close') {
-      st.yolo?.close();
-      st.cnn?.close();
+      _closeAll(st);
       rp.close();
     }
   });
@@ -176,8 +250,11 @@ void _handleInit(_WorkerState st, Map m, SendPort toMain) {
     st.yoloSize = m['yoloSize'] as int;
     st.cnnSize = m['cnnSize'] as int;
     final threads = m['threads'] as int;
-    final yolo = Interpreter.fromBuffer(m['yolo'] as Uint8List, options: InterpreterOptions()..threads = threads);
-    final cnn = Interpreter.fromBuffer(m['cnn'] as Uint8List, options: InterpreterOptions()..threads = threads);
+    final delegate = m['delegate'] as String;
+    final yolo = Interpreter.fromBuffer(m['yolo'] as Uint8List,
+        options: _makeOptions(delegate, threads, st.delegates));
+    final cnn = Interpreter.fromBuffer(m['cnn'] as Uint8List,
+        options: _makeOptions(delegate, threads, st.delegates));
     yolo.allocateTensors();
     cnn.allocateTensors();
     _checkShape(yolo.getInputTensor(0).shape, [1, 3, st.yoloSize, st.yoloSize], 'input YOLO');
@@ -191,6 +268,7 @@ void _handleInit(_WorkerState st, Map m, SendPort toMain) {
     st.cnn = cnn;
     toMain.send({'cmd': 'ready'});
   } catch (e) {
+    _closeAll(st);
     toMain.send({'cmd': 'error', 'message': e.toString()});
   }
 }
@@ -200,7 +278,9 @@ void _handleFrame(_WorkerState st, Map m, SendPort toMain) {
   try {
     final sw = Stopwatch()..start();
     final rot = m['rot'] as int;
-    final Float64List yHwc, cHwc;
+    final runCnn = m['runCnn'] != false;
+    final Float64List yHwc;
+    Float64List? cHwc;
     if (m['kind'] == 'yuv') {
       final f = YuvFrame(
         width: m['w'] as int,
@@ -213,21 +293,21 @@ void _handleFrame(_WorkerState st, Map m, SendPort toMain) {
         uvPixelStride: m['uvPix'] as int,
       );
       yHwc = areaResizeYuv(f, st.yoloSize, st.yoloSize, rotation: rot);
-      cHwc = areaResizeYuv(f, st.cnnSize, st.cnnSize, rotation: rot);
+      if (runCnn) cHwc = areaResizeYuv(f, st.cnnSize, st.cnnSize, rotation: rot);
     } else {
       final img = RgbImage(m['w'] as int, m['h'] as int, m['rgb'] as Uint8List);
       yHwc = areaResizeRgb(img, st.yoloSize, st.yoloSize, rotation: rot);
-      cHwc = areaResizeRgb(img, st.cnnSize, st.cnnSize, rotation: rot);
+      if (runCnn) cHwc = areaResizeRgb(img, st.cnnSize, st.cnnSize, rotation: rot);
     }
     final yIn = toYoloNchw(yHwc, st.yoloSize);
-    final cIn = toCnnNhwc(cHwc);
+    final cIn = cHwc == null ? null : toCnnNhwc(cHwc);
     final preMs = sw.elapsedMicroseconds / 1000.0;
 
     sw.reset();
     final yOut = _run(st.yolo!, yIn);
     final yoloMs = sw.elapsedMicroseconds / 1000.0;
     sw.reset();
-    final cOut = _run(st.cnn!, cIn);
+    final cOut = cIn == null ? null : _run(st.cnn!, cIn);
     final cnnMs = sw.elapsedMicroseconds / 1000.0;
 
     final withSum = m['checksum'] == true;
@@ -240,7 +320,7 @@ void _handleFrame(_WorkerState st, Map m, SendPort toMain) {
       'yoloMs': yoloMs,
       'cnnMs': cnnMs,
       'yoloSum': withSum ? tensorChecksum(yIn) : null,
-      'cnnSum': withSum ? tensorChecksum(cIn) : null,
+      'cnnSum': (withSum && cIn != null) ? tensorChecksum(cIn) : null,
     });
   } catch (e) {
     toMain.send({'cmd': 'error', 'id': id, 'message': e.toString()});

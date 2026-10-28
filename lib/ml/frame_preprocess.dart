@@ -79,39 +79,60 @@ _Grid _makeGrid(int w, int h, int rotation, int outW, int outH) {
   return _Grid(sx, sy, cx, cy);
 }
 
+/// Peta satu koordinat sampel (ruang terotasi) ke sumbu sensor.
+/// Hasil: (isX, nilai) — isX=true berarti nilai adalah kolom sensor (sxp), false = baris sensor (syp).
+(bool, int) _mapRx(int rx, int rotation, int w, int h) {
+  switch (rotation) {
+    case 90:
+      return (false, h - 1 - rx);
+    case 180:
+      return (true, w - 1 - rx);
+    case 270:
+      return (false, rx);
+    default:
+      return (true, rx);
+  }
+}
+
+(bool, int) _mapRy(int ry, int rotation, int w, int h) {
+  switch (rotation) {
+    case 90:
+      return (true, ry);
+    case 180:
+      return (false, h - 1 - ry);
+    case 270:
+      return (true, w - 1 - ry);
+    default:
+      return (false, ry);
+  }
+}
+
 /// Resize (+rotasi) RGB. Hasil: Float64List panjang outW*outH*3, nilai 0..255, urutan baris (HWC).
+/// v3: offset piksel dipisah per kolom & per baris (dihitung sekali), hasil identik dengan v2.
 Float64List areaResizeRgb(RgbImage src, int outW, int outH, {int rotation = 0}) {
   final w = src.width, h = src.height, d = src.data;
   final g = _makeGrid(w, h, rotation, outW, outH);
-  final n = (g.sx * g.sy).toDouble();
+  final colOff = Int32List(g.cx.length);
+  for (var k = 0; k < g.cx.length; k++) {
+    final (isX, v) = _mapRx(g.cx[k], rotation, w, h);
+    colOff[k] = isX ? v * 3 : v * w * 3;
+  }
+  final rowOff = Int32List(g.cy.length);
+  for (var k = 0; k < g.cy.length; k++) {
+    final (isX, v) = _mapRy(g.cy[k], rotation, w, h);
+    rowOff[k] = isX ? v * 3 : v * w * 3;
+  }
+  final sx = g.sx, sy = g.sy;
+  final n = (sx * sy).toDouble();
   final out = Float64List(outW * outH * 3);
   var k = 0;
   for (var oy = 0; oy < outH; oy++) {
     for (var ox = 0; ox < outW; ox++) {
       var r = 0, gg = 0, b = 0;
-      for (var j = 0; j < g.sy; j++) {
-        final ry = g.cy[oy * g.sy + j];
-        for (var i = 0; i < g.sx; i++) {
-          final rx = g.cx[ox * g.sx + i];
-          int sxp, syp;
-          switch (rotation) {
-            case 90:
-              sxp = ry;
-              syp = h - 1 - rx;
-              break;
-            case 180:
-              sxp = w - 1 - rx;
-              syp = h - 1 - ry;
-              break;
-            case 270:
-              sxp = w - 1 - ry;
-              syp = rx;
-              break;
-            default:
-              sxp = rx;
-              syp = ry;
-          }
-          final p = (syp * w + sxp) * 3;
+      for (var j = 0; j < sy; j++) {
+        final rb = rowOff[oy * sy + j];
+        for (var i = 0; i < sx; i++) {
+          final p = rb + colOff[ox * sx + i];
           r += d[p];
           gg += d[p + 1];
           b += d[p + 2];
@@ -126,41 +147,39 @@ Float64List areaResizeRgb(RgbImage src, int outW, int outH, {int rotation = 0}) 
 }
 
 /// Resize (+rotasi) langsung dari YUV 4:2:0, konversi BT.601 full-range per titik sampel.
+/// v3: indeks Y & UV dipisah per kolom & per baris (dihitung sekali), hasil identik dengan v2.
 Float64List areaResizeYuv(YuvFrame f, int outW, int outH, {int rotation = 0}) {
   final w = f.width, h = f.height;
   final g = _makeGrid(w, h, rotation, outW, outH);
-  final n = (g.sx * g.sy).toDouble();
+  final yRow = f.yRowStride, uvRow = f.uvRowStride, uvPix = f.uvPixelStride;
+  final colY = Int32List(g.cx.length), colUv = Int32List(g.cx.length);
+  for (var k = 0; k < g.cx.length; k++) {
+    final (isX, v) = _mapRx(g.cx[k], rotation, w, h);
+    colY[k] = isX ? v : v * yRow;
+    colUv[k] = isX ? (v >> 1) * uvPix : (v >> 1) * uvRow;
+  }
+  final rowY = Int32List(g.cy.length), rowUv = Int32List(g.cy.length);
+  for (var k = 0; k < g.cy.length; k++) {
+    final (isX, v) = _mapRy(g.cy[k], rotation, w, h);
+    rowY[k] = isX ? v : v * yRow;
+    rowUv[k] = isX ? (v >> 1) * uvPix : (v >> 1) * uvRow;
+  }
+  final yp = f.y, up = f.u, vp = f.v;
+  final sx = g.sx, sy = g.sy;
+  final n = (sx * sy).toDouble();
   final out = Float64List(outW * outH * 3);
   var k = 0;
   for (var oy = 0; oy < outH; oy++) {
     for (var ox = 0; ox < outW; ox++) {
       var r = 0.0, gg = 0.0, b = 0.0;
-      for (var j = 0; j < g.sy; j++) {
-        final ry = g.cy[oy * g.sy + j];
-        for (var i = 0; i < g.sx; i++) {
-          final rx = g.cx[ox * g.sx + i];
-          int sxp, syp;
-          switch (rotation) {
-            case 90:
-              sxp = ry;
-              syp = h - 1 - rx;
-              break;
-            case 180:
-              sxp = w - 1 - rx;
-              syp = h - 1 - ry;
-              break;
-            case 270:
-              sxp = w - 1 - ry;
-              syp = rx;
-              break;
-            default:
-              sxp = rx;
-              syp = ry;
-          }
-          final yv = f.y[syp * f.yRowStride + sxp].toDouble();
-          final uvIdx = (syp >> 1) * f.uvRowStride + (sxp >> 1) * f.uvPixelStride;
-          final u = f.u[uvIdx] - 128.0;
-          final v = f.v[uvIdx] - 128.0;
+      for (var j = 0; j < sy; j++) {
+        final ryY = rowY[oy * sy + j], ryUv = rowUv[oy * sy + j];
+        for (var i = 0; i < sx; i++) {
+          final c = ox * sx + i;
+          final yv = yp[ryY + colY[c]].toDouble();
+          final uvIdx = ryUv + colUv[c];
+          final u = up[uvIdx] - 128.0;
+          final v = vp[uvIdx] - 128.0;
           r += _clamp255(yv + 1.402 * v);
           gg += _clamp255(yv - 0.344136 * u - 0.714136 * v);
           b += _clamp255(yv + 1.772 * u);

@@ -28,6 +28,7 @@ class ScanValidator {
   String? _dominantKey;
   int? _sinceMs;
   String? _validatedKey;
+  int _streakFrames = 0; // v3: frame kandidat sejak mulai dominan (tidak dipangkas jendela)
 
   ScanValidator({
     this.stableMs = 1500,
@@ -51,6 +52,7 @@ class ScanValidator {
     _dominantKey = null;
     _sinceMs = null;
     _validatedKey = null;
+    _streakFrames = 0;
   }
 
   /// Tambahkan hasil satu frame. Mengembalikan event tepat sekali saat hasil menjadi valid.
@@ -73,19 +75,22 @@ class ScanValidator {
       _dominantKey = null;
       _sinceMs = null;
       _validatedKey = null;
+      _streakFrames = 0;
       return null;
     }
     if (cand != _dominantKey) {
       _dominantKey = cand;
       _sinceMs = tMs;
       _validatedKey = null;
+      _streakFrames = 0;
     }
+    if (key == cand) _streakFrames++;
     if (_validatedKey == cand) return null;
     final same = _window.where((e) => e.key == cand).toList();
     final mean = same.fold<double>(0, (a, e) => a + e.score) / same.length;
-    if (tMs - _sinceMs! >= stableMs && same.length >= minFrames && mean >= minMeanScore) {
+    if (tMs - _sinceMs! >= stableMs && _streakFrames >= minFrames && mean >= minMeanScore) {
       _validatedKey = cand;
-      return ValidationEvent(cand, _sinceMs!, tMs, same.length, mean);
+      return ValidationEvent(cand, _sinceMs!, tMs, _streakFrames, mean);
     }
     return null;
   }

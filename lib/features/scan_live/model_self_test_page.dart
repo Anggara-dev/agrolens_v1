@@ -63,7 +63,7 @@ class _ModelSelfTestPageState extends State<ModelSelfTestPage> {
           yoloChecksum: out.yoloChecksum!,
           cnnChecksum: out.cnnChecksum!,
           detections: dets,
-          cnnProbs: out.cnnProbs,
+          cnnProbs: out.cnnProbs!,
         ));
       }
       final lulus = _checks.where((c) => c.pass).length;

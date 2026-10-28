@@ -3,6 +3,8 @@
 import 'package:flutter/material.dart';
 
 import 'features/scan_live/model_self_test_page.dart';
+import 'features/scan_live/runtime_benchmark_page.dart';
+import 'features/scan_live/scan_history_page.dart';
 import 'features/scan_live/live_scan_page.dart';
 import 'features/scan_live/scan_repository.dart';
 import 'ml/sensor_reading.dart';
@@ -65,7 +67,14 @@ class _DemoHomeState extends State<_DemoHome> {
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => LiveScanPage(repository: _repo, sensors: _sensors)),
-            ).then((_) => setState(() {})),
+            ),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.speed),
+            label: const Text('3. Benchmark runtime (±2–4 menit)'),
+            onPressed: () =>
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const RuntimeBenchmarkPage())),
           ),
           SwitchListTile(
             title: const Text('Simulasikan data sensor IoT'),
@@ -74,23 +83,19 @@ class _DemoHomeState extends State<_DemoHome> {
             onChanged: (v) => setState(() => _simulasiSensor = v),
           ),
           const Divider(),
-          const Text('Riwayat (sementara, di memori):', style: TextStyle(fontWeight: FontWeight.w600)),
-          FutureBuilder<List<ScanRecord>>(
-            future: _repo.all(),
-            builder: (context, snap) {
-              final items = snap.data ?? const <ScanRecord>[];
-              if (items.isEmpty) return const Padding(padding: EdgeInsets.all(8), child: Text('Belum ada.'));
-              return Column(
-                children: [
-                  for (final r in items)
-                    ListTile(
-                      dense: true,
-                      title: Text(r.penilaianKesehatan),
-                      subtitle: Text('${r.waktuPemeriksaan} · ${r.kondisiVisual} · ${r.modelYolo}/${r.modelCnn}'),
-                    ),
-                ],
-              );
-            },
+          ListenableBuilder(
+            listenable: _repo,
+            builder: (context, _) => FutureBuilder<List<ScanRecord>>(
+              future: _repo.all(),
+              builder: (context, snap) => ListTile(
+                leading: const Icon(Icons.history),
+                title: const Text('Riwayat (tersimpan otomatis)'),
+                subtitle: Text('${snap.data?.length ?? 0} pemeriksaan · disimpan di memori, hilang saat aplikasi ditutup'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(
+                    context, MaterialPageRoute(builder: (_) => ScanHistoryPage(repository: _repo))),
+              ),
+            ),
           ),
         ],
       ),

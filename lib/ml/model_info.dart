@@ -34,11 +34,22 @@ class CnnInfo {
   });
 }
 
+/// Konfigurasi runtime TFLite (v3). Pilih nilai terbaik dari halaman Benchmark.
+class RuntimeInfo {
+  static const supportedDelegates = ['cpu', 'xnnpack', 'gpu', 'gpu_fp16', 'nnapi'];
+  final String delegate;
+  final int threads;
+  final int cnnEvery; // CNN dijalankan tiap N frame (1 = setiap frame)
+
+  const RuntimeInfo({this.delegate = 'cpu', this.threads = 4, this.cnnEvery = 1});
+}
+
 class ModelInfo {
   final YoloInfo yolo;
   final CnnInfo cnn;
+  final RuntimeInfo runtime;
 
-  const ModelInfo(this.yolo, this.cnn);
+  const ModelInfo(this.yolo, this.cnn, [this.runtime = const RuntimeInfo()]);
 
   static const String assetPath = 'assets/models/model_info.json';
 
@@ -57,6 +68,16 @@ class ModelInfo {
     for (final l in cnnLabels) {
       _expect(toYolo.containsKey(l), 'cnn.to_yolo tidak punya padanan untuk "$l"');
     }
+    final r = (m['runtime'] as Map<String, dynamic>?) ?? const <String, dynamic>{};
+    final runtime = RuntimeInfo(
+      delegate: (r['delegate'] as String?) ?? 'cpu',
+      threads: (r['threads'] as num?)?.toInt() ?? 4,
+      cnnEvery: (r['cnn_every'] as num?)?.toInt() ?? 1,
+    );
+    _expect(RuntimeInfo.supportedDelegates.contains(runtime.delegate),
+        'runtime.delegate harus salah satu dari ${RuntimeInfo.supportedDelegates}');
+    _expect(runtime.threads >= 1 && runtime.threads <= 8, 'runtime.threads harus 1..8');
+    _expect(runtime.cnnEvery >= 1, 'runtime.cnn_every minimal 1');
     return ModelInfo(
       YoloInfo(
         asset: y['asset'] as String,
@@ -72,6 +93,7 @@ class ModelInfo {
         labels: cnnLabels,
         toYolo: toYolo,
       ),
+      runtime,
     );
   }
 

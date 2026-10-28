@@ -8,7 +8,13 @@
     "normalize": "div255",
     "output": "end2end_xyxy_pixel",
     "conf_threshold": 0.25,
-    "labels": ["Blast", "Blight", "Brown Spot", "Healthy", "Tungro"]
+    "labels": [
+      "Blast",
+      "Blight",
+      "Brown Spot",
+      "Healthy",
+      "Tungro"
+    ]
   },
   "cnn": {
     "asset": "assets/models/cnn/agrolens_cnn_v1.tflite",
@@ -16,7 +22,13 @@
     "input_size": 224,
     "layout": "NHWC",
     "normalize": "none_0_255",
-    "labels": ["bacterial_leaf_blight", "blast", "brown_spot", "normal", "tungro"],
+    "labels": [
+      "bacterial_leaf_blight",
+      "blast",
+      "brown_spot",
+      "normal",
+      "tungro"
+    ],
     "to_yolo": {
       "bacterial_leaf_blight": "Blight",
       "blast": "Blast",
@@ -24,5 +36,11 @@
       "normal": "Healthy",
       "tungro": "Tungro"
     }
+  },
+  "runtime": {
+    "delegate": "cpu",
+    "threads": 4,
+    "cnn_every": 2,
+    "_catatan": "delegate: cpu | xnnpack | gpu | gpu_fp16 | nnapi. Pilih berdasarkan halaman Benchmark. cnn_every=2: CNN dijalankan tiap 2 frame."
   }
 }

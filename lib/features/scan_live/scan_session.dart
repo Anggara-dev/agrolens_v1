@@ -1,5 +1,10 @@
 // Orkestrasi satu sesi Scan: memuat model, mengirim frame ke worker, menjalankan
 // Plant Health Model + validator, dan menyimpan state terbaru untuk UI.
+// v3: hasil yang tervalidasi DISIMPAN OTOMATIS ke riwayat (tanpa tombol), beserta gambar frame.
+import 'dart:async';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -9,15 +14,20 @@ import '../../ml/plant_health_model.dart';
 import '../../ml/scan_validator.dart';
 import '../../ml/scan_worker.dart';
 import '../../ml/sensor_reading.dart';
+import 'scan_repository.dart';
 
 class ScanSession extends ChangeNotifier {
   final SensorSource sensors;
   final PlantHealthConfig config;
   final ScanValidator validator;
+  final ScanRepository? repository; // null = tidak menyimpan
+  final Duration sameResultCooldown; // hasil yang sama tidak disimpan ulang dalam jeda ini
 
   ScanSession({
     this.sensors = const NoSensorSource(),
     this.config = const PlantHealthConfig(),
+    this.repository,
+    this.sameResultCooldown = const Duration(seconds: 10),
     ScanValidator? validator,
   }) : validator = validator ?? ScanValidator();
 
@@ -30,11 +40,17 @@ class ScanSession extends ChangeNotifier {
   List<Detection> detections = const [];
   Map<String, double>? cnnProbs;
   PlantHealthResult? health;
-  PlantHealthResult? validatedHealth;
-  ValidationEvent? validatedEvent;
   InferenceOutput? lastOutput;
   double fps = 0;
   int _lastDoneMs = 0;
+  int _frameNo = 0;
+  Map<String, double>? _lastCnn; // dipakai ulang pada frame saat CNN dilewati
+  int _lastCnnMs = 0;
+
+  /// Rekaman terakhir yang tersimpan otomatis (untuk notifikasi singkat di layar Scan).
+  ScanRecord? lastSaved;
+  DateTime? lastSavedAt;
+  final Map<String, DateTime> _savedKeys = {};
 
   bool get ready => _worker != null;
   bool get busy => _busy;
@@ -70,8 +86,11 @@ class ScanSession extends ChangeNotifier {
     if (_busy || w == null || _disposed) return;
     _busy = true;
     try {
-      final out = await w.process(frame);
-      if (!_disposed) _consume(out);
+      final every = info?.runtime.cnnEvery ?? 1;
+      final runCnn = _lastCnn == null || _frameNo % every == 0;
+      _frameNo++;
+      final out = await w.process(frame, runCnn: runCnn);
+      if (!_disposed) _consume(out, frame);
     } catch (e) {
       if (!_disposed) {
         error = 'Inferensi gagal: $e';
@@ -82,20 +101,23 @@ class ScanSession extends ChangeNotifier {
     }
   }
 
-  void _consume(InferenceOutput out) {
+  void _consume(InferenceOutput out, FrameInput frame) {
     final i = info!;
     lastOutput = out;
     detections = parseYoloEnd2End(out.yoloRaw, i.yolo.labels,
         confThreshold: i.yolo.confThreshold, inputSize: i.yolo.inputSize);
-    cnnProbs = cnnProbsToYoloNames(out.cnnProbs, i.cnn.labels, i.cnn.toYolo);
     final now = DateTime.now();
+    final raw = out.cnnProbs;
+    if (raw != null) {
+      _lastCnn = cnnProbsToYoloNames(raw, i.cnn.labels, i.cnn.toYolo);
+      _lastCnnMs = now.millisecondsSinceEpoch;
+    }
+    // hasil CNN lama hanya dipakai bila masih segar (< 2 detik)
+    cnnProbs = (now.millisecondsSinceEpoch - _lastCnnMs) < 2000 ? _lastCnn : null;
     final h = evaluatePlantHealth(detections, cnnProbs, sensors.latest(), now, cfg: config);
     health = h;
     final ev = validator.add(now.millisecondsSinceEpoch, h.status, h.label, h.score);
-    if (ev != null) {
-      validatedEvent = ev;
-      validatedHealth = h;
-    }
+    if (ev != null) unawaited(_autoSave(h, ev, detections, frame, now));
     final t = now.millisecondsSinceEpoch;
     if (_lastDoneMs > 0) {
       final inst = 1000.0 / (t - _lastDoneMs).clamp(1, 100000);
@@ -106,14 +128,55 @@ class ScanSession extends ChangeNotifier {
     _notify();
   }
 
-  double validationProgress() => validator.progress(DateTime.now().millisecondsSinceEpoch);
-
-  void restart() {
-    validator.reset();
-    validatedEvent = null;
-    validatedHealth = null;
-    _notify();
+  Future<void> _autoSave(
+    PlantHealthResult h,
+    ValidationEvent ev,
+    List<Detection> dets,
+    FrameInput frame,
+    DateTime now,
+  ) async {
+    final repo = repository, i = info;
+    if (repo == null || i == null) return;
+    final prev = _savedKeys[ev.key];
+    if (prev != null && now.difference(prev) < sameResultCooldown) return;
+    _savedKeys[ev.key] = now;
+    try {
+      final p = frame.previewRgba(width: 240);
+      final png = await _encodePng(p.rgba, p.width, p.height);
+      final rec = ScanRecord.fromValidated(
+        health: h,
+        event: ev,
+        detections: dets,
+        modelYolo: i.yolo.version,
+        modelCnn: i.cnn.version,
+        imagePng: png,
+        imageWidth: p.width,
+        imageHeight: p.height,
+      );
+      await repo.save(rec);
+      if (_disposed) return;
+      lastSaved = rec;
+      lastSavedAt = DateTime.now();
+      _notify();
+    } catch (e) {
+      if (!_disposed) {
+        error = 'Gagal menyimpan riwayat: $e';
+        _notify();
+      }
+    }
   }
+
+  static Future<Uint8List> _encodePng(Uint8List rgba, int w, int h) async {
+    final c = Completer<ui.Image>();
+    ui.decodeImageFromPixels(rgba, w, h, ui.PixelFormat.rgba8888, (img) => c.complete(img));
+    final img = await c.future;
+    final bd = await img.toByteData(format: ui.ImageByteFormat.png);
+    img.dispose();
+    if (bd == null) throw StateError('encode PNG gagal');
+    return bd.buffer.asUint8List(bd.offsetInBytes, bd.lengthInBytes);
+  }
+
+  double validationProgress() => validator.progress(DateTime.now().millisecondsSinceEpoch);
 
   void _notify() {
     if (!_disposed) notifyListeners();

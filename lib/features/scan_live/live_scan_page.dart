@@ -1,5 +1,6 @@
 // Halaman Scan real-time (SRS FR-14..FR-28): kamera langsung aktif, analisis tanpa ambil/unggah
 // foto, kotak deteksi di atas kamera, hasil Plant Health Model, validasi stabil 1,5 detik.
+// v3: TANPA tombol. Hasil yang tervalidasi otomatis tersimpan ke Riwayat (gambar + kotak deteksi).
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -37,14 +38,13 @@ class _LiveScanPageState extends State<LiveScanPage> with WidgetsBindingObserver
   late final ScanSession _session;
   String? _camError;
   bool _unsupportedFormat = false;
-  bool _saving = false;
 
   @override
   void initState() {
     super.initState();
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
     WidgetsBinding.instance.addObserver(this);
-    _session = ScanSession(sensors: widget.sensors);
+    _session = ScanSession(sensors: widget.sensors, repository: widget.repository);
     _start();
   }
 
@@ -124,22 +124,6 @@ class _LiveScanPageState extends State<LiveScanPage> with WidgetsBindingObserver
     _session.dispose();
     SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     super.dispose();
-  }
-
-  Future<void> _simpan() async {
-    final h = _session.validatedHealth, ev = _session.validatedEvent, i = _session.info;
-    if (h == null || ev == null || i == null) return;
-    setState(() => _saving = true);
-    await widget.repository.save(ScanRecord.fromValidated(
-      health: h,
-      event: ev,
-      modelYolo: i.yolo.version,
-      modelCnn: i.cnn.version,
-    ));
-    if (!mounted) return;
-    setState(() => _saving = false);
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Hasil pemeriksaan disimpan ke Riwayat')));
-    _session.restart();
   }
 
   @override
@@ -228,11 +212,12 @@ class _LiveScanPageState extends State<LiveScanPage> with WidgetsBindingObserver
   }
 
   Widget _kartuHasil() {
-    final validated = _session.validatedHealth;
-    final h = validated ?? _session.health;
+    final h = _session.health;
     if (h == null) return const SizedBox.shrink();
     final d = describeHealth(h, cfg: _session.config);
-    final progress = _session.validationProgress();
+    final saved = _session.lastSaved;
+    final savedAt = _session.lastSavedAt;
+    final showSaved = saved != null && savedAt != null && DateTime.now().difference(savedAt).inSeconds < 4;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(color: _krem, borderRadius: BorderRadius.circular(20)),
@@ -240,45 +225,44 @@ class _LiveScanPageState extends State<LiveScanPage> with WidgetsBindingObserver
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (showSaved)
+            Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(color: const Color(0xFFE3F1E4), borderRadius: BorderRadius.circular(10)),
+              child: Row(
+                children: [
+                  const Icon(Icons.check_circle, color: _hijau, size: 18),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text('Tervalidasi & tersimpan otomatis ke Riwayat: ${saved.judul}',
+                        style: const TextStyle(fontSize: 12, color: _hijau, fontWeight: FontWeight.w600)),
+                  ),
+                ],
+              ),
+            ),
           Text(d.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: _hijau)),
           const SizedBox(height: 2),
           Text(d.subtitle, style: const TextStyle(fontSize: 13, color: Colors.black87)),
           const SizedBox(height: 8),
-          for (final n in d.notes.take(3))
+          for (final n in d.notes.take(2))
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: Text('• $n', style: const TextStyle(fontSize: 12, color: Colors.black87)),
             ),
-          if (validated != null) ...[
-            const SizedBox(height: 4),
+          if (h.status != 'tidak_pasti')
             Text('Saran: ${d.recommendations.first}', style: const TextStyle(fontSize: 12)),
-          ],
           const SizedBox(height: 10),
-          if (validated == null)
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: progress,
-                minHeight: 6,
-                color: _hijau,
-                backgroundColor: Colors.black12,
-              ),
-            )
-          else
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(backgroundColor: _hijau),
-                    onPressed: _saving ? null : _simpan,
-                    icon: const Icon(Icons.save_alt),
-                    label: const Text('Simpan ke Riwayat'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                OutlinedButton(onPressed: _session.restart, child: const Text('Pindai ulang')),
-              ],
+          // indikator kestabilan menuju validasi otomatis (SRS: stabil ±1–2 detik)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: _session.validationProgress(),
+              minHeight: 6,
+              color: _hijau,
+              backgroundColor: Colors.black12,
             ),
+          ),
           const SizedBox(height: 8),
           const Text(
             'Kotak di layar adalah visualisasi hasil analisis, bukan diagnosis. $kDisclaimer',
