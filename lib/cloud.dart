@@ -111,14 +111,26 @@ class FirebaseSensorService extends SensorService {
 /// Pesan error Firebase Auth dalam Bahasa Indonesia.
 String authMessage(Object e) {
   if (e is GoogleSignInException) {
+    // Dicatat ke logcat (tag "flutter") agar penyebab aslinya terlihat, juga di build release.
+    debugPrint('AgroLens GoogleSignIn ERROR: code=${e.code} description=${e.description}');
+    final d = (e.description ?? '').toLowerCase();
+    // "[16] Account reauth failed" / "[10]" / DEVELOPER_ERROR: Google menolak aplikasi karena
+    // SHA-1 kunci penanda tangan APK belum terdaftar di Firebase (bukan dibatalkan pengguna).
+    if (d.contains('[16]') || d.contains('reauth') || d.contains('[10]') || d.contains('developer_error')) {
+      return 'Masuk dengan Google ditolak: sidik jari SHA-1 aplikasi ini belum terdaftar di Firebase. '
+          'Tambahkan SHA-1 di Firebase Console lalu perbarui google-services.json.';
+    }
+    final userCancel = d.isEmpty || d.contains('cancel') || d.contains('user');
     return switch (e.code) {
-      GoogleSignInExceptionCode.canceled || GoogleSignInExceptionCode.interrupted => 'Masuk dengan Google dibatalkan.',
+      GoogleSignInExceptionCode.canceled || GoogleSignInExceptionCode.interrupted =>
+        userCancel ? 'Masuk dengan Google dibatalkan.' : 'Masuk dengan Google gagal: ${e.description}',
       GoogleSignInExceptionCode.clientConfigurationError || GoogleSignInExceptionCode.providerConfigurationError =>
         'Masuk dengan Google belum dikonfigurasi: tambahkan SHA-1 di Firebase lalu perbarui google-services.json.',
       GoogleSignInExceptionCode.uiUnavailable => 'Akun Google tidak bisa dipilih di perangkat ini. Pastikan ada akun Google di HP.',
-      _ => 'Masuk dengan Google gagal. Coba lagi.',
+      _ => 'Masuk dengan Google gagal (${e.code.name}). Coba lagi.',
     };
   }
+  debugPrint('AgroLens AUTH ERROR: $e');
   if (e is! FirebaseAuthException) return 'Terjadi kesalahan. Periksa koneksi internet lalu coba lagi.';
   return switch (e.code) {
     'invalid-email' => 'Format email tidak valid.',

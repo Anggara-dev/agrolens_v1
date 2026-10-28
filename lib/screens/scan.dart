@@ -3,6 +3,14 @@ import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../data.dart';
+import '../features/scan_live/app_bridge.dart';
+import '../features/scan_live/camera_frame.dart';
+import '../features/scan_live/detection_painter.dart';
+import '../features/scan_live/scan_session.dart';
+import '../ml/detection.dart';
+import '../ml/plant_health_model.dart';
+import '../ml/scan_validator.dart';
+import '../ml/scan_worker.dart';
 import '../state.dart';
 import 'chat.dart';
 import 'common.dart';
@@ -12,6 +20,9 @@ enum _Stage { scanning, result }
 
 /// Alur (SRS FR-14..FR-28): kamera langsung aktif -> frame dianalisis real-time (tanpa ambil/upload foto)
 /// -> hasil divalidasi bila stabil ±1,5 detik -> Plant Health Model + data sensor -> overlay AR -> Ask AgroLens.
+/// v3 (ML): analisis memakai YOLO26n + CNN MobileNetV3 on-device (ScanSession). Hasil tervalidasi
+/// otomatis disimpan ke Riwayat (app.addScan) beserta gambar frame & kotak deteksi.
+/// Tanpa kamera / model gagal dimuat -> mode simulasi lama (HeuristicScanService).
 class ScanPage extends StatefulWidget {
   const ScanPage({super.key});
   @override
@@ -24,7 +35,11 @@ class _ScanPageState extends State<ScanPage> {
 
   _Stage stage = _Stage.scanning;
   CameraController? cam;
+  CameraDescription? _desc;
   String? camError;
+  // ---- ML on-device ----
+  final ScanSession _ml = ScanSession(sensors: const AppSensorSource());
+  int _maturity = 50; // kematangan dari analisis warna (model ML tidak menilai kematangan)
   bool camChecked = false, streaming = false;
   ScanResult? live, result;
   final List<ScanResult> window = [];
@@ -36,15 +51,25 @@ class _ScanPageState extends State<ScanPage> {
   @override
   void initState() {
     super.initState();
-    _initCam();
+    _ml.onValidated = _onMlValidated;
+    _ml.addListener(_onMlUpdate);
+    _boot();
+  }
+
+  Future<void> _boot() async {
+    await _ml.init(); // memuat model .tflite (±1–2 detik)
+    if (!mounted) return;
+    if (!_ml.ready) setState(() => camError = 'Model AI gagal dimuat, memakai mode simulasi.');
+    await _initCam();
   }
 
   Future<void> _initCam() async {
     try {
       final cams = await availableCameras();
       if (cams.isEmpty) throw 'tidak ada kamera';
+      final desc = _desc = cams.firstWhere((x) => x.lensDirection == CameraLensDirection.back, orElse: () => cams.first);
       final c = CameraController(
-        cams.firstWhere((x) => x.lensDirection == CameraLensDirection.back, orElse: () => cams.first),
+        desc,
         ResolutionPreset.medium,
         enableAudio: false,
         imageFormatGroup: defaultTargetPlatform == TargetPlatform.iOS ? ImageFormatGroup.bgra8888 : ImageFormatGroup.yuv420,
@@ -64,6 +89,7 @@ class _ScanPageState extends State<ScanPage> {
   }
 
   Future<void> _start() async {
+    _ml.resetValidation();
     setState(() {
       stage = _Stage.scanning;
       started = DateTime.now();
@@ -95,6 +121,21 @@ class _ScanPageState extends State<ScanPage> {
   }
 
   void _onFrame(CameraImage img) {
+    if (stage != _Stage.scanning) return;
+    // ML on-device: kirim frame bila worker sedang tidak sibuk (frame lain dilewati).
+    if (_ml.ready) {
+      if (_ml.busy) return;
+      final f = yuvFromCameraImage(img);
+      if (f != null) {
+        try {
+          final px = _sample(img);
+          if (px != null) _maturity = scanService.analyzeFrame(px).maturity;
+        } catch (_) {}
+        _ml.submit(FrameInput.fromYuv(f, rotation: _desc?.sensorOrientation ?? 90));
+        return;
+      }
+    }
+    // Mode simulasi lama (model tidak tersedia / format frame tidak didukung).
     final now = DateTime.now();
     if (now.difference(_lastFrame) < _interval) return;
     _lastFrame = now;
@@ -149,6 +190,50 @@ class _ScanPageState extends State<ScanPage> {
     return out;
   }
 
+  /// Hasil ML per frame -> ScanResult untuk tampilan (judul, skor, catatan, kotak deteksi).
+  ScanResult? _fromHealth(PlantHealthResult? h, List<Detection> dets) {
+    if (h == null) return null;
+    final d = describeHealth(h, cfg: _ml.config);
+    final note = [d.subtitle, ...d.notes].join('. ');
+    return ScanResult(healthScoreOf(h), _maturity, h.status == 'terindikasi', note,
+        spot: spotFreeOf(dets),
+        title: d.title,
+        label: h.label,
+        level: h.level,
+        advice: d.recommendations.join(' '),
+        phmStatus: h.status,
+        detections: dets);
+  }
+
+  void _onMlUpdate() {
+    if (!mounted || stage != _Stage.scanning || _ml.health == null) return;
+    setState(() {
+      frames++;
+      live = _fromHealth(_ml.health, _ml.detections);
+    });
+  }
+
+  /// Validasi ML (stabil ±1,5 detik) -> simpan otomatis ke Riwayat beserta gambar frame.
+  Future<void> _onMlValidated(PlantHealthResult h, ValidationEvent ev, List<Detection> dets, FrameInput frame) async {
+    if (!mounted || stage != _Stage.scanning) return;
+    final r = _fromHealth(h, dets)!;
+    setState(() {
+      result = r;
+      stage = _Stage.result;
+    });
+    await _stop();
+    ScanThumb? thumb;
+    try {
+      final p = frame.previewRgba(width: 240);
+      thumb = ScanThumb(await ScanSession.encodePng(p.rgba, p.width, p.height), p.width, p.height);
+    } catch (_) {}
+    final rec = app.addScan(r, DateTime.fromMillisecondsSinceEpoch(ev.startMs));
+    if (thumb != null) {
+      scanThumbs[rec.time.millisecondsSinceEpoch] = thumb;
+      app.refresh();
+    }
+  }
+
   void _feed(ScanResult r) {
     if (!mounted || stage != _Stage.scanning) return;
     setState(() {
@@ -191,6 +276,8 @@ class _ScanPageState extends State<ScanPage> {
   void dispose() {
     sim?.cancel();
     cam?.dispose();
+    _ml.removeListener(_onMlUpdate);
+    _ml.dispose();
     super.dispose();
   }
 
@@ -200,7 +287,12 @@ class _ScanPageState extends State<ScanPage> {
       final size = MediaQuery.of(context).size;
       var scale = size.aspectRatio * c.value.aspectRatio;
       if (scale < 1) scale = 1 / scale;
-      return SizedBox.expand(child: ClipRect(child: Transform.scale(scale: scale, child: Center(child: CameraPreview(c)))));
+      final dets = stage == _Stage.result ? (result?.detections ?? const <Detection>[]) : _ml.detections;
+      return SizedBox.expand(
+          child: ClipRect(
+              child: Transform.scale(
+                  scale: scale,
+                  child: Center(child: CameraPreview(c, child: CustomPaint(painter: DetectionPainter(dets)))))));
     }
     return AppImage('rice_close', fallback: gradientBox(const [Color(0xFFB8C93A), Color(0xFFD9A441), Color(0xFF8A6A2A)]));
   }
@@ -247,7 +339,7 @@ class _ScanPageState extends State<ScanPage> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 decoration: BoxDecoration(color: kLime, borderRadius: BorderRadius.circular(24)),
-                child: Text(l == null ? '🌾 MENGANALISIS…' : '🌾 Kematangan ±${l.maturity}% · ${l.pest ? "bercak terdeteksi" : "tanpa bercak"}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                child: Text(_liveText(l), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800)),
               ),
             ]),
           ),
@@ -259,6 +351,13 @@ class _ScanPageState extends State<ScanPage> {
         child: Column(children: [s(0, 'Kamera smartphone aktif'), s(1, 'Analisis citra real-time (Computer Vision)'), s(2, 'Validasi hasil stabil ±1,5 detik'), s(3, 'Plant Health Model + data sensor, lalu AR')]),
       ),
     ]);
+  }
+
+  String _liveText(ScanResult? l) {
+    if (l == null) return '🌾 MENGANALISIS…';
+    if (l.phmStatus == null) return '🌾 Kematangan ±${l.maturity}% · ${l.pest ? "bercak terdeteksi" : "tanpa bercak"}';
+    if (l.phmStatus == 'tidak_pasti') return '🔍 Dekatkan kamera ke daun';
+    return '🌾 ${l.title} · keyakinan ${l.level}';
   }
 
   Widget label(String t) => Container(padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24)), child: Text(t, style: const TextStyle(fontWeight: FontWeight.w800)));
@@ -290,9 +389,12 @@ class _ScanPageState extends State<ScanPage> {
         child: LayoutBuilder(builder: (_, c) {
           final w = c.maxWidth, h = c.maxHeight;
           return Stack(clipBehavior: Clip.none, children: [
-            Positioned(left: w * .27, right: w * .02, top: 0, bottom: h * .16, child: Container(decoration: BoxDecoration(border: Border.all(color: kLime, width: 3), borderRadius: BorderRadius.circular(18)))),
-            Positioned(left: w * .33, width: w * .17, top: h * .28, bottom: 4, child: const DashBox(radius: 14)),
-            Positioned(left: w * .4, right: w * .02, top: h * .6, height: h * .18, child: const DashBox(color: Color(0xFFF2A33A), radius: 24)),
+            // Mode simulasi: kotak AR dekoratif. Mode ML: kotak deteksi asli digambar di atas kamera (_bg).
+            if (r.phmStatus == null) ...[
+              Positioned(left: w * .27, right: w * .02, top: 0, bottom: h * .16, child: Container(decoration: BoxDecoration(border: Border.all(color: kLime, width: 3), borderRadius: BorderRadius.circular(18)))),
+              Positioned(left: w * .33, width: w * .17, top: h * .28, bottom: 4, child: const DashBox(radius: 14)),
+              Positioned(left: w * .4, right: w * .02, top: h * .6, height: h * .18, child: const DashBox(color: Color(0xFFF2A33A), radius: 24)),
+            ],
             Positioned(
               left: w * .03, top: 4, bottom: 4,
               child: FittedBox(
@@ -305,12 +407,20 @@ class _ScanPageState extends State<ScanPage> {
                     const SizedBox(height: 12),
                     stat(const Text('🌾', style: TextStyle(fontSize: 22)), 'KEMATANGAN', Text('${r.maturity}%', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900))),
                     const SizedBox(height: 12),
-                    stat(const Text('🐛', style: TextStyle(fontSize: 22)), 'HAMA', Text(r.pest ? 'ADA' : 'TIDAK\nADA', textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, height: 1.05))),
+                    if (r.phmStatus == null)
+                      stat(const Text('🐛', style: TextStyle(fontSize: 22)), 'HAMA', Text(r.pest ? 'ADA' : 'TIDAK\nADA', textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, height: 1.05)))
+                    else
+                      stat(const Text('🦠', style: TextStyle(fontSize: 22)), 'PENYAKIT', Text(kNamaPendek[r.label] ?? 'TIDAK\nADA', textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, height: 1.05))),
                   ]),
                 ),
               ),
             ),
-            Positioned(right: w * .02, bottom: 0, child: label(ripe ? 'Daun bendera mulai mengering' : 'Daun masih hijau')),
+            Positioned(
+                right: w * .02,
+                bottom: 0,
+                child: label(r.phmStatus == null
+                    ? (ripe ? 'Daun bendera mulai mengering' : 'Daun masih hijau')
+                    : '${r.detections.length} area terdeteksi · ${kNamaPenyakit[r.label] ?? '-'}')),
           ]);
         }),
       ),
@@ -321,10 +431,16 @@ class _ScanPageState extends State<ScanPage> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 6, children: [
                 Text(r.headline, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
-                pill(r.harvest, bg: kLime, fg: Colors.black, size: 13),
+                pill(r.level == null ? r.harvest : 'Keyakinan ${r.level}', bg: kLime, fg: Colors.black, size: 13),
               ]),
               const SizedBox(height: 6),
               Text(r.note, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.black54, fontSize: 14)),
+              if (r.advice != null && r.advice!.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text('Saran: ${r.advice}', maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+                const SizedBox(height: 4),
+                const Text('Tersimpan otomatis ke Riwayat', style: TextStyle(color: kGreen, fontSize: 12, fontWeight: FontWeight.w700)),
+              ],
               const SizedBox(height: 12),
               Center(child: FilledButton(onPressed: () => _ask(r), style: FilledButton.styleFrom(backgroundColor: const Color(0xFF16210F), padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 16)), child: const Text('✨ Ask AgroLens', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)))),
               const SizedBox(height: 8),

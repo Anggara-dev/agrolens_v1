@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'cloud.dart';
 import 'data.dart';
+import 'ml/detection.dart';
 
 const _mon = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 String two(int n) => n.toString().padLeft(2, '0');
@@ -27,17 +28,39 @@ class ScanRecord {
   final double temp, hum, ph, soil;
   final DateTime? started; // Waktu_Mulai_Deteksi; [time] = Waktu_Validasi (ERD)
   final String model; // versi model CV/PHM (NFR-17)
+  final String? label, advice; // hasil ML: kelas penyakit & rekomendasi Plant Health Model
+  final List<Detection> dets; // kotak deteksi YOLO (0..1), untuk digambar di atas gambar riwayat
   const ScanRecord({
     required this.time, required this.title, required this.status, required this.note,
     required this.score, required this.maturity, required this.pest,
     this.spot = 88, this.temp = 28, this.hum = 74, this.ph = 6.4, this.soil = 62, this.started, this.model = modelVersion,
+    this.label, this.advice, this.dets = const [],
   });
   double? get validSec => started == null ? null : time.difference(started!).inMilliseconds / 1000;
-  Map<String, dynamic> toJson() => {'t': time.toIso8601String(), 'ts': started?.toIso8601String(), 'model': model, 'title': title, 'status': status, 'note': note, 'score': score, 'mat': maturity, 'spot': spot, 'pest': pest, 'temp': temp, 'hum': hum, 'ph': ph, 'soil': soil};
+  Map<String, dynamic> toJson() => {
+        't': time.toIso8601String(), 'ts': started?.toIso8601String(), 'model': model, 'title': title, 'status': status, 'note': note, 'score': score, 'mat': maturity, 'spot': spot, 'pest': pest, 'temp': temp, 'hum': hum, 'ph': ph, 'soil': soil,
+        if (label != null) 'label': label,
+        if (advice != null) 'advice': advice,
+        if (dets.isNotEmpty) 'dets': [for (final d in dets) {'l': d.label, 'c': d.conf, 'b': [d.x1, d.y1, d.x2, d.y2]}],
+      };
   factory ScanRecord.fromJson(Map<String, dynamic> j) => ScanRecord(
         time: DateTime.parse(j['t']), started: j['ts'] == null ? null : DateTime.parse(j['ts']), model: (j['model'] ?? modelVersion) as String,
         title: j['title'], status: j['status'], note: j['note'], score: j['score'], maturity: j['mat'], pest: j['pest'],
-        spot: (j['spot'] ?? 88) as int, temp: (j['temp'] as num).toDouble(), hum: ((j['hum'] ?? 74) as num).toDouble(), ph: (j['ph'] as num).toDouble(), soil: (j['soil'] as num).toDouble());
+        spot: (j['spot'] ?? 88) as int, temp: (j['temp'] as num).toDouble(), hum: ((j['hum'] ?? 74) as num).toDouble(), ph: (j['ph'] as num).toDouble(), soil: (j['soil'] as num).toDouble(),
+        label: j['label'] as String?, advice: j['advice'] as String?, dets: _decDets(j['dets']));
+
+  static List<Detection> _decDets(Object? raw) {
+    if (raw is! List) return const [];
+    final out = <Detection>[];
+    for (final e in raw) {
+      if (e is! Map) continue;
+      final b = e['b'];
+      if (b is! List || b.length != 4) continue;
+      out.add(Detection(e['l'] as String, (e['c'] as num).toDouble(), (b[0] as num).toDouble(), (b[1] as num).toDouble(),
+          (b[2] as num).toDouble(), (b[3] as num).toDouble()));
+    }
+    return out;
+  }
 }
 
 class Device {
@@ -501,13 +524,21 @@ class AppState extends ChangeNotifier {
   }
 
   /// Menyimpan sesi pemeriksaan + snapshot data sensor saat itu (FR-33, FR-36).
-  void addScan(ScanResult r, DateTime started) {
+  /// Hasil ML: status mengikuti Plant Health Model (terindikasi -> gangguan, waspada -> pantau).
+  ScanRecord addScan(ScanResult r, DateTime started) {
     final s = sensorNotifier.value;
-    final status = r.pest ? 'gangguan' : (r.health >= 90 ? 'baik' : (r.health >= 80 ? 'normal' : 'pantau'));
-    update(() => records.insert(0, ScanRecord(time: DateTime.now(), started: started, title: 'Scan padi – ${r.phase.toLowerCase()}', status: status, note: r.note, score: r.health, maturity: r.maturity, spot: r.spot, pest: r.pest, temp: s.temp, hum: s.hum, ph: s.ph, soil: s.soil)));
+    final status = switch (r.phmStatus) {
+      'terindikasi' => 'gangguan',
+      'waspada' => 'pantau',
+      'sehat' => r.health >= 90 ? 'baik' : 'normal',
+      _ => r.pest ? 'gangguan' : (r.health >= 90 ? 'baik' : (r.health >= 80 ? 'normal' : 'pantau')),
+    };
+    final rec = ScanRecord(time: DateTime.now(), started: started, title: r.title ?? 'Scan padi – ${r.phase.toLowerCase()}', status: status, note: r.note, score: r.health, maturity: r.maturity, spot: r.spot, pest: r.pest, temp: s.temp, hum: s.hum, ph: s.ph, soil: s.soil, label: r.label, advice: r.advice, dets: r.detections);
+    update(() => records.insert(0, rec));
     if (status == 'gangguan' || status == 'pantau') {
-      notify('Kesehatan padi: Perlu Perhatian.', 'Lakukan Scan untuk cek visual', status == 'gangguan' ? 'alert' : 'warn', 'plant', action: 'scan');
+      notify('Kesehatan padi: Perlu Perhatian.', r.title ?? 'Lakukan Scan untuk cek visual', status == 'gangguan' ? 'alert' : 'warn', 'plant', action: 'scan');
     }
+    return rec;
   }
 
   void saveThread(ChatThread t) => update(() {

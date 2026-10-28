@@ -1,11 +1,12 @@
 // Sumber data dipisah lewat interface agar mudah diganti dari MOCK ke backend/IoT/ML asli.
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
+import 'ml/detection.dart';
 
 int cl(num v, int lo, int hi) => v < lo ? lo : (v > hi ? hi : v.toInt());
 
 /// Versi model yang dicatat di setiap pemeriksaan (NFR-17).
-const modelVersion = 'CV-heuristik v0.2 · PHM v0.1';
+const modelVersion = 'YOLO26n v1 + MobileNetV3 v1 · PHM v2';
 
 /// temp (°C), hum (% udara), ph, soil (% kelembapan tanah)
 class SensorData {
@@ -44,12 +45,20 @@ int soilQualityIndex(SensorData d) => ((specOf('ph').score(d.ph) * 2 + specOf('s
 
 class ScanResult {
   final int health, maturity, spot; // spot = % area bebas bercak
-  final bool pest;
+  final bool pest; // true = terindikasi penyakit (hasil ML) / bercak (mode simulasi)
   final String note;
-  const ScanResult(this.health, this.maturity, this.pest, this.note, {this.spot = 90});
+  // ---- hasil model ML (null/kosong = mode simulasi tanpa model) ----
+  final String? title; // mis. "Terindikasi Blas"
+  final String? label; // kelas YOLO: Blast, Blight, Brown Spot, Healthy, Tungro
+  final String? level; // keyakinan: tinggi | sedang | rendah
+  final String? advice; // rekomendasi Plant Health Model
+  final String? phmStatus; // terindikasi | sehat | waspada | tidak_pasti
+  final List<Detection> detections; // kotak deteksi YOLO (koordinat 0..1)
+  const ScanResult(this.health, this.maturity, this.pest, this.note,
+      {this.spot = 90, this.title, this.label, this.level, this.advice, this.phmStatus, this.detections = const []});
   String get phase => maturity >= 85 ? 'Pemasakan' : (maturity >= 50 ? 'Pengisian bulir' : 'Vegetatif');
   String get harvest => maturity >= 85 ? 'Panen ±7-10 hari' : (maturity >= 50 ? 'Panen ±3-4 minggu' : 'Panen >1 bulan');
-  String get headline => maturity >= 85 ? 'Menjelang panen' : (maturity >= 50 ? 'Pengisian bulir' : 'Masa pertumbuhan');
+  String get headline => title ?? (maturity >= 85 ? 'Menjelang panen' : (maturity >= 50 ? 'Pengisian bulir' : 'Masa pertumbuhan'));
 }
 
 /// Pembacaan sensor beserta waktu pembacaannya (FR-10, NFR-19).

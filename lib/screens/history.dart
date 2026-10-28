@@ -1,14 +1,32 @@
 import 'package:flutter/material.dart';
 import '../data.dart';
+import '../features/scan_live/app_bridge.dart';
+import '../features/scan_live/detection_painter.dart';
 import '../state.dart';
 import 'common.dart';
 import 'scan.dart';
 
-String adviceFor(ScanRecord r) => switch (r.status) {
+/// Gambar frame saat Scan tervalidasi + kotak deteksi. null bila gambar tidak ada
+/// (mis. aplikasi sudah ditutup — gambar disimpan di memori, teks & kotak tersimpan permanen).
+Widget? scanImageOf(ScanRecord r) {
+  final t = scanThumbs[r.time.millisecondsSinceEpoch];
+  if (t == null) return null;
+  return AspectRatio(
+    aspectRatio: t.width / t.height,
+    child: Stack(fit: StackFit.expand, children: [
+      Image.memory(t.png, fit: BoxFit.fill, gaplessPlayback: true),
+      CustomPaint(painter: DetectionPainter(r.dets)),
+    ]),
+  );
+}
+
+String adviceFor(ScanRecord r) =>
+    r.advice ??
+    (switch (r.status) {
       'gangguan' => 'Terindikasi gangguan. Periksa batang dan daun, lakukan pengendalian hama terpadu, dan scan ulang dalam 2–3 hari.',
       'pantau' => 'Ada tanda ringan. Pantau kondisi dan scan ulang besok.',
       _ => 'Kondisi baik. Lanjutkan perlakuan dan periksa ulang besok.',
-    };
+    });
 
 class RecordTile extends StatelessWidget {
   final ScanRecord r;
@@ -63,6 +81,10 @@ class RecordCard extends StatelessWidget {
         pill(st.label, bg: st.bg, fg: st.fg, size: 11),
       ]),
       const Divider(height: 28),
+      if (scanImageOf(r) case final img?) ...[
+        ClipRRect(borderRadius: BorderRadius.circular(18), child: img),
+        const SizedBox(height: 4),
+      ],
       _cap('HASIL COMPUTER VISION'),
       _metric('Area bebas bercak', r.spot),
       _metric('Kematangan malai', r.maturity),

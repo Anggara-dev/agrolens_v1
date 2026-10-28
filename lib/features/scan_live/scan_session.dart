@@ -20,8 +20,13 @@ class ScanSession extends ChangeNotifier {
   final SensorSource sensors;
   final PlantHealthConfig config;
   final ScanValidator validator;
-  final ScanRepository? repository; // null = tidak menyimpan
+  final ScanRepository? repository; // null = tidak menyimpan otomatis lewat repository ini
   final Duration sameResultCooldown; // hasil yang sama tidak disimpan ulang dalam jeda ini
+
+  /// Dipanggil tepat sekali saat hasil tervalidasi (stabil ±1,5 detik). Dipakai aplikasi utama
+  /// untuk menyimpan ke Riwayatnya sendiri (app.addScan). [frame] = frame yang memicu validasi.
+  void Function(PlantHealthResult health, ValidationEvent event, List<Detection> detections, FrameInput frame)?
+      onValidated;
 
   ScanSession({
     this.sensors = const NoSensorSource(),
@@ -117,7 +122,10 @@ class ScanSession extends ChangeNotifier {
     final h = evaluatePlantHealth(detections, cnnProbs, sensors.latest(), now, cfg: config);
     health = h;
     final ev = validator.add(now.millisecondsSinceEpoch, h.status, h.label, h.score);
-    if (ev != null) unawaited(_autoSave(h, ev, detections, frame, now));
+    if (ev != null) {
+      onValidated?.call(h, ev, detections, frame);
+      unawaited(_autoSave(h, ev, detections, frame, now));
+    }
     final t = now.millisecondsSinceEpoch;
     if (_lastDoneMs > 0) {
       final inst = 1000.0 / (t - _lastDoneMs).clamp(1, 100000);
@@ -142,7 +150,7 @@ class ScanSession extends ChangeNotifier {
     _savedKeys[ev.key] = now;
     try {
       final p = frame.previewRgba(width: 240);
-      final png = await _encodePng(p.rgba, p.width, p.height);
+      final png = await encodePng(p.rgba, p.width, p.height);
       final rec = ScanRecord.fromValidated(
         health: h,
         event: ev,
@@ -166,7 +174,8 @@ class ScanSession extends ChangeNotifier {
     }
   }
 
-  static Future<Uint8List> _encodePng(Uint8List rgba, int w, int h) async {
+  /// RGBA 8-bit -> PNG (memakai dart:ui, tanpa package tambahan).
+  static Future<Uint8List> encodePng(Uint8List rgba, int w, int h) async {
     final c = Completer<ui.Image>();
     ui.decodeImageFromPixels(rgba, w, h, ui.PixelFormat.rgba8888, (img) => c.complete(img));
     final img = await c.future;
@@ -177,6 +186,15 @@ class ScanSession extends ChangeNotifier {
   }
 
   double validationProgress() => validator.progress(DateTime.now().millisecondsSinceEpoch);
+
+  /// Mulai sesi validasi baru (mis. saat pengguna menekan Scan lagi).
+  void resetValidation() {
+    validator.reset();
+    _lastCnn = null;
+    detections = const [];
+    health = null;
+    _notify();
+  }
 
   void _notify() {
     if (!_disposed) notifyListeners();

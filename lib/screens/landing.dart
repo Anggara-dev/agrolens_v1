@@ -4,7 +4,7 @@ import 'auth.dart';
 import 'common.dart';
 import 'shell.dart';
 
-/// Landing Page (geser "Mulai Sekarang") -> After Landing Page (ketuk "Mulai Sekarang") -> Login/Utama.
+/// Landing Page: sekali geser "Mulai Sekarang" -> langsung ke Login (atau Utama bila sudah masuk).
 class LandingPage extends StatefulWidget {
   const LandingPage({super.key});
   @override
@@ -12,7 +12,6 @@ class LandingPage extends StatefulWidget {
 }
 
 class _LandingPageState extends State<LandingPage> {
-  int step = 0;
   double dx = 0;
   bool done = false;
 
@@ -29,23 +28,6 @@ class _LandingPageState extends State<LandingPage> {
         height: 68, padding: const EdgeInsets.all(5),
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(40)),
         child: inner,
-      );
-
-  Widget _button() => GestureDetector(
-        onTap: _finish,
-        child: _ring(Container(
-          decoration: BoxDecoration(color: const Color(0xFFC8DBA0), borderRadius: BorderRadius.circular(40)),
-          child: const Center(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text('Mulai Sekarang', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500)),
-                SizedBox(width: 24),
-                Icon(Icons.keyboard_double_arrow_right),
-              ]),
-            ),
-          ),
-        )),
       );
 
   Widget _slider() => LayoutBuilder(builder: (_, c) {
@@ -71,9 +53,7 @@ class _LandingPageState extends State<LandingPage> {
                 if (done) return;
                 if (dx > max * .8) {
                   setState(() => dx = max);
-                  Future.delayed(const Duration(milliseconds: 200), () {
-                    if (mounted) setState(() => step = 1);
-                  });
+                  _finish(); // langsung pindah halaman, tanpa langkah kedua
                 } else {
                   setState(() => dx = 0);
                 }
@@ -112,7 +92,7 @@ class _LandingPageState extends State<LandingPage> {
                   const Text('Pahami Masalahnya, Jaga Padinya.', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, height: 1.4)),
                 ]),
               ),
-              Positioned(left: 40, right: 40, bottom: 56, child: AnimatedSwitcher(duration: const Duration(milliseconds: 250), child: step == 0 ? KeyedSubtree(key: const ValueKey(0), child: _slider()) : KeyedSubtree(key: const ValueKey(1), child: _button()))),
+              Positioned(left: 40, right: 40, bottom: 56, child: _slider()),
             ]),
           ),
         ]),

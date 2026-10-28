@@ -1,0 +1,66 @@
+// Jembatan antara modul ML (lib/ml, lib/features/scan_live) dan aplikasi AgroLens (data.dart, state.dart).
+import 'dart:typed_data';
+
+import '../../data.dart' show sensorNotifier, sensorTime;
+import '../../ml/detection.dart';
+import '../../ml/plant_health_model.dart';
+import '../../ml/sensor_reading.dart';
+import '../../state.dart' show app;
+
+/// Data sensor IoT milik aplikasi (Firebase) -> format input Plant Health Model.
+/// Hanya sensor yang aktif & pernah mengirim data yang ikut dinilai (app.availableSensors).
+class AppSensorSource implements SensorSource {
+  const AppSensorSource();
+
+  @override
+  SensorReading? latest() {
+    final t = sensorTime.value;
+    final av = app.availableSensors;
+    if (t == null || av.isEmpty) return null;
+    final d = sensorNotifier.value;
+    return SensorReading(
+      temperatureC: av.contains('temp') ? d.temp : null,
+      soilPh: av.contains('ph') ? d.ph : null,
+      soilMoisturePct: av.contains('soil') ? d.soil : null,
+      timestamp: t,
+    );
+  }
+}
+
+/// Gambar frame saat hasil Scan tervalidasi (orientasi tampilan).
+class ScanThumb {
+  final Uint8List png;
+  final int width, height;
+  const ScanThumb(this.png, this.width, this.height);
+}
+
+/// Gambar riwayat per waktu rekaman (ms). Disimpan di memori selama aplikasi berjalan;
+/// teks hasil & kotak deteksi tetap tersimpan permanen di ScanRecord.
+final Map<int, ScanThumb> scanThumbs = {};
+
+/// Skor kesehatan untuk tampilan (0..100) = 100 − keyakinan penyakit tertinggi (fusi YOLO+CNN).
+int healthScoreOf(PlantHealthResult h) {
+  var m = 0.0;
+  for (final n in kDiseases) {
+    final v = h.fused[n] ?? 0;
+    if (v > m) m = v;
+  }
+  return (100 * (1 - m)).round().clamp(0, 100);
+}
+
+/// Perkiraan kasar % area bebas bercak = 100 − luas total kotak penyakit (relatif terhadap frame).
+int spotFreeOf(List<Detection> dets) {
+  var a = 0.0;
+  for (final d in dets) {
+    if (d.label != 'Healthy') a += d.width * d.height;
+  }
+  return (100 - 100 * a).round().clamp(0, 100);
+}
+
+/// Nama pendek untuk panel statistik Scan.
+const Map<String, String> kNamaPendek = {
+  'Blast': 'BLAS',
+  'Blight': 'HAWAR',
+  'Brown Spot': 'BERCAK',
+  'Tungro': 'TUNGRO',
+};

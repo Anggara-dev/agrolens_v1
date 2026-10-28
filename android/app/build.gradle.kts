@@ -37,6 +37,10 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+            // AgroLens: R8 dimatikan. R8 membuang class Kotlin/Java yang dipanggil plugin lewat JNI
+            // (shared_preferences 2.5.x, tflite_flutter) sehingga aplikasi crash saat dibuka (NoSuchMethodError).
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }
