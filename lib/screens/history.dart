@@ -94,7 +94,7 @@ class RecordCard extends StatelessWidget {
       _metric('Skor kesehatan tanaman', r.score),
       _cap('DATA SENSOR SAAT PEMERIKSAAN'),
       const SizedBox(height: 8),
-      Wrap(spacing: 8, runSpacing: 8, children: [_chip('Suhu', app.temp(r.temp)), _chip('pH', r.ph.toStringAsFixed(1)), _chip('Kelembapan Tanah', '${r.soil.round()}%')]),
+      Wrap(spacing: 8, runSpacing: 8, children: [_chip('Suhu', app.temp(r.temp)), _chip('Kelembapan Udara', '${r.hum.round()}%'), _chip('pH', r.ph.toStringAsFixed(1)), _chip('Kelembapan Tanah', '${r.soil.round()}%')]),
       const SizedBox(height: 8),
       Text('Dibaca ${fmtDate(r.time)}, ${fmtTime(r.time)}${r.validSec == null ? "" : " · tervalidasi dalam ${r.validSec!.toStringAsFixed(1).replaceAll('.', ',')} detik"} · ${r.model}', style: const TextStyle(fontSize: 11, color: Colors.black45)),
       _cap('REKOMENDASI AI'),
@@ -244,7 +244,7 @@ class _HistoryPageState extends State<HistoryPage> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Row(children: [
-                    Expanded(child: Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Rutinitas periksa'), const SizedBox(height: 8), Text('${app.streak} hari ✓', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF7DB51A)))]))),
+                    Expanded(child: Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Konsistensi periksa'), const SizedBox(height: 8), Text('${app.streak} hari ✓', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF7DB51A)))]))),
                     const SizedBox(width: 12),
                     Expanded(child: Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Total bulan ini'), const SizedBox(height: 8), Text('${app.monthCount} pemeriksaan', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))]))),
                   ]),

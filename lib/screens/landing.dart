@@ -4,7 +4,7 @@ import 'auth.dart';
 import 'common.dart';
 import 'shell.dart';
 
-/// Landing Page: sekali geser "Mulai Sekarang" -> langsung ke Login (atau Utama bila sudah masuk).
+/// Landing Page (SRS 4.6 no. 1): tombol "Mulai Sekarang »" -> langsung ke Login (atau Utama bila sudah masuk).
 class LandingPage extends StatefulWidget {
   const LandingPage({super.key});
   @override
@@ -12,7 +12,6 @@ class LandingPage extends StatefulWidget {
 }
 
 class _LandingPageState extends State<LandingPage> {
-  double dx = 0;
   bool done = false;
 
   void _finish() {
@@ -24,45 +23,21 @@ class _LandingPageState extends State<LandingPage> {
     });
   }
 
-  Widget _ring(Widget inner) => Container(
-        height: 68, padding: const EdgeInsets.all(5),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(40)),
-        child: inner,
+  Widget _button() => GestureDetector(
+        onTap: _finish,
+        child: Container(
+          height: 68, padding: const EdgeInsets.all(5),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(40)),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 22),
+            decoration: BoxDecoration(color: const Color(0xFFC8DBA0), borderRadius: BorderRadius.circular(34)),
+            child: const Row(children: [
+              Expanded(child: Center(child: Text('Mulai Sekarang', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)))),
+              Icon(Icons.keyboard_double_arrow_right),
+            ]),
+          ),
+        ),
       );
-
-  Widget _slider() => LayoutBuilder(builder: (_, c) {
-        const thumb = 58.0;
-        final max = c.maxWidth - 10 - thumb;
-        return _ring(Stack(alignment: Alignment.centerLeft, children: [
-          Center(child: Opacity(opacity: (1 - dx / max * 1.4).clamp(0.0, 1.0).toDouble(), child: const Text('Mulai Sekarang', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500)))),
-          Align(
-            alignment: Alignment.centerRight,
-            child: Container(width: thumb, height: thumb, decoration: const BoxDecoration(color: Color(0xFFD9D9D9), shape: BoxShape.circle), child: const Icon(Icons.check)),
-          ),
-          Positioned(
-            left: dx,
-            child: GestureDetector(
-              onHorizontalDragUpdate: (d) {
-                if (done) return;
-                setState(() => dx = (dx + d.delta.dx).clamp(0.0, max).toDouble());
-              },
-              onHorizontalDragCancel: () {
-                if (!done) setState(() => dx = 0);
-              },
-              onHorizontalDragEnd: (_) {
-                if (done) return;
-                if (dx > max * .8) {
-                  setState(() => dx = max);
-                  _finish(); // langsung pindah halaman, tanpa langkah kedua
-                } else {
-                  setState(() => dx = 0);
-                }
-              },
-              child: Container(width: thumb, height: thumb, decoration: const BoxDecoration(color: Color(0xFFC8DBA0), shape: BoxShape.circle), child: const Icon(Icons.keyboard_double_arrow_right)),
-            ),
-          ),
-        ]));
-      });
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -92,7 +67,7 @@ class _LandingPageState extends State<LandingPage> {
                   const Text('Pahami Masalahnya, Jaga Padinya.', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, height: 1.4)),
                 ]),
               ),
-              Positioned(left: 40, right: 40, bottom: 56, child: _slider()),
+              Positioned(left: 40, right: 40, bottom: 56, child: _button()),
             ]),
           ),
         ]),

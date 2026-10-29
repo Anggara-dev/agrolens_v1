@@ -260,14 +260,8 @@ class _ScanPageState extends State<ScanPage> {
     app.addScan(r, started);
   }
 
-  /// Ask AgroLens terbuka sebagai panel di atas kamera; satu percakapan per sesi scan.
-  void _ask(ScanResult r) => showModalBottomSheet(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
-        barrierColor: Colors.black26,
-        builder: (_) => ChatPage(ctx: r, thread: thread, sheet: true, onThread: (t) => thread = t),
-      );
+  /// Ask AgroLens: halaman percakapan penuh dengan konteks hasil scan (SRS 4.6 no. 6); satu percakapan per sesi scan.
+  void _ask(ScanResult r) => Navigator.push(context, MaterialPageRoute(builder: (_) => ChatPage(ctx: r, thread: thread, onThread: (t) => thread = t)));
 
   void _rescan() {
     if (stage == _Stage.result && camChecked) _start();
@@ -329,7 +323,7 @@ class _ScanPageState extends State<ScanPage> {
     final l = live;
     return Column(children: [
       topBar(),
-      const Padding(padding: EdgeInsets.fromLTRB(40, 20, 40, 0), child: Text('Arahkan kamera ke malai atau daun padi. Analisis berjalan otomatis.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 16, shadows: [Shadow(blurRadius: 6, color: Colors.black54)]))),
+      const Padding(padding: EdgeInsets.fromLTRB(40, 20, 40, 0), child: Text('Arahkan kamera ke bagian tanaman padi yang ingin diperiksa.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 16, shadows: [Shadow(blurRadius: 6, color: Colors.black54)]))),
       if (camError != null) Padding(padding: const EdgeInsets.only(top: 10), child: pill(camError!, bg: Colors.black54, fg: Colors.white)),
       Expanded(
         child: Center(
@@ -337,29 +331,39 @@ class _ScanPageState extends State<ScanPage> {
             width: 260, height: 290,
             child: Stack(alignment: Alignment.center, children: [
               const Positioned.fill(child: CornerFrame()),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                decoration: BoxDecoration(color: kLime, borderRadius: BorderRadius.circular(24)),
-                child: Text(_liveText(l), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800)),
-              ),
+              if (frames > 0) _analyzingBadge(l),
             ]),
           ),
         ),
       ),
-      Container(
+      if (frames == 0) const SizedBox(height: 104) else Container(
         margin: const EdgeInsets.fromLTRB(10, 0, 10, 104), padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(30)),
-        child: Column(children: [s(0, 'Kamera smartphone aktif'), s(1, 'Analisis citra real-time (Computer Vision)'), s(2, 'Validasi hasil stabil ±1,5 detik'), s(3, 'Plant Health Model + data sensor, lalu AR')]),
+        child: Column(children: [s(0, 'Kamera smartphone aktif'), s(1, 'Deteksi tanaman padi'), s(2, 'Analisis malai & daun'), s(3, 'Membuat AR overlay')]),
       ),
     ]);
   }
 
-  String _liveText(ScanResult? l) {
-    if (l == null) return '🌾 MENGANALISIS…';
-    if (l.phmStatus == null) return '🌾 Kematangan ±${l.maturity}% · ${l.pest ? "bercak terdeteksi" : "tanpa bercak"}';
-    if (l.phmStatus == 'tidak_pasti') return '🔍 Dekatkan kamera ke daun';
-    return '🌾 ${l.title} · keyakinan ${l.level}';
-  }
+  /// Penanda tengah layar (SRS 4.6 no. 5): lingkaran "MENGANALISIS" saat tanaman terdeteksi.
+  Widget _analyzingBadge(ScanResult? l) => Column(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+          width: 108, height: 108, alignment: Alignment.center,
+          decoration: BoxDecoration(color: kLime.withOpacity(.92), shape: BoxShape.circle),
+          child: const Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('🌾', style: TextStyle(fontSize: 28)),
+            SizedBox(height: 4),
+            Text('MENGANALISIS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+          ]),
+        ),
+        if (l?.phmStatus == 'tidak_pasti') ...[
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+            child: const Text('Dekatkan kamera ke daun', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+          ),
+        ],
+      ]);
 
   Widget label(String t) => Container(padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24)), child: Text(t, style: const TextStyle(fontWeight: FontWeight.w800)));
 

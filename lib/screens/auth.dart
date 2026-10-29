@@ -200,7 +200,7 @@ class _LoginPageState extends State<LoginPage> {
   Widget build(BuildContext context) => AuthScaffold(
         card: AuthCard([
           authTitle('Selamat Datang Kembali', 'Lanjutkan pemantauan kondisi padi Anda.'),
-          AuthField(useFirebase ? 'Email' : 'Email / No. Ponsel', useFirebase ? 'nama@email.com' : 'Masukkan akun Anda', Icons.person_outline, id, type: TextInputType.emailAddress),
+          AuthField('Email / No. Ponsel', 'Masukkan akun Anda', Icons.person_outline, id, type: TextInputType.emailAddress),
           AuthField('Kata Sandi', '••••••••', Icons.lock_outline, pw, obscure: true),
           Align(alignment: Alignment.centerRight, child: GestureDetector(onTap: () => go(context, const ForgotPage()), child: const Text('Lupa Kata Sandi?', style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF16361F))))),
           const SizedBox(height: 6),
@@ -226,12 +226,12 @@ class RegisterPage extends StatefulWidget {
 }
 
 class _RegisterPageState extends State<RegisterPage> {
-  final n = TextEditingController(), e = TextEditingController(), p = TextEditingController(), p2 = TextEditingController();
+  final n = TextEditingController(), e = TextEditingController(), ph = TextEditingController(), p = TextEditingController(), p2 = TextEditingController();
   String? err;
   bool busy = false;
   @override
   void dispose() {
-    for (final c in [n, e, p, p2]) {
+    for (final c in [n, e, ph, p, p2]) {
       c.dispose();
     }
     super.dispose();
@@ -241,17 +241,18 @@ class _RegisterPageState extends State<RegisterPage> {
     if (busy) return;
     if (n.text.trim().isEmpty) return setState(() => err = 'Nama lengkap wajib diisi.');
     if (!_emailRe.hasMatch(e.text.trim())) return setState(() => err = 'Format email tidak valid.');
+    if (ph.text.trim().isNotEmpty && !RegExp(r'^\+?[0-9 ()-]{8,16}$').hasMatch(ph.text.trim())) return setState(() => err = 'Format nomor telepon tidak valid.');
     if (!useFirebase && app.userExists(e.text)) return setState(() => err = 'Email sudah terdaftar.');
     if (p.text.length < 8) return setState(() => err = 'Kata sandi minimal 8 karakter.');
     if (p.text != p2.text) return setState(() => err = 'Konfirmasi kata sandi tidak sama.');
-    final name = n.text, email = e.text, pass = p.text;
+    final name = n.text, email = e.text, phone = ph.text, pass = p.text;
     if (useFirebase) {
       // Firebase: akun dibuat langsung, tautan verifikasi dikirim ke email.
       setState(() {
         busy = true;
         err = null;
       });
-      final res = await app.register(name, email, pass);
+      final res = await app.register(name, email, pass, phone);
       if (!mounted) return;
       setState(() => busy = false);
       if (res != null) return setState(() => err = res);
@@ -259,7 +260,7 @@ class _RegisterPageState extends State<RegisterPage> {
       return _toShell(context);
     }
     go(context, VerifyPage(email: email.trim(), onVerified: (ctx) {
-      app.register(name, email, pass);
+      app.register(name, email, pass, phone);
       _toShell(ctx);
     }));
   }
@@ -270,6 +271,7 @@ class _RegisterPageState extends State<RegisterPage> {
           authTitle('Daftar Akun Baru', 'Bergabunglah untuk menjaga kesehatan\npadi dan lahan Anda.'),
           AuthField('Nama Lengkap', 'Masukkan nama lengkap', Icons.person_outline, n),
           AuthField('Email', 'contoh@email.com', Icons.mail_outline, e, type: TextInputType.emailAddress),
+          AuthField('No. Telepon (opsional)', '08xxxxxxxxxx', Icons.phone_outlined, ph, type: TextInputType.phone),
           AuthField('Kata Sandi', '••••••••', Icons.lock_outline, p, obscure: true),
           AuthField('Konfirmasi Kata Sandi', '••••••••', Icons.lock_outline, p2, obscure: true),
           errText(err),

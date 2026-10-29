@@ -366,7 +366,7 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  Future<String?> register(String n, String e, String pass) async {
+  Future<String?> register(String n, String e, String pass, [String ph = '']) async {
     if (useFirebase) {
       try {
         final cred = await fbAuth.createUserWithEmailAndPassword(email: e.trim().toLowerCase(), password: pass);
@@ -379,7 +379,7 @@ class AppState extends ChangeNotifier {
         update(() {
           name = n.trim();
           email = u.email ?? e.trim().toLowerCase();
-          phone = '';
+          phone = ph.trim();
           loggedIn = true;
           notifs.insert(0, NotifItem(DateTime.now().millisecondsSinceEpoch, 'Selamat datang di AgroLens!', 'Cek email Anda untuk verifikasi akun', 'ok', 'plant', DateTime.now(), action: 'profile'));
         });
@@ -388,7 +388,7 @@ class AppState extends ChangeNotifier {
         return authMessage(err);
       }
     }
-    final u = {'name': n.trim(), 'email': e.trim().toLowerCase(), 'phone': '', 'pass': _hash(pass)};
+    final u = {'name': n.trim(), 'email': e.trim().toLowerCase(), 'phone': ph.trim(), 'pass': _hash(pass)};
     update(() {
       users.add(u);
       _signIn(u);

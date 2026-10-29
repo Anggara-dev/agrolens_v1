@@ -13,14 +13,47 @@ class HomePage extends StatelessWidget {
     return h < 11 ? 'Selamat Pagi' : (h < 15 ? 'Selamat Siang' : (h < 18 ? 'Selamat Sore' : 'Selamat Malam'));
   }
 
-  Widget _metric(IconData ic, String v, String l) => Expanded(
+  /// Kartu kecil per sensor (SRS 4.6 no. 4): nama, nilai, bar progres, dan status.
+  Widget _sensorTile(Spec sp, SensorData s, bool online) {
+    final on = app.sensorOn(sp.key);
+    final v = s.of(sp.key);
+    var txt = 'Optimal';
+    var bg = kChip, fg = kDark, bar = kGreen;
+    if (!on) {
+      txt = 'Tidak aktif';
+      bg = const Color(0xFFEEEEEE);
+      fg = Colors.black54;
+    } else if (!online) {
+      txt = 'Offline';
+      bg = const Color(0xFFEEEEEE);
+      fg = Colors.black54;
+    } else if (!sp.ok(v)) {
+      txt = 'Perlu cek';
+      bg = const Color(0xFFFFE2A8);
+      fg = const Color(0xFF8A5A00);
+      bar = const Color(0xFFF2A100);
+    }
+    return Expanded(
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 3),
+        padding: const EdgeInsets.fromLTRB(6, 10, 6, 10),
+        decoration: BoxDecoration(color: const Color(0xFFF3F8E8), borderRadius: BorderRadius.circular(16)),
         child: Column(children: [
-          Icon(ic, color: kDark, size: 28),
+          SizedBox(height: 28, child: Center(child: Text(sp.label, textAlign: TextAlign.center, maxLines: 2, style: const TextStyle(fontSize: 10.5, color: Colors.black54, height: 1.1)))),
+          const SizedBox(height: 6),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(on ? app.sv(sp.key, v) : '–', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: kDark))),
           const SizedBox(height: 8),
-          FittedBox(fit: BoxFit.scaleDown, child: Text(v, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: kDark))),
-          FittedBox(fit: BoxFit.scaleDown, child: Text(l, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: Colors.black54))),
+          ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: on ? sp.frac(v) : 0, minHeight: 4, color: bar, backgroundColor: Colors.black12)),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
+            child: FittedBox(fit: BoxFit.scaleDown, child: Text(txt, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: fg))),
+          ),
         ]),
-      );
+      ),
+    );
+  }
 
   ({String label, Color dot, Color bg, Color fg, String text}) _status(ScanRecord? r) => switch (r?.status) {
         'gangguan' => (label: 'Perlu Penanganan', dot: const Color(0xFFE5393A), bg: const Color(0xFFFBDADA), fg: const Color(0xFFB02A2A), text: 'Terindikasi gangguan. Segera periksa tanaman.'),
@@ -36,11 +69,7 @@ class HomePage extends StatelessWidget {
           valueListenable: sensorNotifier,
           builder: (_, s, __) {
             final t = sensorTime.value;
-            final avail = sensorSpecs.where((sp) => app.sensorOn(sp.key)).toList();
-            final okCount = avail.where((sp) => sp.ok(s.of(sp.key))).length;
             final online = app.iotOnline;
-            final allOk = online && okCount == avail.length;
-            String val(String k) => app.sensorOn(k) ? app.sv(k, s.of(k)) : '–';
             final st = _status(app.latest);
             final last = app.latest;
             return ListView(padding: EdgeInsets.zero, children: [
@@ -100,31 +129,16 @@ class HomePage extends StatelessWidget {
                   child: cardBox(
                     Column(children: [
                       Row(children: [
-                        const CircleAvatar(radius: 28, backgroundColor: kChip, child: Icon(Icons.eco, color: kDark, size: 30)),
+                        const CircleAvatar(radius: 24, backgroundColor: kChip, child: Icon(Icons.eco, color: kDark, size: 26)),
                         const SizedBox(width: 12),
-                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          const FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('Ringkasan Kondisi Tanaman', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
-                          Text('${app.activeDevices} sensor aktif', style: const TextStyle(color: Colors.black54)),
-                        ])),
-                        Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8), decoration: BoxDecoration(color: allOk ? const Color(0xFFC9E39A) : const Color(0xFFFFE2A8), borderRadius: BorderRadius.circular(20)), child: Text(!online ? 'Offline' : (allOk ? 'Optimal' : 'Perlu cek'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: kDark))),
+                        const Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('Ringkasan Kondisi Tanaman', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)))),
+                        const SizedBox(width: 8),
+                        Text('${app.activeDevices} sensor aktif', style: const TextStyle(color: kGreen, fontWeight: FontWeight.w700, fontSize: 12)),
                       ]),
-                      const Divider(height: 28, thickness: 2, color: kDark),
+                      const SizedBox(height: 14),
                       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        _metric(Icons.thermostat, val('temp'), 'Suhu\nudara'),
-                        _metric(Icons.water_drop_outlined, val('hum'), 'Kelembapan\nudara'),
-                        _metric(Icons.science_outlined, val('ph'), 'pH\ntanah'),
-                        _metric(Icons.waves, val('soil'), 'Kelembapan\ntanah'),
+                        for (final sp in sensorSpecs) _sensorTile(sp, s, online),
                       ]),
-                      const SizedBox(height: 6),
-                      SizedBox(
-                        height: 96, width: double.infinity,
-                        child: Stack(children: [
-                          Positioned.fill(child: CustomPaint(painter: _ArcPainter(.2 + .45 * (avail.isEmpty ? 0 : okCount / avail.length)))),
-                          Center(child: Padding(padding: const EdgeInsets.only(top: 34), child: Text(!online ? 'Perangkat IoT tidak terhubung' : (allOk ? 'Semua sensor dalam batas ideal' : '${avail.length - okCount} sensor di luar batas ideal'), style: const TextStyle(color: Colors.black54)))),
-                          const Positioned(left: 4, bottom: 0, child: Text('Rendah', style: TextStyle(fontWeight: FontWeight.w800, color: kDark))),
-                          const Positioned(right: 4, bottom: 0, child: Text('Tinggi', style: TextStyle(fontWeight: FontWeight.w800, color: kDark))),
-                        ]),
-                      ),
                     ]),
                     margin: const EdgeInsets.fromLTRB(20, 0, 20, 0), padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
                   ),
@@ -175,28 +189,4 @@ class HomePage extends StatelessWidget {
           },
         ),
       );
-}
-
-class _ArcPainter extends CustomPainter {
-  final double frac;
-  _ArcPainter(this.frac);
-  @override
-  void paint(Canvas c, Size s) {
-    final w = s.width, h = s.height;
-    final path = Path()
-      ..moveTo(18, h - 26)
-      ..cubicTo(w * .15, h * .05, w * .4, -h * .02, w * .62, h * .04)
-      ..cubicTo(w * .8, h * .08, w * .92, h * .4, w - 24, h - 30);
-    final m = path.computeMetrics().first;
-    final cut = m.length * frac;
-    c.drawPath(m.extractPath(0, cut), Paint()..color = kGreen..style = PaintingStyle.stroke..strokeWidth = 5..strokeCap = StrokeCap.round);
-    drawDashed(c, m.extractPath(cut, m.length), Paint()..color = const Color(0xFFC3D6B0)..style = PaintingStyle.stroke..strokeWidth = 4, dash: 8, gap: 8);
-    final pos = m.getTangentForOffset(cut)!.position;
-    c.drawCircle(pos, 14, Paint()..color = const Color(0xFFCFE3BC));
-    c.drawCircle(pos, 9, Paint()..color = Colors.white);
-    c.drawCircle(pos, 9, Paint()..color = kGreen..style = PaintingStyle.stroke..strokeWidth = 4);
-  }
-
-  @override
-  bool shouldRepaint(_ArcPainter o) => o.frac != frac;
 }

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../data.dart';
 import '../state.dart';
+import '../cloud.dart' show useFirebase;
 import 'common.dart';
 import 'pages.dart';
 
@@ -15,7 +16,7 @@ class _MonitorPageState extends State<MonitorPage> {
   int period = 1, env = 0;
 
   static const lbl = [('7 hari lalu', 'Hari ini'), ('30 hari lalu', 'Hari ini'), ('12 bln lalu', 'Bulan ini')];
-  static const envKeys = ['temp', 'soil', 'ph'];
+  static const envKeys = ['temp', 'hum', 'soil', 'ph'];
 
   /// Rata-rata skor pemeriksaan per hari (M), per 2 hari (B), per bulan (T) dari Riwayat.
   List<(double, bool)> healthSeries() {
@@ -87,7 +88,7 @@ class _MonitorPageState extends State<MonitorPage> {
             final score = app.latest?.score;
             final ek = envKeys[env];
             final envOn = app.sensorOn(ek);
-            final envNow = !envOn ? '–' : [app.temp(d.temp), '${d.soil.round()}%', d.ph.toStringAsFixed(1)][env];
+            final envNow = !envOn ? '–' : [app.temp(d.temp), '${d.hum.round()}%', '${d.soil.round()}%', d.ph.toStringAsFixed(1)][env];
             final pts = [for (final e in sensorLog) e.$1.of(ek)];
             final trend = pts.length < 2 ? '' : ((pts.last - pts.first).abs() < (ek == 'ph' ? .15 : 1.5) ? 'stabil' : (pts.last > pts.first ? 'naik' : 'turun'));
             final days = app.daysSincePlanting;
@@ -157,10 +158,9 @@ class _MonitorPageState extends State<MonitorPage> {
                 Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(lbl[period].$1, style: const TextStyle(fontSize: 12)), const SizedBox(width: 6), const Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text('Bar oranye: ada indikasi hama/bercak', style: TextStyle(fontSize: 12, color: Colors.black54)))), const SizedBox(width: 6), Text(lbl[period].$2, style: const TextStyle(fontSize: 12))]),
               ])),
               cardBox(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                  const Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('Kondisi Lingkungan', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)))),
-                  const SizedBox(width: 8),
-                  seg(const ['Suhu', 'Lembap', 'pH'], env, (i) => setState(() => env = i)),
+                Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, runSpacing: 8, children: [
+                  const Text('Kondisi Lingkungan', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  seg(const ['Suhu', 'Lembap Udara', 'Lembap Tanah', 'pH'], env, (i) => setState(() => env = i)),
                 ]),
                 const SizedBox(height: 8),
                 Row(children: [Text(envNow, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold)), const SizedBox(width: 8), Text(envOn ? trend : 'sensor tidak tersedia', style: TextStyle(color: envOn ? kGreen : Colors.black54))]),
@@ -183,7 +183,7 @@ class _MonitorPageState extends State<MonitorPage> {
                   for (final sp in sensorSpecs) _GaugeCard(sp, d.of(sp.key), app.sensorOn(sp.key)),
                 ]),
               ),
-              Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 0), child: Text(t == null ? 'Belum ada pembacaan sensor.' : 'Pembacaan sensor terakhir: ${fmtTime(t)}, ${fmtDate(t)}${app.sensorFresh ? "" : " (belum diperbarui)"} · data simulasi', style: const TextStyle(color: Colors.black54, fontSize: 12))),
+              Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 0), child: Text(t == null ? 'Belum ada pembacaan sensor.' : 'Pembacaan sensor terakhir: ${fmtTime(t)}, ${fmtDate(t)}${app.sensorFresh ? "" : " (belum diperbarui)"}${useFirebase ? "" : " · data simulasi"}', style: const TextStyle(color: Colors.black54, fontSize: 12))),
               const SizedBox(height: 90),
             ]);
           },
