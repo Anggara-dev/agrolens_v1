@@ -2,86 +2,160 @@
 
 **Sistem Cerdas Pemantauan dan Diagnosis Kesehatan Tanaman Padi Berbasis IoT, Computer Vision, dan Augmented Reality**
 
-AgroLens adalah aplikasi mobile pendamping petani padi. Aplikasi ini menggabungkan data lingkungan dari sensor IoT (suhu udara, pH tanah, kelembapan tanah) dengan analisis visual dari kamera smartphone. Hasilnya diolah oleh *Plant Health Model* menjadi penilaian kesehatan tanaman, lalu ditampilkan sebagai overlay *Augmented Reality* di layar kamera. Ada juga AI Assistant (**Ask AgroLens**) yang menjelaskan hasilnya.
+AgroLens adalah aplikasi mobile (Android) pendamping petani padi. Aplikasi ini menggabungkan data lingkungan dari sensor IoT (suhu udara, kelembapan udara, pH tanah, dan kelembapan tanah) dengan analisis visual dari kamera smartphone. Hasil analisis visual diolah oleh *Plant Health Model* bersama data sensor menjadi penilaian kesehatan tanaman, lalu ditampilkan pada layar kamera. AI Assistant (**Ask AgroLens**) membantu pengguna memahami hasilnya.
 
 Alur penggunaan dibuat sesederhana mungkin: **Scan → Pahami → Pantau → Tindak**.
+Alur sistem: **Kamera + Sensor → Analisis → Penilaian Kesehatan → Visualisasi → Rekomendasi**.
 
-> Hasil analisis AgroLens adalah informasi pendukung dan **tidak menggantikan** pemeriksaan penyuluh atau ahli pertanian. AR hanya media visualisasi hasil analisis, bukan alat diagnosis.
+> Hasil analisis AgroLens adalah informasi pendukung dan **tidak menggantikan** pemeriksaan penyuluh atau ahli pertanian. AR hanya media visualisasi hasil analisis, bukan mekanisme diagnosis.
+
+---
+
+## Status Pengembangan
+
+| Komponen | Status |
+|---|---|
+| Aplikasi mobile Flutter (seluruh layar pada SRS 4.6) | ✅ Selesai |
+| Computer Vision on-device (YOLO26n + MobileNetV3, TFLite) | ✅ Terintegrasi |
+| Plant Health Model (gabungan visual + sensor) | ✅ Terintegrasi |
+| Cloud: Firebase Authentication dan Realtime Database | ✅ Terintegrasi |
+| Monitoring sensor IoT dari Firebase | ✅ Aplikasi siap menerima data dari ESP32 |
+| Augmented Reality berbasis ARCore | ❌ Belum diimplementasikan. Saat ini berupa overlay 2D (kotak deteksi dan panel hasil) di atas tampilan kamera |
+| AI Assistant berbasis NLP/LLM | 🟡 Antarmuka selesai. Jawaban masih berbasis aturan (`MockChatService`) |
+| Pemulihan kata sandi dengan kode 6 digit | 🟡 Android memakai tautan pemulihan Firebase. Alur kode 6 digit hanya pada mode web (demo) |
+| Dukungan iOS | ⛔ Di luar ruang lingkup tahap ini (SRS 1.2) |
+
+Rincian lengkap ada pada bagian [Status Implementasi per Komponen](#status-implementasi-per-komponen) dan [Batasan Saat Ini](#batasan-saat-ini).
 
 ---
 
 ## Fitur Aplikasi
 
+Nomor kebutuhan mengacu pada SRS versi terbaru.
+
 | Fitur | Keterangan | Kebutuhan SRS |
 |---|---|---|
-| **Landing Page** | Pengenalan AgroLens dengan ilustrasi sawah. Pengguna menggeser slider **"Mulai Sekarang"**, lalu mengetuk tombol **"Mulai Sekarang »"** (After Landing) untuk masuk. | FR-03 |
-| **Registrasi & Login** | Daftar dengan nama, email, dan kata sandi. Ada verifikasi kode, lupa kata sandi, dan logout. Kata sandi disimpan dalam bentuk *hash*, bukan teks biasa. | FR-01, FR-02, NFR-11 |
-| **Home / Dashboard** | Ringkasan kondisi tanaman dan lingkungan, waktu pembacaan sensor terakhir, dan status pemeriksaan terbaru. Navigasi ke **Monitor** dan **Deteksi (Scan)** tersedia lewat bottom bar. | FR-04 – FR-07 |
-| **Monitoring Sensor IoT** | Nilai terkini suhu udara, pH tanah, dan kelembapan tanah (ditambah kelembapan udara dari DHT22), lengkap dengan gauge dan batas ideal. Ada grafik riwayat lingkungan, grafik perubahan kesehatan (harian/bulanan/tahunan), dan indikator olahan **kesehatan tanaman, kadar air, kualitas tanah**. | FR-08 – FR-12 |
-| **Status Perangkat & Sensor** | Status terhubung atau terputus untuk setiap sensor. Muncul peringatan jika sensor tidak tersedia, dengan tombol **"Coba lagi"**. Data lama tidak ditampilkan seolah data terkini. | FR-13, FR-42 – FR-44, NFR-08, NFR-09 |
-| **Scan Tanaman (real-time)** | Kamera langsung aktif saat Scan dibuka. Setiap frame dianalisis otomatis **tanpa** mengambil, mempratinjau, atau mengunggah foto. Indikator proses tampil selama analisis. Hasil divalidasi bila stabil sekitar 1,5 detik. | FR-14 – FR-19, NFR-04, NFR-06 |
-| **Computer Vision & Plant Health Model** | CV menganalisis warna malai/daun untuk menghitung kematangan dan mendeteksi bercak. *Plant Health Model* lalu menggabungkannya dengan data sensor yang tersedia untuk menghasilkan skor kesehatan. Versi model dicatat di setiap pemeriksaan. | FR-20 – FR-24, NFR-17 |
-| **Augmented Reality** | Overlay hasil analisis (kesehatan, kematangan, hama, label malai/daun) tampil di atas tampilan kamera, disertai keterangan bahwa AR bukan alat diagnosis. | FR-25 – FR-28, NFR-21 |
-| **AI Assistant – Ask AgroLens** | Tombol **Ask AgroLens** langsung muncul begitu hasil scan tampil di kamera. Chat terbuka sebagai panel di atas kamera, sehingga overlay AR tetap terlihat. Pengguna dapat bertanya soal panen, pengairan, hama, atau kondisi lingkungan; jawaban memakai konteks hasil scan dan data sensor. Bisa juga dibuka dari Home dan tab Chat di Notifikasi. | FR-29 – FR-32 |
-| **Riwayat Pemeriksaan** | Kalender mingguan dan daftar sesi pemeriksaan. Detail tiap sesi memuat hasil CV, *health assessment*, **snapshot data sensor saat pemeriksaan**, waktu validasi, dan rekomendasi. | FR-33 – FR-36 |
-| **Notifikasi** | Pemberitahuan otomatis saat parameter sensor keluar dari atau kembali ke batas ideal, saat perangkat IoT terputus atau tersambung, dan saat kesehatan padi perlu perhatian. | FR-40, FR-41 |
-| **Profil & Pengaturan** | Data diri, kelola perangkat IoT, preferensi notifikasi, bahasa, satuan, pusat bantuan, dan informasi aplikasi. | FR-37 – FR-39 |
+| **Landing Page** | Logo, tagline "Lihat Kondisinya, Pahami Masalahnya, Jaga Padinya.", dan ilustrasi sawah. Tombol **"Mulai Sekarang »"** mengarahkan pengguna ke Login. | FR-03, NFR-07 |
+| **Registrasi dan Login** | Daftar dengan nama lengkap, email, nomor telepon (opsional), kata sandi, dan konfirmasi kata sandi. Login dengan email atau akun Google, serta logout. Kata sandi dikelola Firebase Authentication (hash), tidak disimpan sebagai teks biasa. | FR-01, FR-02, FR-04, NFR-11 |
+| **Lupa Kata Sandi** | Pengguna memasukkan email terdaftar. Android: tautan pemulihan dikirim via Firebase. Mode web: alur kode 6 digit (demo) dengan hitung mundur kirim ulang, lalu pembuatan kata sandi baru (minimal 8 karakter, kombinasi angka dan simbol). | FR-05 – FR-08 |
+| **Home / Dashboard** | Sapaan, lokasi lahan, suhu dan waktu data terakhir, kartu **Ringkasan Kondisi Tanaman** (4 sensor: suhu udara, pH tanah, kelembapan tanah, kelembapan udara, masing-masing dengan bar dan status), kartu **Status Kesehatan Padi**, dan pintasan Ask AgroLens. Navigasi bawah: Utama, Monitor, Deteksi, Riwayat, Akun. | FR-09 – FR-12 |
+| **Monitoring Sensor IoT** | Indikator olahan (kesehatan tanaman, kadar air, kualitas tanah), progres menuju panen, grafik **Perubahan Kesehatan** (M/B/T), grafik **Kondisi Lingkungan** (tab Suhu, Lembap Udara, Lembap Tanah, pH), dan kartu gauge tiap sensor beserta rentang ideal. Menampilkan waktu pembacaan dan peringatan bila data tidak tersedia. | FR-13 – FR-18, NFR-09 |
+| **Scan Tanaman (real-time)** | Kamera belakang langsung aktif tanpa tombol ambil foto, preview, atau upload. Frame dianalisis otomatis di perangkat. Setelah tanaman terdeteksi, muncul penanda **MENGANALISIS** dan checklist tahapan. Hasil dinyatakan valid bila stabil sekitar 1,5 detik. | FR-19 – FR-24, NFR-04, NFR-06 |
+| **Computer Vision dan Plant Health Model** | YOLO26n mendeteksi lokasi gangguan, MobileNetV3 mengklasifikasi kondisi, lalu hasilnya digabung dengan data sensor menjadi status kesehatan dan rekomendasi. Seluruh proses berjalan **on-device** dan citra tidak dikirim ke server. Versi model dicatat pada setiap pemeriksaan. | FR-25 – FR-32, NFR-12, NFR-17 |
+| **Visualisasi hasil (AR)** | Pada tampilan kamera ditampilkan kotak deteksi, nama tanaman, panel Kesehatan, Kematangan, dan Penyakit, serta kartu ringkasan hasil, disertai keterangan bahwa AR bukan alat diagnosis. **ARCore belum diimplementasikan**, sehingga visualisasi masih berupa overlay 2D. | FR-34, FR-36, NFR-21 (FR-33 dan FR-35 belum) |
+| **AI Assistant (Ask AgroLens)** | Halaman percakapan dengan konteks hasil scan terbaru, chip pertanyaan cepat (panen, pengairan, risiko), dan tombol **Selesai**. Dapat dibuka dari hasil Scan, Home, dan tab Chat di Notifikasi. Hanya ringkasan teks hasil Scan dan data sensor yang menjadi konteks, bukan citra. Jawaban saat ini masih berbasis aturan. | FR-37 – FR-41 (FR-41 sebagian) |
+| **Riwayat Pemeriksaan** | Strip tanggal mingguan, skor kesehatan dengan ringkasan sensor, konsistensi periksa dan total bulan ini, serta kartu pemeriksaan: hasil Computer Vision, *health assessment*, data sensor saat pemeriksaan (suhu, kelembapan udara, pH, kelembapan tanah), waktu validasi, versi model, dan rekomendasi. Disimpan lokal lalu disinkronkan ke cloud. | FR-42 – FR-46 |
+| **Notifikasi** | Tab Notifikasi dan Chat. Pemberitahuan saat parameter sensor keluar atau kembali ke batas ideal, saat perangkat IoT terputus atau tersambung, dan saat kesehatan padi perlu perhatian. | FR-50, FR-51, FR-53 |
+| **Akun dan Pengaturan** | Data diri, kelola perangkat IoT beserta status koneksi, riwayat scan, preferensi notifikasi, bahasa, satuan, pusat bantuan, dan informasi aplikasi. | FR-47 – FR-49, FR-52 – FR-54 |
 
 ---
 
 ## Teknologi yang Digunakan
 
 **Aplikasi mobile**
-- [Flutter](https://flutter.dev) (Dart SDK ≥ 3.10), Material 3
+- [Flutter](https://flutter.dev) (Dart SDK ≥ 3.10), Material 3. Target: Android (`minSdk` 26)
 - [`camera`](https://pub.dev/packages/camera): pratinjau kamera dan *image stream* untuk analisis per frame
-- [`shared_preferences`](https://pub.dev/packages/shared_preferences): penyimpanan lokal (akun, riwayat, notifikasi, chat, pengaturan)
+- [`tflite_flutter`](https://pub.dev/packages/tflite_flutter): inferensi model TFLite di perangkat
+- [`firebase_core`, `firebase_auth`, `firebase_database`](https://firebase.flutter.dev) dan [`google_sign_in`](https://pub.dev/packages/google_sign_in)
+- [`shared_preferences`](https://pub.dev/packages/shared_preferences): penyimpanan lokal (akun mode web, riwayat, notifikasi, chat, pengaturan)
 
-**Rancangan sistem lengkap (sesuai SRS)**
-- **IoT:** ESP32 DevKitC V1, DHT22 (suhu & kelembapan udara), sensor pH tanah, Soil Moisture + Probe, OLED I2C, Arduino IDE
-- **Cloud/Backend:** Firebase Realtime Database, Firebase Authentication, Firebase Security Rules
-- **Kecerdasan buatan:** CNN (klasifikasi kondisi), YOLO (deteksi lokasi penyakit), Plant Health Model, NLP/LLM untuk AI Assistant
-- **AR:** Google ARCore (perangkat Android yang kompatibel)
+**Kecerdasan buatan (berjalan di perangkat)**
 
-### Status implementasi saat ini
+| Model | Fungsi | Berkas | Masukan |
+|---|---|---|---|
+| YOLO26n v1 | Deteksi lokasi gangguan | `assets/models/yolo/agrolens_yolo26n_v1.tflite` | 416 × 416 |
+| MobileNetV3 v1 (CNN) | Klasifikasi kondisi | `assets/models/cnn/agrolens_cnn_v1.tflite` | 224 × 224 |
+| Plant Health Model v2 | Menggabungkan hasil YOLO, CNN, dan data sensor | `lib/ml/plant_health_model.dart` | — |
 
-Setiap sumber data dipisah lewat *interface* di [`lib/data.dart`](lib/data.dart), sehingga bisa diganti ke layanan asli tanpa mengubah antarmuka (NFR-16, NFR-17):
+Kelas yang dikenali: **Blast, Blight (hawar daun bakteri), Brown Spot, Tungro, dan Healthy**. Konfigurasi model (label, ukuran masukan, delegate, jumlah thread) ada di `assets/models/model_info.json`. Kematangan malai dihitung dari analisis warna (HSV), bukan dari model.
 
-| Komponen | Implementasi saat ini | Rencana pengganti |
+**IoT (sesuai SRS 2.4 dan 4.5)**
+- ESP32 DevKitC V1 dengan ESP32 DOIT V1 30P Base Plate, Arduino IDE
+- DHT22 (suhu dan kelembapan udara), sensor pH tanah, Soil Moisture + Probe, OLED I2C 0,96"
+
+| Komponen | Pin ESP32 |
+|---|---|
+| DHT22 (DATA) | GPIO 4 |
+| Soil Moisture (AOUT) | GPIO 34 |
+| Sensor pH tanah (AOUT) | GPIO 35 |
+| OLED I2C (SDA / SCL) | GPIO 21 / GPIO 22 |
+
+**Cloud/Backend**
+- Firebase Realtime Database, Firebase Authentication, dan Firebase Security Rules (`database.rules.json`)
+
+**Augmented Reality (rencana)**
+- Google ARCore pada perangkat Android yang kompatibel. Belum diimplementasikan.
+
+---
+
+## Status Implementasi per Komponen
+
+Setiap sumber data dipisah lewat *interface* di [`lib/data.dart`](lib/data.dart), sehingga dapat diganti tanpa mengubah antarmuka (NFR-16, NFR-17).
+
+| Komponen | Implementasi saat ini | Catatan / rencana |
 |---|---|---|
-| `SensorService` | Android: `FirebaseSensorService` membaca `devices/agrolens-01` di Realtime Database (data dari ESP32). Web: `MockSensorService` (simulasi) | — |
-| `ScanService` | `HeuristicScanService`: analisis warna HSV per frame kamera, berjalan di perangkat | Model CNN/YOLO (TFLite) |
-| `PlantHealthModel` | Skor visual dikurangi penalti untuk sensor di luar batas ideal | Model terlatih |
-| `ChatService` | `MockChatService`: jawaban berbasis aturan dan konteks | API LLM melalui backend |
-| Autentikasi | Android: Firebase Authentication (Email/Password dan Google). Web: akun lokal dengan *hash* kata sandi | — |
-| Data pengguna | Android: profil, riwayat, notifikasi, dan chat disinkronkan ke `users/{uid}` (ada cache lokal untuk offline) | — |
+| `SensorService` | Android: `FirebaseSensorService` membaca `devices/agrolens-01` di Realtime Database (data dari ESP32). Web: `MockSensorService` (simulasi) | Perangkat dianggap terputus bila tidak ada data baru selama 60 detik |
+| Computer Vision | `ScanSession` + `ScanWorker` (isolate): YOLO26n dan MobileNetV3 (TFLite) di perangkat, validasi stabil ±1,5 detik (`ScanValidator`) | Tanpa kamera atau model gagal dimuat, Scan berjalan dalam mode simulasi (`HeuristicScanService`) |
+| Kematangan malai | Analisis warna HSV per frame (`HeuristicScanService`) | Bukan keluaran model |
+| `PlantHealthModel` | `lib/ml/plant_health_model.dart`: menggabungkan deteksi YOLO, probabilitas CNN, dan data sensor. Status: terindikasi, sehat, waspada, tidak pasti | Data sensor lebih tua dari 15 menit tidak dipakai dan ditandai kedaluwarsa |
+| `ChatService` | `MockChatService`: jawaban berbasis aturan dan konteks scan | Diganti API LLM melalui backend |
+| Autentikasi | Android: Firebase Authentication (email/kata sandi dan Google). Web: akun lokal dengan *hash* kata sandi | Login Google memerlukan SHA-1 terdaftar di Firebase |
+| Data pengguna | Android: profil, riwayat, notifikasi, dan chat disinkronkan ke `users/{uid}`, dengan cache lokal untuk offline | Citra frame hanya disimpan di memori selama aplikasi berjalan, tidak dikirim ke cloud |
+| Augmented Reality | Overlay 2D di atas `CameraPreview` | ARCore belum diimplementasikan |
 
-Panduan lengkap struktur data, aturan keamanan, akun ESP32, dan cara uji ada di [`docs/firebase.md`](docs/firebase.md).
+Panduan struktur data, aturan keamanan, akun ESP32, dan cara uji tanpa ESP32 ada di [`docs/firebase.md`](docs/firebase.md).
+
+---
+
+## Batasan Saat Ini
+
+- **AR (ARCore)** belum diimplementasikan, sehingga FR-33 dan FR-35 (visualisasi terikat pada objek tanaman) belum terpenuhi.
+- **AI Assistant** belum memakai NLP/LLM, dan pesan "membutuhkan koneksi internet" saat offline (FR-41) belum ada.
+- **Pemulihan kata sandi** di Android memakai tautan Firebase, bukan kode 6 digit (FR-05 sampai FR-07).
+- **Scan offline** tetap berjalan, tetapi data sensor yang lebih tua dari 15 menit tidak ikut dinilai (SRS FR-32 menghendaki data terakhir tetap dipakai dengan keterangan waktu).
+- **Skor keyakinan** (FR-46) belum disimpan sebagai field tersendiri pada riwayat.
+- **Evaluasi model** (accuracy, precision, recall, F1-score; NFR-03) tidak disertakan dalam repositori ini.
+- **Firmware ESP32** tidak disertakan dalam repositori ini.
+- **iOS** di luar ruang lingkup tahap ini.
 
 ---
 
 ## Struktur Proyek
 
 ```
-lib/
-├── main.dart              # Entry point, inisialisasi Firebase, routing awal
-├── cloud.dart             # Firebase: sensor dari Realtime Database, data pengguna, pesan error Auth
-├── firebase_options.dart  # Dibuat FlutterFire CLI
-├── data.dart              # Model data, batas ideal sensor, service (sensor, CV, PHM, chat)
-├── state.dart             # AppState: akun, riwayat, notifikasi, perangkat, persistensi lokal
-└── screens/
-    ├── landing.dart       # Landing Page
-    ├── auth.dart          # Login, daftar, verifikasi, lupa/atur ulang kata sandi
-    ├── shell.dart         # Navigasi bawah (Utama, Monitor, Deteksi, Riwayat, Akun)
-    ├── home.dart          # Home / Dashboard
-    ├── monitor.dart       # Monitoring sensor IoT
-    ├── scan.dart          # Scan real-time + overlay AR
-    ├── chat.dart          # Ask AgroLens (AI Assistant)
-    ├── done.dart          # Pemeriksaan selesai
-    ├── history.dart       # Riwayat pemeriksaan
-    ├── notifications.dart # Notifikasi & daftar chat
-    ├── account.dart       # Akun & preferensi
-    ├── pages.dart         # Data diri, perangkat IoT, notifikasi, bantuan
-    └── common.dart        # Warna, widget bersama, bottom bar
+agrolens_v1/
+├── assets/
+│   ├── images/             # Logo, latar, avatar, ikon navigasi
+│   ├── models/             # model_info.json, yolo/*.tflite, cnn/*.tflite
+│   └── golden/             # Data uji pencocokan hasil model (golden)
+├── database.rules.json     # Firebase Security Rules
+├── firebase.json
+├── docs/                   # firebase.md, panduan struktur proyek, screenshot
+├── test/                   # Unit test (ml/: deteksi, model_info, plant_health, preprocess, scan_validator)
+└── lib/
+    ├── main.dart           # Entry point, inisialisasi Firebase, routing awal
+    ├── cloud.dart          # Firebase: sensor, data pengguna, pesan error Auth
+    ├── firebase_options.dart
+    ├── data.dart           # Model data, batas ideal sensor, service (sensor, scan simulasi, chat)
+    ├── state.dart          # AppState: akun, riwayat, notifikasi, perangkat, persistensi lokal
+    ├── ml/                 # Modul ML: deteksi, preprocessing, Plant Health Model, validator, worker isolate
+    ├── features/
+    │   └── scan_live/      # Sesi scan real-time, jembatan ML-aplikasi, riwayat scan,
+    │                       # halaman uji model (self-test) dan benchmark runtime
+    └── screens/
+        ├── landing.dart       # Landing Page
+        ├── auth.dart          # Login, daftar, lupa sandi, verifikasi, sandi baru
+        ├── shell.dart         # Navigasi bawah (Utama, Monitor, Deteksi, Riwayat, Akun)
+        ├── home.dart          # Home / Dashboard
+        ├── monitor.dart       # Monitoring sensor IoT
+        ├── scan.dart          # Scan real-time + overlay hasil
+        ├── chat.dart          # Ask AgroLens (AI Assistant)
+        ├── done.dart          # Pemeriksaan selesai
+        ├── history.dart       # Riwayat pemeriksaan
+        ├── notifications.dart # Notifikasi dan daftar chat
+        ├── account.dart       # Akun dan preferensi
+        ├── pages.dart         # Data diri, perangkat IoT, notifikasi, bantuan
+        └── common.dart        # Warna, widget bersama, bottom bar
 ```
 
 ---
@@ -90,8 +164,9 @@ lib/
 
 ### Prasyarat
 - Flutter SDK (channel stable, Dart ≥ 3.10). Cek dengan `flutter doctor`.
-- Android Studio + Android SDK, atau perangkat Android fisik dengan *USB debugging* aktif.
+- Android Studio + Android SDK, atau perangkat Android fisik (Android 8.0 / API 26 ke atas) dengan *USB debugging* aktif.
 - Git.
+- Berkas `android/app/google-services.json` dari proyek Firebase (untuk login dan sinkronisasi cloud).
 
 ### Langkah
 
@@ -114,6 +189,10 @@ lib/
    ```bash
    flutter run
    ```
+   Untuk performa inferensi yang mendekati penggunaan nyata, jalankan dalam mode rilis:
+   ```bash
+   flutter run --release
+   ```
 5. (Opsional) Buat APK rilis:
    ```bash
    flutter build apk --release
@@ -121,11 +200,12 @@ lib/
    File APK ada di `build/app/outputs/flutter-apk/app-release.apk`.
 
 ### Catatan penggunaan
-- **Akun (Android):** daftar akun baru dengan email dan kata sandi; akun tersimpan di Firebase Authentication. *Masuk dengan Google* juga tersedia setelah provider Google dan SHA-1 dikonfigurasi (lihat [`docs/firebase.md`](docs/firebase.md)).
+- **Akun (Android):** daftar akun baru dengan email dan kata sandi; akun tersimpan di Firebase Authentication. *Masuk dengan Google* tersedia setelah provider Google dan SHA-1 dikonfigurasi (lihat [`docs/firebase.md`](docs/firebase.md)).
 - **Akun demo (web/pratinjau):** `404notfound@gmail.com` / `agrolens123`.
-- Saat pertama membuka **Scan**, aplikasi meminta izin kamera. Jika kamera tidak tersedia (misalnya di emulator tanpa kamera atau di versi web), Scan otomatis berjalan dalam **mode simulasi**.
-- Analisis per frame memakai *image stream* kamera, jadi berjalan penuh di Android/iOS. Versi web hanya untuk pratinjau antarmuka.
-- Menjalankan test dan analisis kode:
+- **Izin:** saat pertama membuka **Scan**, aplikasi meminta izin kamera. Jika kamera atau model tidak tersedia (misalnya emulator tanpa kamera atau versi web), Scan otomatis berjalan dalam **mode simulasi**.
+- **Model AI** hanya berjalan di Android. Versi web hanya untuk pratinjau antarmuka.
+- **Data sensor:** untuk uji tanpa ESP32, buat node `devices/agrolens-01/latest` secara manual di Realtime Database (lihat [`docs/firebase.md`](docs/firebase.md)).
+- **Pengujian dan analisis kode:**
   ```bash
   flutter analyze
   ```
@@ -137,19 +217,19 @@ lib/
 
 ## Screenshot Tampilan Aplikasi
 
-| Landing Page | After Landing | Login | Home / Dashboard |
+| Landing Page | Login | Home / Dashboard | Monitoring |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/01-landing.jpg" width="200"> | <img src="docs/screenshots/01b-after-landing.jpg" width="200"> | <img src="docs/screenshots/02-login.jpg" width="200"> | <img src="docs/screenshots/03-home.jpg" width="200"> |
+| <img src="docs/screenshots/01-landing.jpg" width="200"> | <img src="docs/screenshots/02-login.jpg" width="200"> | <img src="docs/screenshots/03-home.jpg" width="200"> | <img src="docs/screenshots/04-monitoring.jpg" width="200"> |
 
-| Monitoring | Scan Real-time | Hasil Scan + AR | Ask AgroLens (di atas kamera) |
+| Scan Real-time | Hasil Scan | Ask AgroLens | Riwayat |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/04-monitoring.jpg" width="200"> | <img src="docs/screenshots/05-scan-realtime.jpg" width="200"> | <img src="docs/screenshots/06-scan-ar.jpg" width="200"> | <img src="docs/screenshots/07-ask-agrolens.jpg" width="200"> |
+| <img src="docs/screenshots/05-scan-realtime.jpg" width="200"> | <img src="docs/screenshots/06-scan-ar.jpg" width="200"> | <img src="docs/screenshots/07-ask-agrolens.jpg" width="200"> | <img src="docs/screenshots/08-riwayat.jpg" width="200"> |
 
-| Riwayat | Akun & Pengaturan | Sensor Terputus | Notifikasi |
-|:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/08-riwayat.jpg" width="200"> | <img src="docs/screenshots/09-akun.jpg" width="200"> | <img src="docs/screenshots/10-sensor-terputus.jpg" width="200"> | <img src="docs/screenshots/11-notifikasi.jpg" width="200"> |
+| Akun & Pengaturan | Sensor Terputus | Notifikasi |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/09-akun.jpg" width="200"> | <img src="docs/screenshots/10-sensor-terputus.jpg" width="200"> | <img src="docs/screenshots/11-notifikasi.jpg" width="200"> |
 
-> Screenshot diambil dari build web dalam mode simulasi (tanpa kamera dan perangkat IoT fisik).
+> Screenshot di atas diambil dari versi sebelumnya (build web, mode simulasi) dan perlu diperbarui agar sesuai dengan tampilan terbaru.
 
 ---
 
@@ -159,7 +239,7 @@ lib/
 Program Studi Ilmu Komputer, Jurusan Teknik Elektro dan Komputer
 Institut Teknologi Bacharuddin Jusuf Habibie (ITH), Parepare, 2026
 
-| Nama | NIM |
+| Nama | NIM | 
 |---|---|
 | Aprilianti Saputri | 241011005 |
 | Hera Andira | 241011009 |
