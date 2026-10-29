@@ -219,7 +219,7 @@ agrolens_v1/
 
 | Landing Page | Login | Home / Dashboard | Monitoring |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/01-landing.jpg" width="200"> | <img src="docs/screenshots/02-login.jpg" width="200"> | <img src="docs/screenshots/03-home.jpg" width="200"> | <img src="docs/screenshots/04-monitoring.jpg" width="200"> |
+| <img src="docs/screenshots/01-landing.jpg" width="200"> | <img src="docs/screenshots/02-login.jpg" width="200"> | <img src="docs/screenshots/03-home.png" width="200"> | <img src="docs/screenshots/04-monitoring.jpg" width="200"> |
 
 | Scan Real-time | Hasil Scan | Ask AgroLens | Riwayat |
 |:---:|:---:|:---:|:---:|
