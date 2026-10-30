@@ -20,6 +20,7 @@ Alur sistem: **Kamera + Sensor → Analisis → Penilaian Kesehatan → Visualis
 | Plant Health Model (gabungan visual + sensor) | ✅ Terintegrasi |
 | Cloud: Firebase Authentication dan Realtime Database | ✅ Terintegrasi |
 | Monitoring sensor IoT dari Firebase | ✅ Aplikasi siap menerima data dari ESP32 |
+| Firmware ESP32 (`firmware/agrolens_esp32`) | 🟡 Kode tersedia, belum diuji pada perangkat |
 | Augmented Reality berbasis ARCore | ❌ Belum diimplementasikan. Saat ini berupa overlay 2D (kotak deteksi dan panel hasil) di atas tampilan kamera |
 | AI Assistant berbasis NLP/LLM | 🟡 Antarmuka selesai. Jawaban masih berbasis aturan (`MockChatService`) |
 | Pemulihan kata sandi dengan kode 6 digit | 🟡 Android memakai tautan pemulihan Firebase. Alur kode 6 digit hanya pada mode web (demo) |
@@ -115,7 +116,7 @@ Panduan struktur data, aturan keamanan, akun ESP32, dan cara uji tanpa ESP32 ada
 - **Scan offline** tetap berjalan, tetapi data sensor yang lebih tua dari 15 menit tidak ikut dinilai (SRS FR-32 menghendaki data terakhir tetap dipakai dengan keterangan waktu).
 - **Skor keyakinan** (FR-46) belum disimpan sebagai field tersendiri pada riwayat.
 - **Evaluasi model** (accuracy, precision, recall, F1-score; NFR-03) tidak disertakan dalam repositori ini.
-- **Firmware ESP32** tidak disertakan dalam repositori ini.
+- **Firmware ESP32** ([`firmware/agrolens_esp32`](firmware/agrolens_esp32/README.md)) sudah tersedia tetapi belum diuji pada perangkat; nilai kalibrasi pH dan kelembapan tanah masih contoh.
 - **iOS** di luar ruang lingkup tahap ini.
 
 ---
@@ -129,6 +130,8 @@ agrolens_v1/
 │   ├── models/             # model_info.json, yolo/*.tflite, cnn/*.tflite
 │   └── golden/             # Data uji pencocokan hasil model (golden)
 ├── database.rules.json     # Firebase Security Rules
+├── firmware/
+│   └── agrolens_esp32/     # Firmware ESP32: baca sensor, OLED, kirim ke Firebase (lihat README di dalamnya)
 ├── firebase.json
 ├── docs/                   # firebase.md, panduan struktur proyek, screenshot
 ├── test/                   # Unit test (ml/: deteksi, model_info, plant_health, preprocess, scan_validator)
