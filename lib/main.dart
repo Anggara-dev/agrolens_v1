@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'cloud.dart';
 import 'data.dart';
 import 'firebase_options.dart';
+import 'nlp/nlp_chat_service.dart';
 import 'state.dart';
 import 'screens/landing.dart';
 import 'screens/shell.dart';
@@ -19,6 +20,7 @@ Future<void> main() async {
   }
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: Colors.transparent, statusBarIconBrightness: Brightness.dark, systemNavigationBarColor: Colors.transparent));
   await app.load();
+  chatService = NlpChatService(); // Ask AgroLens: NLP on-device (lib/nlp/)
   if (useFirebase) {
     // Data perangkat hanya bisa dibaca pengguna yang masuk: berlangganan ulang tiap status login berubah.
     fbAuth.authStateChanges().listen((u) {

@@ -31,4 +31,5 @@ flutter:
     - assets/models/model_info.json   
     - assets/models/yolo/             
     - assets/models/cnn/              
-    - assets/golden/                  
+    - assets/golden/
+    - assets/nlp/                  

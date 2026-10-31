@@ -1,0 +1,9072 @@
+{
+ "_catatan": "Dibuat oleh tools/nlp/make_nlp_vectors.py dari nlp_reference.py. Jangan diedit manual.",
+ "stem": [
+  {
+   "w": "dilakukan",
+   "stem": "laku"
+  },
+  {
+   "w": "menghentikan",
+   "stem": "henti"
+  },
+  {
+   "w": "kemungkinan",
+   "stem": "mungkin"
+  },
+  {
+   "w": "berpengaruh",
+   "stem": "pengaruh"
+  },
+  {
+   "w": "pengaturan",
+   "stem": "atur"
+  },
+  {
+   "w": "setelah",
+   "stem": "setelah"
+  },
+  {
+   "w": "pengairan",
+   "stem": "air"
+  },
+  {
+   "w": "menguning",
+   "stem": "kuning"
+  },
+  {
+   "w": "pengendalian",
+   "stem": "kendali"
+  },
+  {
+   "w": "penyebaran",
+   "stem": "sebar"
+  },
+  {
+   "w": "penularan",
+   "stem": "tular"
+  },
+  {
+   "w": "kelembapannya",
+   "stem": "lembap"
+  },
+  {
+   "w": "dikeringkan",
+   "stem": "kering"
+  },
+  {
+   "w": "mengairi",
+   "stem": "air"
+  },
+  {
+   "w": "pemupukan",
+   "stem": "pupuk"
+  },
+  {
+   "w": "pemeriksaan",
+   "stem": "periksa"
+  },
+  {
+   "w": "kesehatan",
+   "stem": "sehat"
+  },
+  {
+   "w": "penanganan",
+   "stem": "tangan"
+  },
+  {
+   "w": "pertumbuhan",
+   "stem": "tumbuhan"
+  },
+  {
+   "w": "tungronya",
+   "stem": "tungro"
+  },
+  {
+   "w": "blasnya",
+   "stem": "blas"
+  },
+  {
+   "w": "padiku",
+   "stem": "padi"
+  },
+  {
+   "w": "sebaiknya",
+   "stem": "baik"
+  },
+  {
+   "w": "berapa",
+   "stem": "berapa"
+  },
+  {
+   "w": "terima",
+   "stem": "terima"
+  },
+  {
+   "w": "mencegahnya",
+   "stem": "cegah"
+  },
+  {
+   "w": "mengatasinya",
+   "stem": "atas"
+  },
+  {
+   "w": "disemprotkan",
+   "stem": "semprot"
+  },
+  {
+   "w": "kekurangan",
+   "stem": "kurang"
+  },
+  {
+   "w": "menyelamatkan",
+   "stem": "selamat"
+  },
+  {
+   "w": "disembuhkan",
+   "stem": "sembuh"
+  },
+  {
+   "w": "ngobatinnya",
+   "stem": "obat"
+  },
+  {
+   "w": "nyiram",
+   "stem": "siram"
+  },
+  {
+   "w": "ngecek",
+   "stem": "cek"
+  },
+  {
+   "w": "nyemprot",
+   "stem": "semprot"
+  },
+  {
+   "w": "ngatasin",
+   "stem": "atas"
+  },
+  {
+   "w": "dikeringin",
+   "stem": "kering"
+  },
+  {
+   "w": "menyebar",
+   "stem": "sebar"
+  },
+  {
+   "w": "nyebarnya",
+   "stem": "sebar"
+  },
+  {
+   "w": "menular",
+   "stem": "tular"
+  },
+  {
+   "w": "disebabkan",
+   "stem": "sebab"
+  },
+  {
+   "w": "keasaman",
+   "stem": "asam"
+  },
+  {
+   "w": "lagi",
+   "stem": "lagi"
+  },
+  {
+   "w": "padi",
+   "stem": "padi"
+  },
+  {
+   "w": "sawahnya",
+   "stem": "sawah"
+  },
+  {
+   "w": "tanamannya",
+   "stem": "tanaman"
+  },
+  {
+   "w": "kemarau",
+   "stem": "kemarau"
+  },
+  {
+   "w": "xyz",
+   "stem": "xyz"
+  }
+ ],
+ "preprocess": [
+  {
+   "text": "",
+   "tokens": [],
+   "stems": [],
+   "content_idx": [],
+   "features": [],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "!!!",
+   "tokens": [],
+   "stems": [],
+   "content_idx": [],
+   "features": [],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "123",
+   "tokens": [
+    "123"
+   ],
+   "stems": [
+    "123"
+   ],
+   "content_idx": [],
+   "features": [],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "Apa itu HDB?",
+   "tokens": [
+    "apa",
+    "itu",
+    "hawar",
+    "daun",
+    "bakteri"
+   ],
+   "stems": [
+    "apa",
+    "itu",
+    "hawar",
+    "daun",
+    "bakteri"
+   ],
+   "content_idx": [
+    0,
+    2,
+    3,
+    4
+   ],
+   "features": [
+    "apa",
+    "ent_penyakit",
+    "apa_ent_penyakit"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [
+     "Blight"
+    ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "Kelembaban tanahnya brp %?",
+   "tokens": [
+    "kelembapan",
+    "tanahnya",
+    "berapa"
+   ],
+   "stems": [
+    "lembap",
+    "tanah",
+    "berapa"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "ent_parameter",
+    "berapa",
+    "ent_parameter_berapa"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [
+     "soil"
+    ],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "Kenapa daun padiku menguning??",
+   "tokens": [
+    "kenapa",
+    "daun",
+    "padiku",
+    "menguning"
+   ],
+   "stems": [
+    "kenapa",
+    "daun",
+    "padi",
+    "kuning"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "features": [
+    "kenapa",
+    "daun",
+    "padi",
+    "kuning",
+    "kenapa_daun",
+    "daun_padi",
+    "padi_kuning"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "ada potensi hama ga",
+   "tokens": [
+    "ada",
+    "potensi",
+    "hama",
+    "tidak"
+   ],
+   "stems": [
+    "ada",
+    "potensi",
+    "hama",
+    "tidak"
+   ],
+   "content_idx": [
+    1,
+    2,
+    3
+   ],
+   "features": [
+    "potensi",
+    "hama",
+    "tidak",
+    "potensi_hama",
+    "hama_tidak"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "ai nya pake model apa",
+   "tokens": [
+    "ai",
+    "nya",
+    "pakai",
+    "model",
+    "apa"
+   ],
+   "stems": [
+    "ai",
+    "nya",
+    "pakai",
+    "model",
+    "apa"
+   ],
+   "content_idx": [
+    0,
+    2,
+    3,
+    4
+   ],
+   "features": [
+    "ai",
+    "pakai",
+    "model",
+    "apa",
+    "ai_pakai",
+    "pakai_model",
+    "model_apa"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "airnya kurang ga",
+   "tokens": [
+    "airnya",
+    "kurang",
+    "tidak"
+   ],
+   "stems": [
+    "air",
+    "kurang",
+    "tidak"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "air",
+    "kurang",
+    "tidak",
+    "air_kurang",
+    "kurang_tidak"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "aku harus nanya apa",
+   "tokens": [
+    "saya",
+    "harus",
+    "tanya",
+    "apa"
+   ],
+   "stems": [
+    "saya",
+    "harus",
+    "tanya",
+    "apa"
+   ],
+   "content_idx": [
+    1,
+    3
+   ],
+   "features": [
+    "harus",
+    "apa",
+    "harus_apa"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "aku lapar",
+   "tokens": [
+    "saya",
+    "lapar"
+   ],
+   "stems": [
+    "saya",
+    "lapar"
+   ],
+   "content_idx": [
+    1
+   ],
+   "features": [
+    "lapar"
+   ],
+   "coverage": 0.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "akurat ga sih deteksinya",
+   "tokens": [
+    "akurat",
+    "tidak",
+    "sih",
+    "deteksinya"
+   ],
+   "stems": [
+    "akurat",
+    "tidak",
+    "sih",
+    "deteksi"
+   ],
+   "content_idx": [
+    0,
+    1,
+    3
+   ],
+   "features": [
+    "akurat",
+    "tidak",
+    "deteksi",
+    "akurat_tidak",
+    "tidak_deteksi"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "apa itu penyakit kresek",
+   "tokens": [
+    "apa",
+    "itu",
+    "penyakit",
+    "kresek"
+   ],
+   "stems": [
+    "apa",
+    "itu",
+    "penyakit",
+    "kresek"
+   ],
+   "content_idx": [
+    0,
+    2,
+    3
+   ],
+   "features": [
+    "apa",
+    "penyakit",
+    "ent_penyakit",
+    "apa_penyakit",
+    "penyakit_ent_penyakit"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [
+     "Blight"
+    ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "apa saja fitur kamu",
+   "tokens": [
+    "apa",
+    "saja",
+    "fitur",
+    "kamu"
+   ],
+   "stems": [
+    "apa",
+    "saja",
+    "fitur",
+    "kamu"
+   ],
+   "content_idx": [
+    0,
+    2
+   ],
+   "features": [
+    "apa",
+    "fitur",
+    "apa_fitur"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "apakah suhu udara ideal",
+   "tokens": [
+    "apakah",
+    "suhu",
+    "udara",
+    "ideal"
+   ],
+   "stems": [
+    "apa",
+    "suhu",
+    "udara",
+    "ideal"
+   ],
+   "content_idx": [
+    1,
+    2,
+    3
+   ],
+   "features": [
+    "ent_parameter",
+    "ideal",
+    "ent_parameter_ideal"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [
+     "temp"
+    ],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "assalamualaikum min",
+   "tokens": [
+    "assalamualaikum",
+    "min"
+   ],
+   "stems": [
+    "assalamualaikum",
+    "min"
+   ],
+   "content_idx": [
+    0
+   ],
+   "features": [
+    "assalamualaikum"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "bahaya ga penyakitnya",
+   "tokens": [
+    "bahaya",
+    "tidak",
+    "penyakitnya"
+   ],
+   "stems": [
+    "bahaya",
+    "tidak",
+    "penyakit"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "bahaya",
+    "tidak",
+    "penyakit",
+    "bahaya_tidak",
+    "tidak_penyakit"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "berapa harga emas hari ini",
+   "tokens": [
+    "berapa",
+    "harga",
+    "emas",
+    "hari",
+    "ini"
+   ],
+   "stems": [
+    "berapa",
+    "harga",
+    "emas",
+    "hari",
+    "ini"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "features": [
+    "berapa",
+    "harga",
+    "emas",
+    "hari",
+    "berapa_harga",
+    "harga_emas",
+    "emas_hari"
+   ],
+   "coverage": 0.3333333333333333,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "berapa hari lg panen",
+   "tokens": [
+    "berapa",
+    "hari",
+    "lagi",
+    "panen"
+   ],
+   "stems": [
+    "berapa",
+    "hari",
+    "lagi",
+    "panen"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "features": [
+    "berapa",
+    "hari",
+    "lagi",
+    "panen",
+    "berapa_hari",
+    "hari_lagi",
+    "lagi_panen"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "berapa kali tungro muncul",
+   "tokens": [
+    "berapa",
+    "kali",
+    "tungro",
+    "muncul"
+   ],
+   "stems": [
+    "berapa",
+    "kali",
+    "tungro",
+    "muncul"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "features": [
+    "berapa",
+    "kali",
+    "ent_penyakit",
+    "muncul",
+    "berapa_kali",
+    "kali_ent_penyakit",
+    "ent_penyakit_muncul"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [
+     "Tungro"
+    ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "bercak coklat itu apa",
+   "tokens": [
+    "bercak",
+    "cokelat",
+    "itu",
+    "apa"
+   ],
+   "stems": [
+    "bercak",
+    "cokelat",
+    "itu",
+    "apa"
+   ],
+   "content_idx": [
+    0,
+    1,
+    3
+   ],
+   "features": [
+    "ent_penyakit",
+    "apa",
+    "ent_penyakit_apa"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [
+     "Brown Spot"
+    ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "besok hujan tidak",
+   "tokens": [
+    "besok",
+    "hujan",
+    "tidak"
+   ],
+   "stems": [
+    "besok",
+    "hujan",
+    "tidak"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "besok",
+    "hujan",
+    "tidak",
+    "besok_hujan",
+    "hujan_tidak"
+   ],
+   "coverage": 0.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "bisa nyebar ke petak lain ga",
+   "tokens": [
+    "bisa",
+    "menyebar",
+    "ke",
+    "petak",
+    "lain",
+    "tidak"
+   ],
+   "stems": [
+    "bisa",
+    "sebar",
+    "ke",
+    "petak",
+    "lain",
+    "tidak"
+   ],
+   "content_idx": [
+    0,
+    1,
+    3,
+    4,
+    5
+   ],
+   "features": [
+    "bisa",
+    "sebar",
+    "petak",
+    "lain",
+    "tidak",
+    "bisa_sebar",
+    "sebar_petak",
+    "petak_lain",
+    "lain_tidak"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [
+     "penyebaran"
+    ],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "bisa salah ga hasil scan nya",
+   "tokens": [
+    "bisa",
+    "salah",
+    "tidak",
+    "hasil",
+    "scan",
+    "nya"
+   ],
+   "stems": [
+    "bisa",
+    "salah",
+    "tidak",
+    "hasil",
+    "scan",
+    "nya"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "features": [
+    "bisa",
+    "salah",
+    "tidak",
+    "hasil",
+    "scan",
+    "bisa_salah",
+    "salah_tidak",
+    "tidak_hasil",
+    "hasil_scan"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "blas itu disebabkan apa",
+   "tokens": [
+    "blas",
+    "itu",
+    "disebabkan",
+    "apa"
+   ],
+   "stems": [
+    "blas",
+    "itu",
+    "sebab",
+    "apa"
+   ],
+   "content_idx": [
+    0,
+    2,
+    3
+   ],
+   "features": [
+    "ent_penyakit",
+    "sebab",
+    "apa",
+    "ent_penyakit_sebab",
+    "sebab_apa"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [
+     "Blast"
+    ],
+    "parameter": [],
+    "aspek": [
+     "penyebab"
+    ],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "brp ph tanahnya",
+   "tokens": [
+    "berapa",
+    "ph",
+    "tanahnya"
+   ],
+   "stems": [
+    "berapa",
+    "ph",
+    "tanah"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "berapa",
+    "ent_parameter",
+    "berapa_ent_parameter"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [
+     "ph"
+    ],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "cara install whatsapp",
+   "tokens": [
+    "cara",
+    "install",
+    "whatsapp"
+   ],
+   "stems": [
+    "cara",
+    "install",
+    "whatsapp"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "cara",
+    "install",
+    "whatsapp",
+    "cara_install",
+    "install_whatsapp"
+   ],
+   "coverage": 0.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "cara membuat website",
+   "tokens": [
+    "cara",
+    "membuat",
+    "website"
+   ],
+   "stems": [
+    "cara",
+    "membuat",
+    "website"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "cara",
+    "membuat",
+    "website",
+    "cara_membuat",
+    "membuat_website"
+   ],
+   "coverage": 0.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "cara mencegah penyakit padi",
+   "tokens": [
+    "cara",
+    "mencegah",
+    "penyakit",
+    "padi"
+   ],
+   "stems": [
+    "cara",
+    "cegah",
+    "penyakit",
+    "padi"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "features": [
+    "cara",
+    "cegah",
+    "penyakit",
+    "padi",
+    "cara_cegah",
+    "cegah_penyakit",
+    "penyakit_padi"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "cara mengendalikan bercak coklat",
+   "tokens": [
+    "cara",
+    "mengendalikan",
+    "bercak",
+    "cokelat"
+   ],
+   "stems": [
+    "cara",
+    "kendali",
+    "bercak",
+    "cokelat"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "features": [
+    "cara",
+    "kendali",
+    "ent_penyakit",
+    "cara_kendali",
+    "kendali_ent_penyakit"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [
+     "Brown Spot"
+    ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "cara ngatasin hawar daun",
+   "tokens": [
+    "cara",
+    "mengatasi",
+    "hawar",
+    "daun"
+   ],
+   "stems": [
+    "cara",
+    "atas",
+    "hawar",
+    "daun"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "features": [
+    "cara",
+    "atas",
+    "ent_penyakit",
+    "cara_atas",
+    "atas_ent_penyakit"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [
+     "Blight"
+    ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "cara nyegah tungro",
+   "tokens": [
+    "cara",
+    "mencegah",
+    "tungro"
+   ],
+   "stems": [
+    "cara",
+    "cegah",
+    "tungro"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "cara",
+    "cegah",
+    "ent_penyakit",
+    "cara_cegah",
+    "cegah_ent_penyakit"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [
+     "Tungro"
+    ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "cara pakai aplikasi gimana",
+   "tokens": [
+    "cara",
+    "pakai",
+    "aplikasi",
+    "bagaimana"
+   ],
+   "stems": [
+    "cara",
+    "pakai",
+    "aplikasi",
+    "bagaimana"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "features": [
+    "cara",
+    "pakai",
+    "aplikasi",
+    "bagaimana",
+    "cara_pakai",
+    "pakai_aplikasi",
+    "aplikasi_bagaimana"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "ciri ciri bercak coklat",
+   "tokens": [
+    "ciri",
+    "ciri",
+    "bercak",
+    "cokelat"
+   ],
+   "stems": [
+    "ciri",
+    "ciri",
+    "bercak",
+    "cokelat"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "features": [
+    "ciri",
+    "ciri",
+    "ent_penyakit",
+    "ciri_ciri",
+    "ciri_ent_penyakit"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [
+     "Brown Spot"
+    ],
+    "parameter": [],
+    "aspek": [
+     "gejala"
+    ],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "cuaca sekarang rawan penyakit gak",
+   "tokens": [
+    "cuaca",
+    "sekarang",
+    "rawan",
+    "penyakit",
+    "tidak"
+   ],
+   "stems": [
+    "cuaca",
+    "sekarang",
+    "rawan",
+    "penyakit",
+    "tidak"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "features": [
+    "cuaca",
+    "sekarang",
+    "rawan",
+    "penyakit",
+    "tidak",
+    "cuaca_sekarang",
+    "sekarang_rawan",
+    "rawan_penyakit",
+    "penyakit_tidak"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "data sensornya gimana",
+   "tokens": [
+    "data",
+    "sensornya",
+    "bagaimana"
+   ],
+   "stems": [
+    "data",
+    "sensor",
+    "bagaimana"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "data",
+    "sensor",
+    "bagaimana",
+    "data_sensor",
+    "sensor_bagaimana"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "film bagus apa ya",
+   "tokens": [
+    "film",
+    "bagus",
+    "apa",
+    "ya"
+   ],
+   "stems": [
+    "film",
+    "bagus",
+    "apa",
+    "ya"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "film",
+    "bagus",
+    "apa",
+    "film_bagus",
+    "bagus_apa"
+   ],
+   "coverage": 0.5,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "gejala tungro gimana",
+   "tokens": [
+    "gejala",
+    "tungro",
+    "bagaimana"
+   ],
+   "stems": [
+    "gejala",
+    "tungro",
+    "bagaimana"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "gejala",
+    "ent_penyakit",
+    "bagaimana",
+    "gejala_ent_penyakit",
+    "ent_penyakit_bagaimana"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [
+     "Tungro"
+    ],
+    "parameter": [],
+    "aspek": [
+     "gejala"
+    ],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "genangannya berapa cm",
+   "tokens": [
+    "genangannya",
+    "berapa",
+    "cm"
+   ],
+   "stems": [
+    "genangan",
+    "berapa",
+    "cm"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "genangan",
+    "berapa",
+    "cm",
+    "genangan_berapa",
+    "berapa_cm"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "gimana biar ga kena blas lagi",
+   "tokens": [
+    "bagaimana",
+    "agar",
+    "tidak",
+    "kena",
+    "blas",
+    "lagi"
+   ],
+   "stems": [
+    "bagaimana",
+    "agar",
+    "tidak",
+    "kena",
+    "blas",
+    "lagi"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "features": [
+    "bagaimana",
+    "agar",
+    "tidak",
+    "kena",
+    "ent_penyakit",
+    "lagi",
+    "bagaimana_agar",
+    "agar_tidak",
+    "tidak_kena",
+    "kena_ent_penyakit",
+    "ent_penyakit_lagi"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [
+     "Blast"
+    ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "gimana cara ngobatinnya",
+   "tokens": [
+    "bagaimana",
+    "cara",
+    "ngobatinnya"
+   ],
+   "stems": [
+    "bagaimana",
+    "cara",
+    "obat"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "bagaimana",
+    "cara",
+    "obat",
+    "bagaimana_cara",
+    "cara_obat"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "gmn cara ngobatinnya",
+   "tokens": [
+    "bagaimana",
+    "cara",
+    "ngobatinnya"
+   ],
+   "stems": [
+    "bagaimana",
+    "cara",
+    "obat"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "bagaimana",
+    "cara",
+    "obat",
+    "bagaimana_cara",
+    "cara_obat"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "gmn kondisi padiku",
+   "tokens": [
+    "bagaimana",
+    "kondisi",
+    "padiku"
+   ],
+   "stems": [
+    "bagaimana",
+    "kondisi",
+    "padi"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "bagaimana",
+    "kondisi",
+    "padi",
+    "bagaimana_kondisi",
+    "kondisi_padi"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "hai min selamat siang",
+   "tokens": [
+    "hai",
+    "min",
+    "selamat",
+    "siang"
+   ],
+   "stems": [
+    "hai",
+    "min",
+    "selamat",
+    "siang"
+   ],
+   "content_idx": [
+    0,
+    2,
+    3
+   ],
+   "features": [
+    "hai",
+    "selamat",
+    "siang",
+    "hai_selamat",
+    "selamat_siang"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "halooo",
+   "tokens": [
+    "halo"
+   ],
+   "stems": [
+    "halo"
+   ],
+   "content_idx": [
+    0
+   ],
+   "features": [
+    "halo"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "halooo min",
+   "tokens": [
+    "halo",
+    "min"
+   ],
+   "stems": [
+    "halo",
+    "min"
+   ],
+   "content_idx": [
+    0
+   ],
+   "features": [
+    "halo"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "harga hp terbaru",
+   "tokens": [
+    "harga",
+    "hp",
+    "terbaru"
+   ],
+   "stems": [
+    "harga",
+    "hp",
+    "terbaru"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "harga",
+    "hp",
+    "terbaru",
+    "harga_hp",
+    "hp_terbaru"
+   ],
+   "coverage": 0.3333333333333333,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "harus diairi atau dikeringkan",
+   "tokens": [
+    "harus",
+    "diairi",
+    "atau",
+    "dikeringkan"
+   ],
+   "stems": [
+    "harus",
+    "air",
+    "atau",
+    "kering"
+   ],
+   "content_idx": [
+    0,
+    1,
+    3
+   ],
+   "features": [
+    "harus",
+    "air",
+    "kering",
+    "harus_air",
+    "air_kering"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "hasil scan tadi apa artinya",
+   "tokens": [
+    "hasil",
+    "scan",
+    "tadi",
+    "apa",
+    "artinya"
+   ],
+   "stems": [
+    "hasil",
+    "scan",
+    "tadi",
+    "apa",
+    "arti"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "features": [
+    "hasil",
+    "scan",
+    "tadi",
+    "apa",
+    "arti",
+    "hasil_scan",
+    "scan_tadi",
+    "tadi_apa",
+    "apa_arti"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "ibukota jepang apa",
+   "tokens": [
+    "ibukota",
+    "jepang",
+    "apa"
+   ],
+   "stems": [
+    "ibukota",
+    "jepang",
+    "apa"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "ibukota",
+    "jepang",
+    "apa",
+    "ibukota_jepang",
+    "jepang_apa"
+   ],
+   "coverage": 0.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "jam berapa sekarang",
+   "tokens": [
+    "jam",
+    "berapa",
+    "sekarang"
+   ],
+   "stems": [
+    "jam",
+    "berapa",
+    "sekarang"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "jam",
+    "berapa",
+    "sekarang",
+    "jam_berapa",
+    "berapa_sekarang"
+   ],
+   "coverage": 0.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "jelasin hasil deteksinya dong",
+   "tokens": [
+    "jelasin",
+    "hasil",
+    "deteksinya",
+    "dong"
+   ],
+   "stems": [
+    "jelas",
+    "hasil",
+    "deteksi",
+    "dong"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "jelas",
+    "hasil",
+    "deteksi",
+    "jelas_hasil",
+    "hasil_deteksi"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "jelaskan gejala blast",
+   "tokens": [
+    "jelaskan",
+    "gejala",
+    "blas"
+   ],
+   "stems": [
+    "jelas",
+    "gejala",
+    "blas"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "jelas",
+    "gejala",
+    "ent_penyakit",
+    "jelas_gejala",
+    "gejala_ent_penyakit"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [
+     "Blast"
+    ],
+    "parameter": [],
+    "aspek": [
+     "gejala"
+    ],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "kamu bisa bantu apa aja",
+   "tokens": [
+    "kamu",
+    "bisa",
+    "bantu",
+    "apa",
+    "saja"
+   ],
+   "stems": [
+    "kamu",
+    "bisa",
+    "bantu",
+    "apa",
+    "saja"
+   ],
+   "content_idx": [
+    1,
+    2,
+    3
+   ],
+   "features": [
+    "bisa",
+    "bantu",
+    "apa",
+    "bisa_bantu",
+    "bantu_apa"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "kapan bisa panen padinya",
+   "tokens": [
+    "kapan",
+    "bisa",
+    "panen",
+    "padinya"
+   ],
+   "stems": [
+    "kapan",
+    "bisa",
+    "panen",
+    "padi"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "features": [
+    "kapan",
+    "bisa",
+    "panen",
+    "padi",
+    "kapan_bisa",
+    "bisa_panen",
+    "panen_padi"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "kapan pemupukan susulan",
+   "tokens": [
+    "kapan",
+    "pemupukan",
+    "susulan"
+   ],
+   "stems": [
+    "kapan",
+    "pupuk",
+    "susul"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "kapan",
+    "pupuk",
+    "susul",
+    "kapan_pupuk",
+    "pupuk_susul"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "kapan sawah harus dikeringin",
+   "tokens": [
+    "kapan",
+    "sawah",
+    "harus",
+    "dikeringkan"
+   ],
+   "stems": [
+    "kapan",
+    "sawah",
+    "harus",
+    "kering"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "features": [
+    "kapan",
+    "sawah",
+    "harus",
+    "kering",
+    "kapan_sawah",
+    "sawah_harus",
+    "harus_kering"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "kelembaban tanah gimana",
+   "tokens": [
+    "kelembapan",
+    "tanah",
+    "bagaimana"
+   ],
+   "stems": [
+    "lembap",
+    "tanah",
+    "bagaimana"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "ent_parameter",
+    "bagaimana",
+    "ent_parameter_bagaimana"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [
+     "soil"
+    ],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "kelembapan udaranya berapa persen",
+   "tokens": [
+    "kelembapan",
+    "udaranya",
+    "berapa",
+    "persen"
+   ],
+   "stems": [
+    "lembap",
+    "udara",
+    "berapa",
+    "persen"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "features": [
+    "ent_parameter",
+    "berapa",
+    "persen",
+    "ent_parameter_berapa",
+    "berapa_persen"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [
+     "hum"
+    ],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "kenapa daun padiku kuning",
+   "tokens": [
+    "kenapa",
+    "daun",
+    "padiku",
+    "kuning"
+   ],
+   "stems": [
+    "kenapa",
+    "daun",
+    "padi",
+    "kuning"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "features": [
+    "kenapa",
+    "daun",
+    "padi",
+    "kuning",
+    "kenapa_daun",
+    "daun_padi",
+    "padi_kuning"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "keyakinan rendah maksudnya apa",
+   "tokens": [
+    "keyakinan",
+    "rendah",
+    "maksudnya",
+    "apa"
+   ],
+   "stems": [
+    "yakin",
+    "rendah",
+    "maksud",
+    "apa"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "features": [
+    "yakin",
+    "rendah",
+    "maksud",
+    "apa",
+    "yakin_rendah",
+    "rendah_maksud",
+    "maksud_apa"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "kok hasilnya tidak pasti",
+   "tokens": [
+    "kok",
+    "hasilnya",
+    "tidak",
+    "pasti"
+   ],
+   "stems": [
+    "kok",
+    "hasil",
+    "tidak",
+    "pasti"
+   ],
+   "content_idx": [
+    1,
+    2,
+    3
+   ],
+   "features": [
+    "hasil",
+    "tidak",
+    "pasti",
+    "hasil_tidak",
+    "tidak_pasti"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "kondisi lingkungan sawah sekarang",
+   "tokens": [
+    "kondisi",
+    "lingkungan",
+    "sawah",
+    "sekarang"
+   ],
+   "stems": [
+    "kondisi",
+    "lingkung",
+    "sawah",
+    "sekarang"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "features": [
+    "kondisi",
+    "lingkung",
+    "sawah",
+    "sekarang",
+    "kondisi_lingkung",
+    "lingkung_sawah",
+    "sawah_sekarang"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "kondisinya membaik ga dari kemarin",
+   "tokens": [
+    "kondisinya",
+    "membaik",
+    "tidak",
+    "dari",
+    "kemarin"
+   ],
+   "stems": [
+    "kondisi",
+    "baik",
+    "tidak",
+    "dari",
+    "kemarin"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    4
+   ],
+   "features": [
+    "kondisi",
+    "baik",
+    "tidak",
+    "kemarin",
+    "kondisi_baik",
+    "baik_tidak",
+    "tidak_kemarin"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "kpn panen nih",
+   "tokens": [
+    "kapan",
+    "panen",
+    "nih"
+   ],
+   "stems": [
+    "kapan",
+    "panen",
+    "nih"
+   ],
+   "content_idx": [
+    0,
+    1
+   ],
+   "features": [
+    "kapan",
+    "panen",
+    "kapan_panen"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "lagu favorit kamu apa",
+   "tokens": [
+    "lagu",
+    "favorit",
+    "kamu",
+    "apa"
+   ],
+   "stems": [
+    "lagu",
+    "favorit",
+    "kamu",
+    "apa"
+   ],
+   "content_idx": [
+    0,
+    1,
+    3
+   ],
+   "features": [
+    "lagu",
+    "favorit",
+    "apa",
+    "lagu_favorit",
+    "favorit_apa"
+   ],
+   "coverage": 0.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "main bola yuk",
+   "tokens": [
+    "main",
+    "bola",
+    "yuk"
+   ],
+   "stems": [
+    "main",
+    "bola",
+    "yuk"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "main",
+    "bola",
+    "yuk",
+    "main_bola",
+    "bola_yuk"
+   ],
+   "coverage": 0.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "makasih min",
+   "tokens": [
+    "terima",
+    "kasih",
+    "min"
+   ],
+   "stems": [
+    "terima",
+    "kasih",
+    "min"
+   ],
+   "content_idx": [
+    0,
+    1
+   ],
+   "features": [
+    "terima",
+    "kasih",
+    "terima_kasih"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "ngaruh ke hasil panen ga",
+   "tokens": [
+    "pengaruh",
+    "ke",
+    "hasil",
+    "panen",
+    "tidak"
+   ],
+   "stems": [
+    "pengaruh",
+    "ke",
+    "hasil",
+    "panen",
+    "tidak"
+   ],
+   "content_idx": [
+    0,
+    2,
+    3,
+    4
+   ],
+   "features": [
+    "pengaruh",
+    "hasil",
+    "panen",
+    "tidak",
+    "pengaruh_hasil",
+    "hasil_panen",
+    "panen_tidak"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "obat blas apa ya min",
+   "tokens": [
+    "obat",
+    "blas",
+    "apa",
+    "ya",
+    "min"
+   ],
+   "stems": [
+    "obat",
+    "blas",
+    "apa",
+    "ya",
+    "min"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "obat",
+    "ent_penyakit",
+    "apa",
+    "obat_ent_penyakit",
+    "ent_penyakit_apa"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [
+     "Blast"
+    ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "oke deh makasih infonya",
+   "tokens": [
+    "oke",
+    "deh",
+    "terima",
+    "kasih",
+    "informasinya"
+   ],
+   "stems": [
+    "oke",
+    "deh",
+    "terima",
+    "kasih",
+    "informasi"
+   ],
+   "content_idx": [
+    0,
+    2,
+    3,
+    4
+   ],
+   "features": [
+    "oke",
+    "terima",
+    "kasih",
+    "informasi",
+    "oke_terima",
+    "terima_kasih",
+    "kasih_informasi"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "pH 6,5 bagus gak",
+   "tokens": [
+    "ph",
+    "6,5",
+    "bagus",
+    "tidak"
+   ],
+   "stems": [
+    "ph",
+    "6,5",
+    "bagus",
+    "tidak"
+   ],
+   "content_idx": [
+    0,
+    2,
+    3
+   ],
+   "features": [
+    "ent_parameter",
+    "bagus",
+    "tidak",
+    "ent_parameter_bagus",
+    "bagus_tidak"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [
+     "ph"
+    ],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "padi ku fase apa sekarang",
+   "tokens": [
+    "padi",
+    "saya",
+    "fase",
+    "apa",
+    "sekarang"
+   ],
+   "stems": [
+    "padi",
+    "saya",
+    "fase",
+    "apa",
+    "sekarang"
+   ],
+   "content_idx": [
+    0,
+    2,
+    3,
+    4
+   ],
+   "features": [
+    "padi",
+    "fase",
+    "apa",
+    "sekarang",
+    "padi_fase",
+    "fase_apa",
+    "apa_sekarang"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "padi saya kenapa ya kok bercak",
+   "tokens": [
+    "padi",
+    "saya",
+    "kenapa",
+    "ya",
+    "kok",
+    "bercak"
+   ],
+   "stems": [
+    "padi",
+    "saya",
+    "kenapa",
+    "ya",
+    "kok",
+    "bercak"
+   ],
+   "content_idx": [
+    0,
+    2,
+    5
+   ],
+   "features": [
+    "padi",
+    "kenapa",
+    "bercak",
+    "padi_kenapa",
+    "kenapa_bercak"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "padiku sehat gak",
+   "tokens": [
+    "padiku",
+    "sehat",
+    "tidak"
+   ],
+   "stems": [
+    "padi",
+    "sehat",
+    "tidak"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "padi",
+    "sehat",
+    "tidak",
+    "padi_sehat",
+    "sehat_tidak"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "pagi agrolens",
+   "tokens": [
+    "pagi",
+    "agrolens"
+   ],
+   "stems": [
+    "pagi",
+    "agrolens"
+   ],
+   "content_idx": [
+    0
+   ],
+   "features": [
+    "pagi"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "pengairn sawah gmn",
+   "tokens": [
+    "pengairan",
+    "sawah",
+    "bagaimana"
+   ],
+   "stems": [
+    "air",
+    "sawah",
+    "bagaimana"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "air",
+    "sawah",
+    "bagaimana",
+    "air_sawah",
+    "sawah_bagaimana"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "penyakit hawar itu apa sih",
+   "tokens": [
+    "penyakit",
+    "hawar",
+    "itu",
+    "apa",
+    "sih"
+   ],
+   "stems": [
+    "penyakit",
+    "hawar",
+    "itu",
+    "apa",
+    "sih"
+   ],
+   "content_idx": [
+    0,
+    1,
+    3
+   ],
+   "features": [
+    "penyakit",
+    "ent_penyakit",
+    "apa",
+    "penyakit_ent_penyakit",
+    "ent_penyakit_apa"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [
+     "Blight"
+    ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "penyakitt blas",
+   "tokens": [
+    "penyakit",
+    "blas"
+   ],
+   "stems": [
+    "penyakit",
+    "blas"
+   ],
+   "content_idx": [
+    0,
+    1
+   ],
+   "features": [
+    "ent_penyakit"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [
+     "Blast"
+    ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "penyebab penyakitnya apa ya",
+   "tokens": [
+    "penyebab",
+    "penyakitnya",
+    "apa",
+    "ya"
+   ],
+   "stems": [
+    "sebab",
+    "penyakit",
+    "apa",
+    "ya"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "sebab",
+    "penyakit",
+    "apa",
+    "sebab_penyakit",
+    "penyakit_apa"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [
+     "penyebab"
+    ],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "perlu disemprot fungisida gak",
+   "tokens": [
+    "perlu",
+    "disemprot",
+    "fungisida",
+    "tidak"
+   ],
+   "stems": [
+    "perlu",
+    "semprot",
+    "fungisida",
+    "tidak"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "features": [
+    "perlu",
+    "semprot",
+    "fungisida",
+    "tidak",
+    "perlu_semprot",
+    "semprot_fungisida",
+    "fungisida_tidak"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "perlu disiram gak sawahnya",
+   "tokens": [
+    "perlu",
+    "disiram",
+    "tidak",
+    "sawahnya"
+   ],
+   "stems": [
+    "perlu",
+    "siram",
+    "tidak",
+    "sawah"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "features": [
+    "perlu",
+    "siram",
+    "tidak",
+    "sawah",
+    "perlu_siram",
+    "siram_tidak",
+    "tidak_sawah"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "perlu kapur gak tanahnya",
+   "tokens": [
+    "perlu",
+    "kapur",
+    "tidak",
+    "tanahnya"
+   ],
+   "stems": [
+    "perlu",
+    "kapur",
+    "tidak",
+    "tanah"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "features": [
+    "perlu",
+    "kapur",
+    "tidak",
+    "tanah",
+    "perlu_kapur",
+    "kapur_tidak",
+    "tidak_tanah"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "pupuk buat padi kena blas",
+   "tokens": [
+    "pupuk",
+    "buat",
+    "padi",
+    "kena",
+    "blas"
+   ],
+   "stems": [
+    "pupuk",
+    "buat",
+    "padi",
+    "kena",
+    "blas"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "features": [
+    "pupuk",
+    "buat",
+    "padi",
+    "kena",
+    "ent_penyakit",
+    "pupuk_buat",
+    "buat_padi",
+    "padi_kena",
+    "kena_ent_penyakit"
+   ],
+   "coverage": 0.8,
+   "entities": {
+    "penyakit": [
+     "Blast"
+    ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "pupuk yg bagus apa",
+   "tokens": [
+    "pupuk",
+    "yang",
+    "bagus",
+    "apa"
+   ],
+   "stems": [
+    "pupuk",
+    "yang",
+    "bagus",
+    "apa"
+   ],
+   "content_idx": [
+    0,
+    2,
+    3
+   ],
+   "features": [
+    "pupuk",
+    "bagus",
+    "apa",
+    "pupuk_bagus",
+    "bagus_apa"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "resep nasi goreng",
+   "tokens": [
+    "resep",
+    "nasi",
+    "goreng"
+   ],
+   "stems": [
+    "resep",
+    "nasi",
+    "goreng"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "resep",
+    "nasi",
+    "goreng",
+    "resep_nasi",
+    "nasi_goreng"
+   ],
+   "coverage": 0.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "risiko blas dengan kondisi sekarang",
+   "tokens": [
+    "risiko",
+    "blas",
+    "dengan",
+    "kondisi",
+    "sekarang"
+   ],
+   "stems": [
+    "risiko",
+    "blas",
+    "dengan",
+    "kondisi",
+    "sekarang"
+   ],
+   "content_idx": [
+    0,
+    1,
+    3,
+    4
+   ],
+   "features": [
+    "risiko",
+    "ent_penyakit",
+    "kondisi",
+    "sekarang",
+    "risiko_ent_penyakit",
+    "ent_penyakit_kondisi",
+    "kondisi_sekarang"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [
+     "Blast"
+    ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "riwayat 3 scan terakhir",
+   "tokens": [
+    "riwayat",
+    "3",
+    "scan",
+    "terakhir"
+   ],
+   "stems": [
+    "riwayat",
+    "3",
+    "scan",
+    "terakhir"
+   ],
+   "content_idx": [
+    0,
+    2,
+    3
+   ],
+   "features": [
+    "riwayat",
+    "scan",
+    "terakhir",
+    "riwayat_scan",
+    "scan_terakhir"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": 3
+   }
+  },
+  {
+   "text": "riwayat scan ku",
+   "tokens": [
+    "riwayat",
+    "scan",
+    "saya"
+   ],
+   "stems": [
+    "riwayat",
+    "scan",
+    "saya"
+   ],
+   "content_idx": [
+    0,
+    1
+   ],
+   "features": [
+    "riwayat",
+    "scan",
+    "riwayat_scan"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "sawah perlu diairi sekarang",
+   "tokens": [
+    "sawah",
+    "perlu",
+    "diairi",
+    "sekarang"
+   ],
+   "stems": [
+    "sawah",
+    "perlu",
+    "air",
+    "sekarang"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "features": [
+    "sawah",
+    "perlu",
+    "air",
+    "sekarang",
+    "sawah_perlu",
+    "perlu_air",
+    "air_sekarang"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "scan sebelumnya hasilnya apa",
+   "tokens": [
+    "scan",
+    "sebelumnya",
+    "hasilnya",
+    "apa"
+   ],
+   "stems": [
+    "scan",
+    "belum",
+    "hasil",
+    "apa"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "features": [
+    "scan",
+    "belum",
+    "hasil",
+    "apa",
+    "scan_belum",
+    "belum_hasil",
+    "hasil_apa"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "siap paham",
+   "tokens": [
+    "siap",
+    "paham"
+   ],
+   "stems": [
+    "siap",
+    "paham"
+   ],
+   "content_idx": [
+    0,
+    1
+   ],
+   "features": [
+    "siap",
+    "paham",
+    "siap_paham"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "siapa presiden indonesia",
+   "tokens": [
+    "siapa",
+    "presiden",
+    "indonesia"
+   ],
+   "stems": [
+    "siapa",
+    "presiden",
+    "indonesia"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "siapa",
+    "presiden",
+    "indonesia",
+    "siapa_presiden",
+    "presiden_indonesia"
+   ],
+   "coverage": 0.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "skor kesehatannya berapa",
+   "tokens": [
+    "skor",
+    "kesehatannya",
+    "berapa"
+   ],
+   "stems": [
+    "skor",
+    "sehat",
+    "berapa"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "skor",
+    "sehat",
+    "berapa",
+    "skor_sehat",
+    "sehat_berapa"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "solusi buat tungro apa",
+   "tokens": [
+    "solusi",
+    "buat",
+    "tungro",
+    "apa"
+   ],
+   "stems": [
+    "solusi",
+    "buat",
+    "tungro",
+    "apa"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "features": [
+    "solusi",
+    "buat",
+    "ent_penyakit",
+    "apa",
+    "solusi_buat",
+    "buat_ent_penyakit",
+    "ent_penyakit_apa"
+   ],
+   "coverage": 0.6666666666666666,
+   "entities": {
+    "penyakit": [
+     "Tungro"
+    ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "suhu udara dan kelembapan udara",
+   "tokens": [
+    "suhu",
+    "udara",
+    "dan",
+    "kelembapan",
+    "udara"
+   ],
+   "stems": [
+    "suhu",
+    "udara",
+    "dan",
+    "lembap",
+    "udara"
+   ],
+   "content_idx": [
+    0,
+    1,
+    3,
+    4
+   ],
+   "features": [
+    "ent_parameter",
+    "ent_parameter",
+    "ent_parameter_ent_parameter"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [
+     "temp",
+     "hum"
+    ],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "suhunya sekarang berapa",
+   "tokens": [
+    "suhunya",
+    "sekarang",
+    "berapa"
+   ],
+   "stems": [
+    "suhu",
+    "sekarang",
+    "berapa"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "ent_parameter",
+    "sekarang",
+    "berapa",
+    "ent_parameter_sekarang",
+    "sekarang_berapa"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [
+     "temp"
+    ],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "supaya musim depan aman dari hawar gimana",
+   "tokens": [
+    "supaya",
+    "musim",
+    "depan",
+    "aman",
+    "dari",
+    "hawar",
+    "bagaimana"
+   ],
+   "stems": [
+    "supaya",
+    "musim",
+    "depan",
+    "aman",
+    "dari",
+    "hawar",
+    "bagaimana"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3,
+    5,
+    6
+   ],
+   "features": [
+    "supaya",
+    "musim",
+    "depan",
+    "aman",
+    "ent_penyakit",
+    "bagaimana",
+    "supaya_musim",
+    "musim_depan",
+    "depan_aman",
+    "aman_ent_penyakit",
+    "ent_penyakit_bagaimana"
+   ],
+   "coverage": 0.8,
+   "entities": {
+    "penyakit": [
+     "Blight"
+    ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "tampilkan 3 riwayat terakhir",
+   "tokens": [
+    "tampilkan",
+    "3",
+    "riwayat",
+    "terakhir"
+   ],
+   "stems": [
+    "tampil",
+    "3",
+    "riwayat",
+    "terakhir"
+   ],
+   "content_idx": [
+    0,
+    2,
+    3
+   ],
+   "features": [
+    "tampil",
+    "riwayat",
+    "terakhir",
+    "tampil_riwayat",
+    "riwayat_terakhir"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": 3
+   }
+  },
+  {
+   "text": "tanahnya asam gak",
+   "tokens": [
+    "tanahnya",
+    "asam",
+    "tidak"
+   ],
+   "stems": [
+    "tanah",
+    "asam",
+    "tidak"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "tanah",
+    "ent_parameter",
+    "tidak",
+    "tanah_ent_parameter",
+    "ent_parameter_tidak"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [
+     "ph"
+    ],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "tanahnya kurang subur gimana",
+   "tokens": [
+    "tanahnya",
+    "kurang",
+    "subur",
+    "bagaimana"
+   ],
+   "stems": [
+    "tanah",
+    "kurang",
+    "subur",
+    "bagaimana"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "features": [
+    "tanah",
+    "kurang",
+    "subur",
+    "bagaimana",
+    "tanah_kurang",
+    "kurang_subur",
+    "subur_bagaimana"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "tanaman yg kena tungro dicabut aja?",
+   "tokens": [
+    "tanaman",
+    "yang",
+    "kena",
+    "tungro",
+    "dicabut",
+    "saja"
+   ],
+   "stems": [
+    "tanaman",
+    "yang",
+    "kena",
+    "tungro",
+    "cabut",
+    "saja"
+   ],
+   "content_idx": [
+    0,
+    2,
+    3,
+    4
+   ],
+   "features": [
+    "tanaman",
+    "kena",
+    "ent_penyakit",
+    "cabut",
+    "tanaman_kena",
+    "kena_ent_penyakit",
+    "ent_penyakit_cabut"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [
+     "Tungro"
+    ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "tanamanku kena penyakit apa",
+   "tokens": [
+    "tanamanku",
+    "kena",
+    "penyakit",
+    "apa"
+   ],
+   "stems": [
+    "tanaman",
+    "kena",
+    "penyakit",
+    "apa"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "features": [
+    "tanaman",
+    "kena",
+    "penyakit",
+    "apa",
+    "tanaman_kena",
+    "kena_penyakit",
+    "penyakit_apa"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "tips pencegahan penyakit padi",
+   "tokens": [
+    "tips",
+    "pencegahan",
+    "penyakit",
+    "padi"
+   ],
+   "stems": [
+    "tips",
+    "cegah",
+    "penyakit",
+    "padi"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "features": [
+    "tips",
+    "cegah",
+    "penyakit",
+    "padi",
+    "tips_cegah",
+    "cegah_penyakit",
+    "penyakit_padi"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "tolong buatkan puisi",
+   "tokens": [
+    "tolong",
+    "buatkan",
+    "puisi"
+   ],
+   "stems": [
+    "tolong",
+    "buatkan",
+    "puisi"
+   ],
+   "content_idx": [
+    1,
+    2
+   ],
+   "features": [
+    "buatkan",
+    "puisi",
+    "buatkan_puisi"
+   ],
+   "coverage": 0.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "tq ya",
+   "tokens": [
+    "terima",
+    "kasih",
+    "ya"
+   ],
+   "stems": [
+    "terima",
+    "kasih",
+    "ya"
+   ],
+   "content_idx": [
+    0,
+    1
+   ],
+   "features": [
+    "terima",
+    "kasih",
+    "terima_kasih"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "trus aku harus ngapain",
+   "tokens": [
+    "terus",
+    "saya",
+    "harus",
+    "melakukan",
+    "apa"
+   ],
+   "stems": [
+    "terus",
+    "saya",
+    "harus",
+    "laku",
+    "apa"
+   ],
+   "content_idx": [
+    2,
+    3,
+    4
+   ],
+   "features": [
+    "harus",
+    "laku",
+    "apa",
+    "harus_laku",
+    "laku_apa"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "tungro nular ga",
+   "tokens": [
+    "tungro",
+    "menular",
+    "tidak"
+   ],
+   "stems": [
+    "tungro",
+    "tular",
+    "tidak"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "ent_penyakit",
+    "tular",
+    "tidak",
+    "ent_penyakit_tular",
+    "tular_tidak"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [
+     "Tungro"
+    ],
+    "parameter": [],
+    "aspek": [
+     "penyebaran"
+    ],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "tungronya nular ga",
+   "tokens": [
+    "tungronya",
+    "menular",
+    "tidak"
+   ],
+   "stems": [
+    "tungro",
+    "tular",
+    "tidak"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "ent_penyakit",
+    "tular",
+    "tidak",
+    "ent_penyakit_tular",
+    "tular_tidak"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [
+     "Tungro"
+    ],
+    "parameter": [],
+    "aspek": [
+     "penyebaran"
+    ],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "udah berapa kali scan",
+   "tokens": [
+    "sudah",
+    "berapa",
+    "kali",
+    "scan"
+   ],
+   "stems": [
+    "sudah",
+    "berapa",
+    "kali",
+    "scan"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "features": [
+    "sudah",
+    "berapa",
+    "kali",
+    "scan",
+    "sudah_berapa",
+    "berapa_kali",
+    "kali_scan"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "udah bisa dipanen belum",
+   "tokens": [
+    "sudah",
+    "bisa",
+    "dipanen",
+    "belum"
+   ],
+   "stems": [
+    "sudah",
+    "bisa",
+    "panen",
+    "belum"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "features": [
+    "sudah",
+    "bisa",
+    "panen",
+    "belum",
+    "sudah_bisa",
+    "bisa_panen",
+    "panen_belum"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "umur padinya udah berapa hari",
+   "tokens": [
+    "umur",
+    "padinya",
+    "sudah",
+    "berapa",
+    "hari"
+   ],
+   "stems": [
+    "umur",
+    "padi",
+    "sudah",
+    "berapa",
+    "hari"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "features": [
+    "umur",
+    "padi",
+    "sudah",
+    "berapa",
+    "hari",
+    "umur_padi",
+    "padi_sudah",
+    "sudah_berapa",
+    "berapa_hari"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "urea nya kebanyakan ga",
+   "tokens": [
+    "urea",
+    "nya",
+    "kebanyakan",
+    "tidak"
+   ],
+   "stems": [
+    "urea",
+    "nya",
+    "banyak",
+    "tidak"
+   ],
+   "content_idx": [
+    0,
+    2,
+    3
+   ],
+   "features": [
+    "urea",
+    "banyak",
+    "tidak",
+    "urea_banyak",
+    "banyak_tidak"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "xyz qwerty",
+   "tokens": [
+    "xyz",
+    "qwerty"
+   ],
+   "stems": [
+    "xyz",
+    "qwerty"
+   ],
+   "content_idx": [
+    0,
+    1
+   ],
+   "features": [
+    "xyz",
+    "qwerty",
+    "xyz_qwerty"
+   ],
+   "coverage": 0.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "yakin gak hasilnya",
+   "tokens": [
+    "yakin",
+    "tidak",
+    "hasilnya"
+   ],
+   "stems": [
+    "yakin",
+    "tidak",
+    "hasil"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "yakin",
+    "tidak",
+    "hasil",
+    "yakin_tidak",
+    "tidak_hasil"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  }
+ ],
+ "heldout": [
+  {
+   "text": "hai min selamat siang",
+   "intent": "sapaan"
+  },
+  {
+   "text": "halooo",
+   "intent": "sapaan"
+  },
+  {
+   "text": "pagi agrolens",
+   "intent": "sapaan"
+  },
+  {
+   "text": "assalamualaikum min",
+   "intent": "sapaan"
+  },
+  {
+   "text": "makasih min",
+   "intent": "terima_kasih"
+  },
+  {
+   "text": "oke deh makasih infonya",
+   "intent": "terima_kasih"
+  },
+  {
+   "text": "siap paham",
+   "intent": "terima_kasih"
+  },
+  {
+   "text": "tq ya",
+   "intent": "terima_kasih"
+  },
+  {
+   "text": "kamu bisa bantu apa aja",
+   "intent": "bantuan"
+  },
+  {
+   "text": "cara pakai aplikasi gimana",
+   "intent": "bantuan"
+  },
+  {
+   "text": "apa saja fitur kamu",
+   "intent": "bantuan"
+  },
+  {
+   "text": "aku harus nanya apa",
+   "intent": "bantuan"
+  },
+  {
+   "text": "gmn kondisi padiku",
+   "intent": "kondisi_tanaman"
+  },
+  {
+   "text": "padiku sehat gak",
+   "intent": "kondisi_tanaman"
+  },
+  {
+   "text": "hasil scan tadi apa artinya",
+   "intent": "kondisi_tanaman"
+  },
+  {
+   "text": "kenapa daun padiku kuning",
+   "intent": "kondisi_tanaman"
+  },
+  {
+   "text": "tanamanku kena penyakit apa",
+   "intent": "kondisi_tanaman"
+  },
+  {
+   "text": "skor kesehatannya berapa",
+   "intent": "kondisi_tanaman"
+  },
+  {
+   "text": "jelasin hasil deteksinya dong",
+   "intent": "kondisi_tanaman"
+  },
+  {
+   "text": "padi saya kenapa ya kok bercak",
+   "intent": "kondisi_tanaman"
+  },
+  {
+   "text": "penyakit hawar itu apa sih",
+   "intent": "info_penyakit"
+  },
+  {
+   "text": "gejala tungro gimana",
+   "intent": "info_penyakit"
+  },
+  {
+   "text": "blas itu disebabkan apa",
+   "intent": "info_penyakit"
+  },
+  {
+   "text": "ciri ciri bercak coklat",
+   "intent": "info_penyakit"
+  },
+  {
+   "text": "tungro nular ga",
+   "intent": "info_penyakit"
+  },
+  {
+   "text": "apa itu penyakit kresek",
+   "intent": "info_penyakit"
+  },
+  {
+   "text": "penyebab penyakitnya apa ya",
+   "intent": "info_penyakit"
+  },
+  {
+   "text": "jelaskan gejala blast",
+   "intent": "info_penyakit"
+  },
+  {
+   "text": "obat blas apa ya min",
+   "intent": "penanganan"
+  },
+  {
+   "text": "cara ngatasin hawar daun",
+   "intent": "penanganan"
+  },
+  {
+   "text": "trus aku harus ngapain",
+   "intent": "penanganan"
+  },
+  {
+   "text": "solusi buat tungro apa",
+   "intent": "penanganan"
+  },
+  {
+   "text": "perlu disemprot fungisida gak",
+   "intent": "penanganan"
+  },
+  {
+   "text": "gmn cara ngobatinnya",
+   "intent": "penanganan"
+  },
+  {
+   "text": "tanaman yg kena tungro dicabut aja?",
+   "intent": "penanganan"
+  },
+  {
+   "text": "cara mengendalikan bercak coklat",
+   "intent": "penanganan"
+  },
+  {
+   "text": "cara nyegah tungro",
+   "intent": "pencegahan"
+  },
+  {
+   "text": "gimana biar ga kena blas lagi",
+   "intent": "pencegahan"
+  },
+  {
+   "text": "tips pencegahan penyakit padi",
+   "intent": "pencegahan"
+  },
+  {
+   "text": "supaya musim depan aman dari hawar gimana",
+   "intent": "pencegahan"
+  },
+  {
+   "text": "cara mencegah penyakit padi",
+   "intent": "pencegahan"
+  },
+  {
+   "text": "brp ph tanahnya",
+   "intent": "lingkungan"
+  },
+  {
+   "text": "suhunya sekarang berapa",
+   "intent": "lingkungan"
+  },
+  {
+   "text": "kelembaban tanah gimana",
+   "intent": "lingkungan"
+  },
+  {
+   "text": "data sensornya gimana",
+   "intent": "lingkungan"
+  },
+  {
+   "text": "tanahnya asam gak",
+   "intent": "lingkungan"
+  },
+  {
+   "text": "kondisi lingkungan sawah sekarang",
+   "intent": "lingkungan"
+  },
+  {
+   "text": "kelembapan udaranya berapa persen",
+   "intent": "lingkungan"
+  },
+  {
+   "text": "apakah suhu udara ideal",
+   "intent": "lingkungan"
+  },
+  {
+   "text": "perlu disiram gak sawahnya",
+   "intent": "pengairan"
+  },
+  {
+   "text": "airnya kurang ga",
+   "intent": "pengairan"
+  },
+  {
+   "text": "kapan sawah harus dikeringin",
+   "intent": "pengairan"
+  },
+  {
+   "text": "genangannya berapa cm",
+   "intent": "pengairan"
+  },
+  {
+   "text": "sawah perlu diairi sekarang",
+   "intent": "pengairan"
+  },
+  {
+   "text": "harus diairi atau dikeringkan",
+   "intent": "pengairan"
+  },
+  {
+   "text": "kpn panen nih",
+   "intent": "panen"
+  },
+  {
+   "text": "udah bisa dipanen belum",
+   "intent": "panen"
+  },
+  {
+   "text": "berapa hari lg panen",
+   "intent": "panen"
+  },
+  {
+   "text": "padi ku fase apa sekarang",
+   "intent": "panen"
+  },
+  {
+   "text": "kapan bisa panen padinya",
+   "intent": "panen"
+  },
+  {
+   "text": "umur padinya udah berapa hari",
+   "intent": "panen"
+  },
+  {
+   "text": "yakin gak hasilnya",
+   "intent": "keyakinan"
+  },
+  {
+   "text": "akurat ga sih deteksinya",
+   "intent": "keyakinan"
+  },
+  {
+   "text": "kok hasilnya tidak pasti",
+   "intent": "keyakinan"
+  },
+  {
+   "text": "ai nya pake model apa",
+   "intent": "keyakinan"
+  },
+  {
+   "text": "bisa salah ga hasil scan nya",
+   "intent": "keyakinan"
+  },
+  {
+   "text": "keyakinan rendah maksudnya apa",
+   "intent": "keyakinan"
+  },
+  {
+   "text": "riwayat scan ku",
+   "intent": "riwayat"
+  },
+  {
+   "text": "scan sebelumnya hasilnya apa",
+   "intent": "riwayat"
+  },
+  {
+   "text": "udah berapa kali scan",
+   "intent": "riwayat"
+  },
+  {
+   "text": "kondisinya membaik ga dari kemarin",
+   "intent": "riwayat"
+  },
+  {
+   "text": "tampilkan 3 riwayat terakhir",
+   "intent": "riwayat"
+  },
+  {
+   "text": "berapa kali tungro muncul",
+   "intent": "riwayat"
+  },
+  {
+   "text": "ada potensi hama ga",
+   "intent": "risiko"
+  },
+  {
+   "text": "cuaca sekarang rawan penyakit gak",
+   "intent": "risiko"
+  },
+  {
+   "text": "bahaya ga penyakitnya",
+   "intent": "risiko"
+  },
+  {
+   "text": "bisa nyebar ke petak lain ga",
+   "intent": "risiko"
+  },
+  {
+   "text": "risiko blas dengan kondisi sekarang",
+   "intent": "risiko"
+  },
+  {
+   "text": "ngaruh ke hasil panen ga",
+   "intent": "risiko"
+  },
+  {
+   "text": "pupuk yg bagus apa",
+   "intent": "pemupukan"
+  },
+  {
+   "text": "perlu kapur gak tanahnya",
+   "intent": "pemupukan"
+  },
+  {
+   "text": "urea nya kebanyakan ga",
+   "intent": "pemupukan"
+  },
+  {
+   "text": "pupuk buat padi kena blas",
+   "intent": "pemupukan"
+  },
+  {
+   "text": "tanahnya kurang subur gimana",
+   "intent": "pemupukan"
+  },
+  {
+   "text": "kapan pemupukan susulan",
+   "intent": "pemupukan"
+  }
+ ],
+ "ood": [
+  "siapa presiden indonesia",
+  "resep nasi goreng",
+  "main bola yuk",
+  "berapa harga emas hari ini",
+  "tolong buatkan puisi",
+  "jam berapa sekarang",
+  "lagu favorit kamu apa",
+  "cara install whatsapp",
+  "aku lapar",
+  "film bagus apa ya",
+  "cara membuat website",
+  "ibukota jepang apa",
+  "xyz qwerty",
+  "besok hujan tidak",
+  "harga hp terbaru"
+ ],
+ "nlu": [
+  {
+   "intent": null,
+   "source": "tidak_dipahami",
+   "conf": 0.0,
+   "coverage": 1.0,
+   "ranking": [],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": ""
+  },
+  {
+   "intent": null,
+   "source": "tidak_dipahami",
+   "conf": 0.0,
+   "coverage": 1.0,
+   "ranking": [],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "!!!"
+  },
+  {
+   "intent": null,
+   "source": "tidak_dipahami",
+   "conf": 0.0,
+   "coverage": 1.0,
+   "ranking": [],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "123"
+  },
+  {
+   "intent": "info_penyakit",
+   "source": "model",
+   "conf": 0.9944984693282116,
+   "coverage": 1.0,
+   "ranking": [
+    "info_penyakit",
+    "penanganan",
+    "pencegahan"
+   ],
+   "entities": {
+    "penyakit": [
+     "Blight"
+    ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [
+    "Blight"
+   ],
+   "disease_source": "pertanyaan",
+   "params": [],
+   "text": "Apa itu HDB?"
+  },
+  {
+   "intent": "lingkungan",
+   "source": "model",
+   "conf": 0.9987574819231404,
+   "coverage": 1.0,
+   "ranking": [
+    "lingkungan",
+    "risiko",
+    "pemupukan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [
+     "soil"
+    ],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [
+    "soil"
+   ],
+   "text": "Kelembaban tanahnya brp %?"
+  },
+  {
+   "intent": "kondisi_tanaman",
+   "source": "model",
+   "conf": 0.9999999825690457,
+   "coverage": 1.0,
+   "ranking": [
+    "kondisi_tanaman",
+    "info_penyakit",
+    "panen"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "Kenapa daun padiku menguning??"
+  },
+  {
+   "intent": "risiko",
+   "source": "model",
+   "conf": 0.9990496001820582,
+   "coverage": 1.0,
+   "ranking": [
+    "risiko",
+    "lingkungan",
+    "pengairan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "ada potensi hama ga"
+  },
+  {
+   "intent": "keyakinan",
+   "source": "model",
+   "conf": 0.9825547316274496,
+   "coverage": 1.0,
+   "ranking": [
+    "keyakinan",
+    "bantuan",
+    "penanganan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "ai nya pake model apa"
+  },
+  {
+   "intent": "pengairan",
+   "source": "model",
+   "conf": 0.994913559747864,
+   "coverage": 1.0,
+   "ranking": [
+    "pengairan",
+    "pemupukan",
+    "lingkungan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "airnya kurang ga"
+  },
+  {
+   "intent": "bantuan",
+   "source": "model",
+   "conf": 0.8439496109252137,
+   "coverage": 1.0,
+   "ranking": [
+    "bantuan",
+    "penanganan",
+    "keyakinan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "aku harus nanya apa"
+  },
+  {
+   "intent": null,
+   "source": "tidak_dipahami",
+   "conf": 0.09813084112149531,
+   "coverage": 0.0,
+   "ranking": [
+    "penanganan",
+    "kondisi_tanaman",
+    "info_penyakit"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "aku lapar"
+  },
+  {
+   "intent": "keyakinan",
+   "source": "model",
+   "conf": 0.9755868462421223,
+   "coverage": 1.0,
+   "ranking": [
+    "keyakinan",
+    "kondisi_tanaman",
+    "riwayat"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "akurat ga sih deteksinya"
+  },
+  {
+   "intent": "info_penyakit",
+   "source": "model",
+   "conf": 0.9897771286798641,
+   "coverage": 1.0,
+   "ranking": [
+    "info_penyakit",
+    "penanganan",
+    "risiko"
+   ],
+   "entities": {
+    "penyakit": [
+     "Blight"
+    ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [
+    "Blight"
+   ],
+   "disease_source": "pertanyaan",
+   "params": [],
+   "text": "apa itu penyakit kresek"
+  },
+  {
+   "intent": "bantuan",
+   "source": "model",
+   "conf": 0.8893128152624498,
+   "coverage": 1.0,
+   "ranking": [
+    "bantuan",
+    "info_penyakit",
+    "penanganan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "apa saja fitur kamu"
+  },
+  {
+   "intent": "lingkungan",
+   "source": "model",
+   "conf": 0.9998232047846289,
+   "coverage": 1.0,
+   "ranking": [
+    "lingkungan",
+    "pemupukan",
+    "risiko"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [
+     "temp"
+    ],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [
+    "temp"
+   ],
+   "text": "apakah suhu udara ideal"
+  },
+  {
+   "intent": "sapaan",
+   "source": "model",
+   "conf": 0.5341499410848405,
+   "coverage": 1.0,
+   "ranking": [
+    "sapaan",
+    "lingkungan",
+    "info_penyakit"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "assalamualaikum min"
+  },
+  {
+   "intent": "risiko",
+   "source": "model",
+   "conf": 0.795612923618855,
+   "coverage": 1.0,
+   "ranking": [
+    "risiko",
+    "pencegahan",
+    "kondisi_tanaman"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "bahaya ga penyakitnya"
+  },
+  {
+   "intent": null,
+   "source": "tidak_dipahami",
+   "conf": 0.7737589585910087,
+   "coverage": 0.3333333333333333,
+   "ranking": [
+    "panen",
+    "lingkungan",
+    "riwayat"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "berapa harga emas hari ini"
+  },
+  {
+   "intent": "panen",
+   "source": "model",
+   "conf": 0.9999999286614445,
+   "coverage": 1.0,
+   "ranking": [
+    "panen",
+    "risiko",
+    "riwayat"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "berapa hari lg panen"
+  },
+  {
+   "intent": "riwayat",
+   "source": "model",
+   "conf": 0.9999661884437613,
+   "coverage": 1.0,
+   "ranking": [
+    "riwayat",
+    "risiko",
+    "pemupukan"
+   ],
+   "entities": {
+    "penyakit": [
+     "Tungro"
+    ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [
+    "Tungro"
+   ],
+   "disease_source": "pertanyaan",
+   "params": [],
+   "text": "berapa kali tungro muncul"
+  },
+  {
+   "intent": "info_penyakit",
+   "source": "model",
+   "conf": 0.8500896865993985,
+   "coverage": 1.0,
+   "ranking": [
+    "info_penyakit",
+    "penanganan",
+    "pencegahan"
+   ],
+   "entities": {
+    "penyakit": [
+     "Brown Spot"
+    ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [
+    "Brown Spot"
+   ],
+   "disease_source": "pertanyaan",
+   "params": [],
+   "text": "bercak coklat itu apa"
+  },
+  {
+   "intent": null,
+   "source": "tidak_dipahami",
+   "conf": 0.18867646342105684,
+   "coverage": 0.0,
+   "ranking": [
+    "pencegahan",
+    "lingkungan",
+    "keyakinan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "besok hujan tidak"
+  },
+  {
+   "intent": "risiko",
+   "source": "model",
+   "conf": 0.9998785807685585,
+   "coverage": 1.0,
+   "ranking": [
+    "risiko",
+    "pencegahan",
+    "keyakinan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [
+     "penyebaran"
+    ],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "bisa nyebar ke petak lain ga"
+  },
+  {
+   "intent": "keyakinan",
+   "source": "model",
+   "conf": 0.9999371496047595,
+   "coverage": 1.0,
+   "ranking": [
+    "keyakinan",
+    "kondisi_tanaman",
+    "riwayat"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "bisa salah ga hasil scan nya"
+  },
+  {
+   "intent": "info_penyakit",
+   "source": "model",
+   "conf": 0.9999979643526163,
+   "coverage": 1.0,
+   "ranking": [
+    "info_penyakit",
+    "penanganan",
+    "pencegahan"
+   ],
+   "entities": {
+    "penyakit": [
+     "Blast"
+    ],
+    "parameter": [],
+    "aspek": [
+     "penyebab"
+    ],
+    "jumlah": null
+   },
+   "diseases": [
+    "Blast"
+   ],
+   "disease_source": "pertanyaan",
+   "params": [],
+   "text": "blas itu disebabkan apa"
+  },
+  {
+   "intent": "lingkungan",
+   "source": "model",
+   "conf": 0.9990602503184801,
+   "coverage": 1.0,
+   "ranking": [
+    "lingkungan",
+    "risiko",
+    "pemupukan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [
+     "ph"
+    ],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [
+    "ph"
+   ],
+   "text": "brp ph tanahnya"
+  },
+  {
+   "intent": null,
+   "source": "tidak_dipahami",
+   "conf": 0.41574122633923694,
+   "coverage": 0.0,
+   "ranking": [
+    "penanganan",
+    "bantuan",
+    "pencegahan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "cara install whatsapp"
+  },
+  {
+   "intent": null,
+   "source": "tidak_dipahami",
+   "conf": 0.41574122633923694,
+   "coverage": 0.0,
+   "ranking": [
+    "penanganan",
+    "bantuan",
+    "pencegahan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "cara membuat website"
+  },
+  {
+   "intent": "pencegahan",
+   "source": "model",
+   "conf": 0.9999899092442182,
+   "coverage": 1.0,
+   "ranking": [
+    "pencegahan",
+    "penanganan",
+    "kondisi_tanaman"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "cara mencegah penyakit padi"
+  },
+  {
+   "intent": "penanganan",
+   "source": "model",
+   "conf": 0.9998934388936895,
+   "coverage": 1.0,
+   "ranking": [
+    "penanganan",
+    "pencegahan",
+    "pemupukan"
+   ],
+   "entities": {
+    "penyakit": [
+     "Brown Spot"
+    ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [
+    "Brown Spot"
+   ],
+   "disease_source": "pertanyaan",
+   "params": [],
+   "text": "cara mengendalikan bercak coklat"
+  },
+  {
+   "intent": "penanganan",
+   "source": "model",
+   "conf": 0.9999868117738652,
+   "coverage": 1.0,
+   "ranking": [
+    "penanganan",
+    "pencegahan",
+    "pemupukan"
+   ],
+   "entities": {
+    "penyakit": [
+     "Blight"
+    ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [
+    "Blight"
+   ],
+   "disease_source": "pertanyaan",
+   "params": [],
+   "text": "cara ngatasin hawar daun"
+  },
+  {
+   "intent": "pencegahan",
+   "source": "model",
+   "conf": 0.9999865243420965,
+   "coverage": 1.0,
+   "ranking": [
+    "pencegahan",
+    "penanganan",
+    "pemupukan"
+   ],
+   "entities": {
+    "penyakit": [
+     "Tungro"
+    ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [
+    "Tungro"
+   ],
+   "disease_source": "pertanyaan",
+   "params": [],
+   "text": "cara nyegah tungro"
+  },
+  {
+   "intent": "bantuan",
+   "source": "model",
+   "conf": 0.999899664099455,
+   "coverage": 1.0,
+   "ranking": [
+    "bantuan",
+    "penanganan",
+    "pencegahan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "cara pakai aplikasi gimana"
+  },
+  {
+   "intent": "info_penyakit",
+   "source": "model",
+   "conf": 0.9999869057051303,
+   "coverage": 1.0,
+   "ranking": [
+    "info_penyakit",
+    "penanganan",
+    "risiko"
+   ],
+   "entities": {
+    "penyakit": [
+     "Brown Spot"
+    ],
+    "parameter": [],
+    "aspek": [
+     "gejala"
+    ],
+    "jumlah": null
+   },
+   "diseases": [
+    "Brown Spot"
+   ],
+   "disease_source": "pertanyaan",
+   "params": [],
+   "text": "ciri ciri bercak coklat"
+  },
+  {
+   "intent": "risiko",
+   "source": "model",
+   "conf": 0.9999998596836864,
+   "coverage": 1.0,
+   "ranking": [
+    "risiko",
+    "lingkungan",
+    "kondisi_tanaman"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "cuaca sekarang rawan penyakit gak"
+  },
+  {
+   "intent": "lingkungan",
+   "source": "model",
+   "conf": 0.9998681375378323,
+   "coverage": 1.0,
+   "ranking": [
+    "lingkungan",
+    "bantuan",
+    "penanganan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "data sensornya gimana"
+  },
+  {
+   "intent": null,
+   "source": "tidak_dipahami",
+   "conf": 0.2393621231659017,
+   "coverage": 0.5,
+   "ranking": [
+    "info_penyakit",
+    "bantuan",
+    "penanganan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "film bagus apa ya"
+  },
+  {
+   "intent": "info_penyakit",
+   "source": "model",
+   "conf": 0.995409381491615,
+   "coverage": 1.0,
+   "ranking": [
+    "info_penyakit",
+    "pencegahan",
+    "penanganan"
+   ],
+   "entities": {
+    "penyakit": [
+     "Tungro"
+    ],
+    "parameter": [],
+    "aspek": [
+     "gejala"
+    ],
+    "jumlah": null
+   },
+   "diseases": [
+    "Tungro"
+   ],
+   "disease_source": "pertanyaan",
+   "params": [],
+   "text": "gejala tungro gimana"
+  },
+  {
+   "intent": "pengairan",
+   "source": "model",
+   "conf": 0.9935060291954904,
+   "coverage": 1.0,
+   "ranking": [
+    "pengairan",
+    "lingkungan",
+    "riwayat"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "genangannya berapa cm"
+  },
+  {
+   "intent": "pencegahan",
+   "source": "model",
+   "conf": 0.999991837671058,
+   "coverage": 1.0,
+   "ranking": [
+    "pencegahan",
+    "penanganan",
+    "info_penyakit"
+   ],
+   "entities": {
+    "penyakit": [
+     "Blast"
+    ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [
+    "Blast"
+   ],
+   "disease_source": "pertanyaan",
+   "params": [],
+   "text": "gimana biar ga kena blas lagi"
+  },
+  {
+   "intent": "penanganan",
+   "source": "model",
+   "conf": 0.9989406132846199,
+   "coverage": 1.0,
+   "ranking": [
+    "penanganan",
+    "bantuan",
+    "pencegahan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "gimana cara ngobatinnya"
+  },
+  {
+   "intent": "penanganan",
+   "source": "model",
+   "conf": 0.9989406132846199,
+   "coverage": 1.0,
+   "ranking": [
+    "penanganan",
+    "bantuan",
+    "pencegahan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "gmn cara ngobatinnya"
+  },
+  {
+   "intent": "kondisi_tanaman",
+   "source": "model",
+   "conf": 0.995985172188089,
+   "coverage": 1.0,
+   "ranking": [
+    "kondisi_tanaman",
+    "lingkungan",
+    "riwayat"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "gmn kondisi padiku"
+  },
+  {
+   "intent": "sapaan",
+   "source": "model",
+   "conf": 0.9999996142258474,
+   "coverage": 1.0,
+   "ranking": [
+    "sapaan",
+    "penanganan",
+    "terima_kasih"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "hai min selamat siang"
+  },
+  {
+   "intent": "sapaan",
+   "source": "model",
+   "conf": 0.8941041922528689,
+   "coverage": 1.0,
+   "ranking": [
+    "sapaan",
+    "lingkungan",
+    "info_penyakit"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "halooo"
+  },
+  {
+   "intent": "sapaan",
+   "source": "model",
+   "conf": 0.8941041922528689,
+   "coverage": 1.0,
+   "ranking": [
+    "sapaan",
+    "lingkungan",
+    "info_penyakit"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "halooo min"
+  },
+  {
+   "intent": null,
+   "source": "tidak_dipahami",
+   "conf": 0.6448706203622084,
+   "coverage": 0.3333333333333333,
+   "ranking": [
+    "lingkungan",
+    "sapaan",
+    "info_penyakit"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "harga hp terbaru"
+  },
+  {
+   "intent": "pengairan",
+   "source": "model",
+   "conf": 0.9999449669320641,
+   "coverage": 1.0,
+   "ranking": [
+    "pengairan",
+    "bantuan",
+    "penanganan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "harus diairi atau dikeringkan"
+  },
+  {
+   "intent": "kondisi_tanaman",
+   "source": "model",
+   "conf": 0.9933189544322809,
+   "coverage": 1.0,
+   "ranking": [
+    "kondisi_tanaman",
+    "keyakinan",
+    "riwayat"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "hasil scan tadi apa artinya"
+  },
+  {
+   "intent": null,
+   "source": "tidak_dipahami",
+   "conf": 0.2565158480435399,
+   "coverage": 0.0,
+   "ranking": [
+    "info_penyakit",
+    "penanganan",
+    "bantuan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "ibukota jepang apa"
+  },
+  {
+   "intent": null,
+   "source": "tidak_dipahami",
+   "conf": 0.7085105574281773,
+   "coverage": 0.0,
+   "ranking": [
+    "lingkungan",
+    "risiko",
+    "panen"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "jam berapa sekarang"
+  },
+  {
+   "intent": "kondisi_tanaman",
+   "source": "model",
+   "conf": 0.9987248456161283,
+   "coverage": 1.0,
+   "ranking": [
+    "kondisi_tanaman",
+    "keyakinan",
+    "riwayat"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "jelasin hasil deteksinya dong"
+  },
+  {
+   "intent": "info_penyakit",
+   "source": "model",
+   "conf": 0.9999966688684314,
+   "coverage": 1.0,
+   "ranking": [
+    "info_penyakit",
+    "terima_kasih",
+    "penanganan"
+   ],
+   "entities": {
+    "penyakit": [
+     "Blast"
+    ],
+    "parameter": [],
+    "aspek": [
+     "gejala"
+    ],
+    "jumlah": null
+   },
+   "diseases": [
+    "Blast"
+   ],
+   "disease_source": "pertanyaan",
+   "params": [],
+   "text": "jelaskan gejala blast"
+  },
+  {
+   "intent": "bantuan",
+   "source": "model",
+   "conf": 0.9999471622714637,
+   "coverage": 1.0,
+   "ranking": [
+    "bantuan",
+    "keyakinan",
+    "info_penyakit"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "kamu bisa bantu apa aja"
+  },
+  {
+   "intent": "panen",
+   "source": "model",
+   "conf": 0.9997625116107978,
+   "coverage": 1.0,
+   "ranking": [
+    "panen",
+    "pengairan",
+    "bantuan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "kapan bisa panen padinya"
+  },
+  {
+   "intent": "pemupukan",
+   "source": "model",
+   "conf": 0.9997181880057333,
+   "coverage": 1.0,
+   "ranking": [
+    "pemupukan",
+    "panen",
+    "pengairan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "kapan pemupukan susulan"
+  },
+  {
+   "intent": "pengairan",
+   "source": "model",
+   "conf": 0.9999988077985935,
+   "coverage": 1.0,
+   "ranking": [
+    "pengairan",
+    "pencegahan",
+    "lingkungan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "kapan sawah harus dikeringin"
+  },
+  {
+   "intent": "lingkungan",
+   "source": "model",
+   "conf": 0.9405651104278627,
+   "coverage": 1.0,
+   "ranking": [
+    "lingkungan",
+    "pengairan",
+    "pemupukan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [
+     "soil"
+    ],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [
+    "soil"
+   ],
+   "text": "kelembaban tanah gimana"
+  },
+  {
+   "intent": "lingkungan",
+   "source": "model",
+   "conf": 0.9881241802427041,
+   "coverage": 1.0,
+   "ranking": [
+    "lingkungan",
+    "panen",
+    "kondisi_tanaman"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [
+     "hum"
+    ],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [
+    "hum"
+   ],
+   "text": "kelembapan udaranya berapa persen"
+  },
+  {
+   "intent": "kondisi_tanaman",
+   "source": "model",
+   "conf": 0.9999999825690457,
+   "coverage": 1.0,
+   "ranking": [
+    "kondisi_tanaman",
+    "info_penyakit",
+    "panen"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "kenapa daun padiku kuning"
+  },
+  {
+   "intent": "keyakinan",
+   "source": "model",
+   "conf": 0.9999522781755296,
+   "coverage": 1.0,
+   "ranking": [
+    "keyakinan",
+    "kondisi_tanaman",
+    "bantuan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "keyakinan rendah maksudnya apa"
+  },
+  {
+   "intent": "keyakinan",
+   "source": "model",
+   "conf": 0.9999470648888745,
+   "coverage": 1.0,
+   "ranking": [
+    "keyakinan",
+    "kondisi_tanaman",
+    "risiko"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "kok hasilnya tidak pasti"
+  },
+  {
+   "intent": "lingkungan",
+   "source": "model",
+   "conf": 0.9943983536854605,
+   "coverage": 1.0,
+   "ranking": [
+    "lingkungan",
+    "risiko",
+    "kondisi_tanaman"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "kondisi lingkungan sawah sekarang"
+  },
+  {
+   "intent": "riwayat",
+   "source": "model",
+   "conf": 0.9614141920715151,
+   "coverage": 1.0,
+   "ranking": [
+    "riwayat",
+    "kondisi_tanaman",
+    "lingkungan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "kondisinya membaik ga dari kemarin"
+  },
+  {
+   "intent": "panen",
+   "source": "model",
+   "conf": 0.9937899212472803,
+   "coverage": 1.0,
+   "ranking": [
+    "panen",
+    "pengairan",
+    "risiko"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "kpn panen nih"
+  },
+  {
+   "intent": null,
+   "source": "tidak_dipahami",
+   "conf": 0.2565158480435399,
+   "coverage": 0.0,
+   "ranking": [
+    "info_penyakit",
+    "penanganan",
+    "bantuan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "lagu favorit kamu apa"
+  },
+  {
+   "intent": null,
+   "source": "tidak_dipahami",
+   "conf": 0.09813084112149531,
+   "coverage": 0.0,
+   "ranking": [
+    "penanganan",
+    "kondisi_tanaman",
+    "info_penyakit"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "main bola yuk"
+  },
+  {
+   "intent": "terima_kasih",
+   "source": "model",
+   "conf": 0.9999968051172669,
+   "coverage": 1.0,
+   "ranking": [
+    "terima_kasih",
+    "sapaan",
+    "bantuan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "makasih min"
+  },
+  {
+   "intent": "risiko",
+   "source": "model",
+   "conf": 0.9999864791840262,
+   "coverage": 1.0,
+   "ranking": [
+    "risiko",
+    "keyakinan",
+    "kondisi_tanaman"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "ngaruh ke hasil panen ga"
+  },
+  {
+   "intent": "penanganan",
+   "source": "model",
+   "conf": 0.9983333610260423,
+   "coverage": 1.0,
+   "ranking": [
+    "penanganan",
+    "info_penyakit",
+    "pencegahan"
+   ],
+   "entities": {
+    "penyakit": [
+     "Blast"
+    ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [
+    "Blast"
+   ],
+   "disease_source": "pertanyaan",
+   "params": [],
+   "text": "obat blas apa ya min"
+  },
+  {
+   "intent": "terima_kasih",
+   "source": "model",
+   "conf": 0.99999999997808,
+   "coverage": 1.0,
+   "ranking": [
+    "terima_kasih",
+    "sapaan",
+    "info_penyakit"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "oke deh makasih infonya"
+  },
+  {
+   "intent": "lingkungan",
+   "source": "model",
+   "conf": 0.6498066373227451,
+   "coverage": 1.0,
+   "ranking": [
+    "lingkungan",
+    "pengairan",
+    "pemupukan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [
+     "ph"
+    ],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [
+    "ph"
+   ],
+   "text": "pH 6,5 bagus gak"
+  },
+  {
+   "intent": "panen",
+   "source": "model",
+   "conf": 0.982644228802509,
+   "coverage": 1.0,
+   "ranking": [
+    "panen",
+    "penanganan",
+    "kondisi_tanaman"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "padi ku fase apa sekarang"
+  },
+  {
+   "intent": "kondisi_tanaman",
+   "source": "model",
+   "conf": 0.9996865852868286,
+   "coverage": 1.0,
+   "ranking": [
+    "kondisi_tanaman",
+    "penanganan",
+    "info_penyakit"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "padi saya kenapa ya kok bercak"
+  },
+  {
+   "intent": "kondisi_tanaman",
+   "source": "model",
+   "conf": 0.9984227814151415,
+   "coverage": 1.0,
+   "ranking": [
+    "kondisi_tanaman",
+    "pencegahan",
+    "riwayat"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "padiku sehat gak"
+  },
+  {
+   "intent": "sapaan",
+   "source": "model",
+   "conf": 0.8103812842713367,
+   "coverage": 1.0,
+   "ranking": [
+    "sapaan",
+    "lingkungan",
+    "info_penyakit"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "pagi agrolens"
+  },
+  {
+   "intent": "pengairan",
+   "source": "model",
+   "conf": 0.9994959899286446,
+   "coverage": 1.0,
+   "ranking": [
+    "pengairan",
+    "lingkungan",
+    "pencegahan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "pengairn sawah gmn"
+  },
+  {
+   "intent": "info_penyakit",
+   "source": "model",
+   "conf": 0.9953520348819814,
+   "coverage": 1.0,
+   "ranking": [
+    "info_penyakit",
+    "penanganan",
+    "risiko"
+   ],
+   "entities": {
+    "penyakit": [
+     "Blight"
+    ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [
+    "Blight"
+   ],
+   "disease_source": "pertanyaan",
+   "params": [],
+   "text": "penyakit hawar itu apa sih"
+  },
+  {
+   "intent": "info_penyakit",
+   "source": "model",
+   "conf": 0.5772714413110114,
+   "coverage": 1.0,
+   "ranking": [
+    "info_penyakit",
+    "penanganan",
+    "pencegahan"
+   ],
+   "entities": {
+    "penyakit": [
+     "Blast"
+    ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [
+    "Blast"
+   ],
+   "disease_source": "pertanyaan",
+   "params": [],
+   "text": "penyakitt blas"
+  },
+  {
+   "intent": "info_penyakit",
+   "source": "model",
+   "conf": 0.9997701240792506,
+   "coverage": 1.0,
+   "ranking": [
+    "info_penyakit",
+    "kondisi_tanaman",
+    "risiko"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [
+     "penyebab"
+    ],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "penyebab penyakitnya apa ya"
+  },
+  {
+   "intent": "penanganan",
+   "source": "model",
+   "conf": 0.9942564453775216,
+   "coverage": 1.0,
+   "ranking": [
+    "penanganan",
+    "pengairan",
+    "pemupukan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "perlu disemprot fungisida gak"
+  },
+  {
+   "intent": "pengairan",
+   "source": "model",
+   "conf": 0.999959403037288,
+   "coverage": 1.0,
+   "ranking": [
+    "pengairan",
+    "lingkungan",
+    "risiko"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "perlu disiram gak sawahnya"
+  },
+  {
+   "intent": "pemupukan",
+   "source": "model",
+   "conf": 0.9987712379988514,
+   "coverage": 1.0,
+   "ranking": [
+    "pemupukan",
+    "pengairan",
+    "lingkungan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "perlu kapur gak tanahnya"
+  },
+  {
+   "intent": "pemupukan",
+   "source": "model",
+   "conf": 0.9871566450958861,
+   "coverage": 0.8,
+   "ranking": [
+    "pemupukan",
+    "info_penyakit",
+    "penanganan"
+   ],
+   "entities": {
+    "penyakit": [
+     "Blast"
+    ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [
+    "Blast"
+   ],
+   "disease_source": "pertanyaan",
+   "params": [],
+   "text": "pupuk buat padi kena blas"
+  },
+  {
+   "intent": "pemupukan",
+   "source": "model",
+   "conf": 0.8679073398934347,
+   "coverage": 1.0,
+   "ranking": [
+    "pemupukan",
+    "bantuan",
+    "info_penyakit"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "pupuk yg bagus apa"
+  },
+  {
+   "intent": null,
+   "source": "tidak_dipahami",
+   "conf": 0.09813084112149531,
+   "coverage": 0.0,
+   "ranking": [
+    "penanganan",
+    "kondisi_tanaman",
+    "info_penyakit"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "resep nasi goreng"
+  },
+  {
+   "intent": "risiko",
+   "source": "model",
+   "conf": 0.9996786155576018,
+   "coverage": 1.0,
+   "ranking": [
+    "risiko",
+    "info_penyakit",
+    "lingkungan"
+   ],
+   "entities": {
+    "penyakit": [
+     "Blast"
+    ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [
+    "Blast"
+   ],
+   "disease_source": "pertanyaan",
+   "params": [],
+   "text": "risiko blas dengan kondisi sekarang"
+  },
+  {
+   "intent": "riwayat",
+   "source": "model",
+   "conf": 0.9999991182662394,
+   "coverage": 1.0,
+   "ranking": [
+    "riwayat",
+    "bantuan",
+    "keyakinan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": 3
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "riwayat 3 scan terakhir"
+  },
+  {
+   "intent": "riwayat",
+   "source": "model",
+   "conf": 0.9994172342356578,
+   "coverage": 1.0,
+   "ranking": [
+    "riwayat",
+    "kondisi_tanaman",
+    "keyakinan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "riwayat scan ku"
+  },
+  {
+   "intent": "pengairan",
+   "source": "model",
+   "conf": 0.9999915530451536,
+   "coverage": 1.0,
+   "ranking": [
+    "pengairan",
+    "risiko",
+    "lingkungan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "sawah perlu diairi sekarang"
+  },
+  {
+   "intent": "riwayat",
+   "source": "model",
+   "conf": 0.7313553463053738,
+   "coverage": 1.0,
+   "ranking": [
+    "riwayat",
+    "keyakinan",
+    "kondisi_tanaman"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "scan sebelumnya hasilnya apa"
+  },
+  {
+   "intent": "terima_kasih",
+   "source": "model",
+   "conf": 0.9702460826770436,
+   "coverage": 1.0,
+   "ranking": [
+    "terima_kasih",
+    "panen",
+    "sapaan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "siap paham"
+  },
+  {
+   "intent": null,
+   "source": "tidak_dipahami",
+   "conf": 0.4778789354161231,
+   "coverage": 0.0,
+   "ranking": [
+    "bantuan",
+    "sapaan",
+    "lingkungan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "siapa presiden indonesia"
+  },
+  {
+   "intent": "riwayat",
+   "source": "model",
+   "conf": 0.6600227920626991,
+   "coverage": 1.0,
+   "ranking": [
+    "riwayat",
+    "kondisi_tanaman",
+    "lingkungan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "skor kesehatannya berapa"
+  },
+  {
+   "intent": "penanganan",
+   "source": "model",
+   "conf": 0.625329184975461,
+   "coverage": 0.6666666666666666,
+   "ranking": [
+    "penanganan",
+    "info_penyakit",
+    "pencegahan"
+   ],
+   "entities": {
+    "penyakit": [
+     "Tungro"
+    ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [
+    "Tungro"
+   ],
+   "disease_source": "pertanyaan",
+   "params": [],
+   "text": "solusi buat tungro apa"
+  },
+  {
+   "intent": "lingkungan",
+   "source": "model",
+   "conf": 0.9988847245974409,
+   "coverage": 1.0,
+   "ranking": [
+    "lingkungan",
+    "pemupukan",
+    "risiko"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [
+     "temp",
+     "hum"
+    ],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [
+    "temp",
+    "hum"
+   ],
+   "text": "suhu udara dan kelembapan udara"
+  },
+  {
+   "intent": "lingkungan",
+   "source": "model",
+   "conf": 0.9989424510029715,
+   "coverage": 1.0,
+   "ranking": [
+    "lingkungan",
+    "risiko",
+    "panen"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [
+     "temp"
+    ],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [
+    "temp"
+   ],
+   "text": "suhunya sekarang berapa"
+  },
+  {
+   "intent": "pencegahan",
+   "source": "model",
+   "conf": 0.9999936704783288,
+   "coverage": 0.8,
+   "ranking": [
+    "pencegahan",
+    "info_penyakit",
+    "penanganan"
+   ],
+   "entities": {
+    "penyakit": [
+     "Blight"
+    ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [
+    "Blight"
+   ],
+   "disease_source": "pertanyaan",
+   "params": [],
+   "text": "supaya musim depan aman dari hawar gimana"
+  },
+  {
+   "intent": "riwayat",
+   "source": "model",
+   "conf": 0.9999150947662544,
+   "coverage": 1.0,
+   "ranking": [
+    "riwayat",
+    "lingkungan",
+    "sapaan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": 3
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "tampilkan 3 riwayat terakhir"
+  },
+  {
+   "intent": "lingkungan",
+   "source": "model",
+   "conf": 0.9675417603449084,
+   "coverage": 1.0,
+   "ranking": [
+    "lingkungan",
+    "pemupukan",
+    "pengairan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [
+     "ph"
+    ],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [
+    "ph"
+   ],
+   "text": "tanahnya asam gak"
+  },
+  {
+   "intent": "pemupukan",
+   "source": "model",
+   "conf": 0.9998281125027149,
+   "coverage": 1.0,
+   "ranking": [
+    "pemupukan",
+    "pengairan",
+    "lingkungan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "tanahnya kurang subur gimana"
+  },
+  {
+   "intent": "penanganan",
+   "source": "model",
+   "conf": 0.9967848658125581,
+   "coverage": 1.0,
+   "ranking": [
+    "penanganan",
+    "info_penyakit",
+    "risiko"
+   ],
+   "entities": {
+    "penyakit": [
+     "Tungro"
+    ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [
+    "Tungro"
+   ],
+   "disease_source": "pertanyaan",
+   "params": [],
+   "text": "tanaman yg kena tungro dicabut aja?"
+  },
+  {
+   "intent": "kondisi_tanaman",
+   "source": "model",
+   "conf": 0.9981052039987797,
+   "coverage": 1.0,
+   "ranking": [
+    "kondisi_tanaman",
+    "penanganan",
+    "info_penyakit"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "tanamanku kena penyakit apa"
+  },
+  {
+   "intent": "pencegahan",
+   "source": "model",
+   "conf": 0.9999822139416809,
+   "coverage": 1.0,
+   "ranking": [
+    "pencegahan",
+    "kondisi_tanaman",
+    "penanganan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "tips pencegahan penyakit padi"
+  },
+  {
+   "intent": null,
+   "source": "tidak_dipahami",
+   "conf": 0.09813084112149531,
+   "coverage": 0.0,
+   "ranking": [
+    "penanganan",
+    "kondisi_tanaman",
+    "info_penyakit"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "tolong buatkan puisi"
+  },
+  {
+   "intent": "terima_kasih",
+   "source": "model",
+   "conf": 0.9999968051172669,
+   "coverage": 1.0,
+   "ranking": [
+    "terima_kasih",
+    "sapaan",
+    "bantuan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "tq ya"
+  },
+  {
+   "intent": "penanganan",
+   "source": "model",
+   "conf": 0.9993580416529559,
+   "coverage": 1.0,
+   "ranking": [
+    "penanganan",
+    "bantuan",
+    "pencegahan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "trus aku harus ngapain"
+  },
+  {
+   "intent": "info_penyakit",
+   "source": "model",
+   "conf": 0.6387877856935593,
+   "coverage": 1.0,
+   "ranking": [
+    "info_penyakit",
+    "pencegahan",
+    "risiko"
+   ],
+   "entities": {
+    "penyakit": [
+     "Tungro"
+    ],
+    "parameter": [],
+    "aspek": [
+     "penyebaran"
+    ],
+    "jumlah": null
+   },
+   "diseases": [
+    "Tungro"
+   ],
+   "disease_source": "pertanyaan",
+   "params": [],
+   "text": "tungro nular ga"
+  },
+  {
+   "intent": "info_penyakit",
+   "source": "model",
+   "conf": 0.6387877856935593,
+   "coverage": 1.0,
+   "ranking": [
+    "info_penyakit",
+    "pencegahan",
+    "risiko"
+   ],
+   "entities": {
+    "penyakit": [
+     "Tungro"
+    ],
+    "parameter": [],
+    "aspek": [
+     "penyebaran"
+    ],
+    "jumlah": null
+   },
+   "diseases": [
+    "Tungro"
+   ],
+   "disease_source": "pertanyaan",
+   "params": [],
+   "text": "tungronya nular ga"
+  },
+  {
+   "intent": "riwayat",
+   "source": "model",
+   "conf": 0.9999997122377604,
+   "coverage": 1.0,
+   "ranking": [
+    "riwayat",
+    "kondisi_tanaman",
+    "panen"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "udah berapa kali scan"
+  },
+  {
+   "intent": "panen",
+   "source": "model",
+   "conf": 0.9999874369991794,
+   "coverage": 1.0,
+   "ranking": [
+    "panen",
+    "riwayat",
+    "keyakinan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "udah bisa dipanen belum"
+  },
+  {
+   "intent": "panen",
+   "source": "model",
+   "conf": 0.9999945999970701,
+   "coverage": 1.0,
+   "ranking": [
+    "panen",
+    "riwayat",
+    "kondisi_tanaman"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "umur padinya udah berapa hari"
+  },
+  {
+   "intent": "pemupukan",
+   "source": "model",
+   "conf": 0.8290963517346422,
+   "coverage": 1.0,
+   "ranking": [
+    "pemupukan",
+    "pengairan",
+    "lingkungan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "urea nya kebanyakan ga"
+  },
+  {
+   "intent": null,
+   "source": "tidak_dipahami",
+   "conf": 0.09813084112149531,
+   "coverage": 0.0,
+   "ranking": [
+    "penanganan",
+    "kondisi_tanaman",
+    "info_penyakit"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "xyz qwerty"
+  },
+  {
+   "intent": "keyakinan",
+   "source": "model",
+   "conf": 0.9999558757221682,
+   "coverage": 1.0,
+   "ranking": [
+    "keyakinan",
+    "kondisi_tanaman",
+    "risiko"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "yakin gak hasilnya"
+  }
+ ],
+ "conversations": [
+  {
+   "name": "blas_lengkap",
+   "context": {
+    "scan": {
+     "available": true,
+     "status": "terindikasi",
+     "label": "Blast",
+     "title": "Terindikasi Blas",
+     "level": "sedang",
+     "health": 38,
+     "maturity": 42,
+     "phase": "Vegetatif",
+     "harvest": "Panen >1 bulan",
+     "note": "Keyakinan sedang (62%, kedua model sepakat). Terdeteksi 4 bercak pada tampilan kamera (sedang)",
+     "advice": "Hindari pemupukan nitrogen berlebih. Atur pengairan dan hindari jarak tanam terlalu rapat.",
+     "detections": 4,
+     "top_conf": 0.71,
+     "time": "2026-10-31T10:05:00",
+     "model": "YOLO26n v1 + MobileNetV3 v1 · PHM v2"
+    },
+    "sensor": {
+     "params": [
+      {
+       "key": "temp",
+       "label": "Suhu udara",
+       "ideal": "24–32 °C",
+       "lo": 24,
+       "hi": 32,
+       "value": 27.4
+      },
+      {
+       "key": "ph",
+       "label": "pH tanah",
+       "ideal": "5,5–7,0",
+       "lo": 5.5,
+       "hi": 7.0,
+       "value": 5.1
+      },
+      {
+       "key": "soil",
+       "label": "Kelembapan tanah",
+       "ideal": "50–80 %",
+       "lo": 50,
+       "hi": 80,
+       "value": 36.0
+      },
+      {
+       "key": "hum",
+       "label": "Kelembapan udara",
+       "ideal": "60–90 %",
+       "lo": 60,
+       "hi": 90,
+       "value": 93.0
+      }
+     ],
+     "fresh": true,
+     "time": "2026-10-31T11:29:00",
+     "metric": true
+    },
+    "history": [
+     {
+      "time": "2026-10-31T10:05:00",
+      "title": "Terindikasi Blas",
+      "score": 38,
+      "label": "Blast"
+     },
+     {
+      "time": "2026-10-30T16:00:00",
+      "title": "Tanaman tampak sehat",
+      "score": 92,
+      "label": "Healthy"
+     },
+     {
+      "time": "2026-10-25T09:00:00",
+      "title": "Terindikasi Blas",
+      "score": 55,
+      "label": "Blast"
+     }
+    ],
+    "now": "2026-10-31T11:30:00",
+    "hst": 60
+   },
+   "turns": [
+    {
+     "q": "Bagaimana kondisi padi ini?",
+     "nlu": {
+      "intent": "kondisi_tanaman",
+      "source": "model",
+      "conf": 0.995985172188089,
+      "coverage": 1.0,
+      "ranking": [
+       "kondisi_tanaman",
+       "lingkungan",
+       "riwayat"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Hasil scan hari ini 10.05: Terindikasi Blas.\nModel mendeteksi gejala blas dengan keyakinan sedang (skor kesehatan 38%).\nArea terdeteksi: 4 (keyakinan tertinggi 71%).\nPerkiraan fase: vegetatif (warna kuning ±42%).\nCatatan: Keyakinan sedang (62%, kedua model sepakat). Terdeteksi 4 bercak pada tampilan kamera (sedang).\nSaran: Hindari pemupukan nitrogen berlebih. Atur pengairan dan hindari jarak tanam terlalu rapat.\nInformasi ini bersifat pendukung, bukan pengganti pemeriksaan penyuluh atau ahli pertanian."
+    },
+    {
+     "q": "apa itu blas?",
+     "nlu": {
+      "intent": "info_penyakit",
+      "source": "model",
+      "conf": 0.9944984693282116,
+      "coverage": 1.0,
+      "ranking": [
+       "info_penyakit",
+       "penanganan",
+       "pencegahan"
+      ],
+      "entities": {
+       "penyakit": [
+        "Blast"
+       ],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [
+       "Blast"
+      ],
+      "disease_source": "pertanyaan",
+      "params": []
+     },
+     "answer": "Blas disebabkan oleh jamur Magnaporthe oryzae (nama lain Pyricularia oryzae).\nGejala:\n• Bercak berbentuk belah ketupat/elips dengan bagian tengah abu-abu keputihan dan tepi cokelat; bercak dapat menyatu sehingga daun mengering.\n• Leher malai dapat membusuk sehingga malai patah (patah leher) dan bulir hampa atau setengah isi.\n• Buku batang dapat membusuk, menghitam, lalu patah.\nKondisi yang mendukung:\n• Kelembapan udara sangat tinggi dan daun basah lama (embun atau gerimis berkepanjangan).\n• Suhu sekitar 24–28 °C.\n• Tanah kering/aerobik (kekurangan air).\n• Pemupukan nitrogen berlebih atau diberikan sekaligus.\nSumber: PhilRice dan Pacific Pests (IRRI)."
+    },
+    {
+     "q": "kalau tungro?",
+     "nlu": {
+      "intent": "info_penyakit",
+      "source": "model",
+      "conf": 0.5772714413110114,
+      "coverage": 1.0,
+      "ranking": [
+       "info_penyakit",
+       "penanganan",
+       "pencegahan"
+      ],
+      "entities": {
+       "penyakit": [
+        "Tungro"
+       ],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [
+       "Tungro"
+      ],
+      "disease_source": "pertanyaan",
+      "params": []
+     },
+     "answer": "Tungro disebabkan oleh virus tungro yang ditularkan oleh wereng hijau.\nGejala:\n• Daun muda belang; daun tua berwarna kuning hingga kuning-oranye.\n• Tanaman kerdil dan jumlah anakan sedikit berkurang.\n• Tanaman sakit awalnya tersebar acak, lalu mengelompok di sekitar sumber infeksi.\nKondisi yang mendukung:\n• Varietas rentan dan adanya wereng hijau di lahan.\n• Tanam tidak serempak atau terus-menerus tanpa masa bera.\n• Tanaman pada fase vegetatif hingga anakan.\nSumber: PhilRice dan Pacific Pests (IRRI)."
+    },
+    {
+     "q": "cara mengatasinya",
+     "nlu": {
+      "intent": "penanganan",
+      "source": "model",
+      "conf": 0.998450819499163,
+      "coverage": 1.0,
+      "ranking": [
+       "penanganan",
+       "bantuan",
+       "pencegahan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [
+       "Tungro"
+      ],
+      "disease_source": "percakapan",
+      "params": []
+     },
+     "answer": "Penanganan tungro:\n• Cabut dan musnahkan tanaman bergejala sedini mungkin.\n• Pantau dan kendalikan populasi wereng hijau sesuai anjuran penyuluh.\n• Bajak lahan yang terserang berat.\nInformasi ini bersifat pendukung, bukan pengganti pemeriksaan penyuluh atau ahli pertanian."
+    },
+    {
+     "q": "obat blas apa ya min",
+     "nlu": {
+      "intent": "penanganan",
+      "source": "model",
+      "conf": 0.9983333610260423,
+      "coverage": 1.0,
+      "ranking": [
+       "penanganan",
+       "info_penyakit",
+       "pencegahan"
+      ],
+      "entities": {
+       "penyakit": [
+        "Blast"
+       ],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [
+       "Blast"
+      ],
+      "disease_source": "pertanyaan",
+      "params": []
+     },
+     "answer": "Penanganan blas:\n• Musnahkan sisa tanaman dan tunggul yang terinfeksi.\n• Hindari pemupukan nitrogen berlebih dan berikan nitrogen secara bertahap.\n• Hindari kekeringan; atur pengairan agar tanaman tidak stres air.\n• Bila serangan meluas, gunakan fungisida terdaftar sesuai anjuran penyuluh dan ikuti petunjuk label.\nData sensor saat ini yang mendukung penyakit ini: kelembapan udara sangat tinggi (93 %); suhu dalam rentang 24–28 °C (27 °C); tanah kering (36 %).\nInformasi ini bersifat pendukung, bukan pengganti pemeriksaan penyuluh atau ahli pertanian."
+    },
+    {
+     "q": "berapa ph tanah?",
+     "nlu": {
+      "intent": "lingkungan",
+      "source": "model",
+      "conf": 0.9990602503184801,
+      "coverage": 1.0,
+      "ranking": [
+       "lingkungan",
+       "risiko",
+       "pemupukan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [
+        "ph"
+       ],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": [
+       "ph"
+      ]
+     },
+     "answer": "Data sensor terbaru (hari ini 11.29).\n• pH tanah: 5,1 (di bawah ideal 5,5–7,0)\npH tanah asam: pertimbangkan pengapuran (dolomit) sesuai anjuran penyuluh."
+    },
+    {
+     "q": "kalau suhu?",
+     "nlu": {
+      "intent": "lingkungan",
+      "source": "model",
+      "conf": 0.8358562043074047,
+      "coverage": 1.0,
+      "ranking": [
+       "lingkungan",
+       "pemupukan",
+       "risiko"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [
+        "temp"
+       ],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": [
+       "temp"
+      ]
+     },
+     "answer": "Data sensor terbaru (hari ini 11.29).\n• Suhu udara: 27 °C (ideal)\nSemua parameter yang ditanyakan berada dalam batas ideal."
+    },
+    {
+     "q": "perlu pengairan?",
+     "nlu": {
+      "intent": "pengairan",
+      "source": "model",
+      "conf": 0.9998982418578642,
+      "coverage": 1.0,
+      "ranking": [
+       "pengairan",
+       "pemupukan",
+       "penanganan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Kelembapan tanah saat ini 36 % (ideal 50–80 %). Data sensor terbaru (hari ini 11.29).\nTanah mulai kering: tambah pengairan hingga genangan dangkal (±3–5 cm).\nKarena terkait blas, jangan biarkan tanah kekeringan."
+    },
+    {
+     "q": "Ada risiko hama?",
+     "nlu": {
+      "intent": "risiko",
+      "source": "model",
+      "conf": 0.9997530010300887,
+      "coverage": 1.0,
+      "ranking": [
+       "risiko",
+       "sapaan",
+       "bantuan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [
+       "Blast"
+      ],
+      "disease_source": "percakapan",
+      "params": []
+     },
+     "answer": "Model AgroLens mendeteksi gejala 4 penyakit, belum mendeteksi serangga hama secara langsung. Wereng hijau (penular tungro) perlu dipantau langsung di lahan.\nScan terakhir terindikasi blas (keyakinan sedang). Spora terbawa angin dan air irigasi, serta bertahan pada jerami, tunggul, benih terinfeksi, dan rumput inang.\nData sensor terbaru (hari ini 11.29).\n• Blas: kondisi mendukung, yaitu kelembapan udara sangat tinggi (93 %); suhu dalam rentang 24–28 °C (27 °C); tanah kering (36 %).\n• Hawar Daun Bakteri: kondisi mendukung, yaitu suhu dalam rentang 25–34 °C (27 °C); kelembapan udara di atas 70% (93 %).\n• Bercak Cokelat: kondisi mendukung, yaitu kelembapan udara di atas 85% (93 %); suhu dalam rentang 20–30 °C (27 °C).\nPenilaian ini adalah indikasi awal berdasarkan literatur, bukan kepastian."
+    },
+    {
+     "q": "pupuk apa yang cocok",
+     "nlu": {
+      "intent": "pemupukan",
+      "source": "model",
+      "conf": 0.9988304447493316,
+      "coverage": 1.0,
+      "ranking": [
+       "pemupukan",
+       "penanganan",
+       "bantuan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [
+       "Blast"
+      ],
+      "disease_source": "percakapan",
+      "params": []
+     },
+     "answer": "Terkait blas:\n• Hindari nitrogen berlebih; bagi pemupukan nitrogen menjadi beberapa kali.\n• Penambahan silika ke tanah dapat membantu ketahanan tanaman.\npH tanah saat ini 5,1 (di bawah ideal 5,5–7,0). pH tanah asam: pertimbangkan pengapuran (dolomit) sesuai anjuran penyuluh.\nDosis pasti bergantung pada uji tanah dan varietas; konsultasikan dengan penyuluh."
+    },
+    {
+     "q": "kapan panen",
+     "nlu": {
+      "intent": "panen",
+      "source": "model",
+      "conf": 0.9937899212472803,
+      "coverage": 1.0,
+      "ranking": [
+       "panen",
+       "pengairan",
+       "risiko"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Umur tanaman ±60 hari setelah tanam. Dari scan hari ini 10.05, fase vegetatif dengan warna kuning ±42%.\nPanen >1 bulan. Perkiraan ini dapat bergeser sesuai varietas dan cuaca."
+    },
+    {
+     "q": "seberapa yakin hasilnya",
+     "nlu": {
+      "intent": "keyakinan",
+      "source": "model",
+      "conf": 0.9999350454606252,
+      "coverage": 1.0,
+      "ranking": [
+       "keyakinan",
+       "kondisi_tanaman",
+       "riwayat"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Hasil \"Terindikasi Blas\" memiliki tingkat keyakinan sedang.\nKeyakinan deteksi tertinggi 71% dari 4 area terdeteksi.\nCara kerja: YOLO mendeteksi lokasi gejala, CNN mengklasifikasikan kondisi daun, lalu Plant Health Model menggabungkan keduanya (bobot 60:40) dengan data sensor. Hasil disimpan setelah stabil sekitar 1,5 detik.\nUntuk memastikan, lakukan scan ulang dari sudut lain.\nModel: YOLO26n v1 + MobileNetV3 v1 · PHM v2.\nInformasi ini bersifat pendukung, bukan pengganti pemeriksaan penyuluh atau ahli pertanian."
+    },
+    {
+     "q": "riwayat 2 scan terakhir",
+     "nlu": {
+      "intent": "riwayat",
+      "source": "model",
+      "conf": 0.9999991182662394,
+      "coverage": 1.0,
+      "ranking": [
+       "riwayat",
+       "bantuan",
+       "keyakinan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": 2
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Ada 3 pemeriksaan tersimpan. 2 terakhir:\n• hari ini 10.05: Terindikasi Blas (skor 38%)\n• kemarin 16.00: Tanaman tampak sehat (skor 92%)\nDibanding pemeriksaan sebelumnya, skor kesehatan menurun (92% → 38%).\nPenyakit di riwayat: Blas 2×."
+    },
+    {
+     "q": "berapa kali blas terdeteksi",
+     "nlu": {
+      "intent": "riwayat",
+      "source": "model",
+      "conf": 0.9999983610065237,
+      "coverage": 1.0,
+      "ranking": [
+       "riwayat",
+       "keyakinan",
+       "risiko"
+      ],
+      "entities": {
+       "penyakit": [
+        "Blast"
+       ],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [
+       "Blast"
+      ],
+      "disease_source": "pertanyaan",
+      "params": []
+     },
+     "answer": "Ada 3 pemeriksaan tersimpan. 3 terakhir:\n• hari ini 10.05: Terindikasi Blas (skor 38%)\n• kemarin 16.00: Tanaman tampak sehat (skor 92%)\n• 25 Okt 2026 09.00: Terindikasi Blas (skor 55%)\nDibanding pemeriksaan sebelumnya, skor kesehatan menurun (92% → 38%).\nBlas terdeteksi 2 kali dari 3 pemeriksaan."
+    },
+    {
+     "q": "makasih min",
+     "nlu": {
+      "intent": "terima_kasih",
+      "source": "model",
+      "conf": 0.9999968051172669,
+      "coverage": 1.0,
+      "ranking": [
+       "terima_kasih",
+       "sapaan",
+       "bantuan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Sama-sama! Lakukan scan ulang 2–3 hari lagi untuk memantau perkembangan blas."
+    },
+    {
+     "q": "siapa presiden indonesia",
+     "nlu": {
+      "intent": null,
+      "source": "tidak_dipahami",
+      "conf": 0.4778789354161231,
+      "coverage": 0.0,
+      "ranking": [
+       "bantuan",
+       "sapaan",
+       "lingkungan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Maaf, saya belum memahami pertanyaan itu.\nSaya dapat menjawab seputar hasil scan, penyakit padi, data sensor, pengairan, pemupukan, waktu panen, dan riwayat pemeriksaan."
+    },
+    {
+     "q": "halo",
+     "nlu": {
+      "intent": "sapaan",
+      "source": "model",
+      "conf": 0.8941041922528689,
+      "coverage": 1.0,
+      "ranking": [
+       "sapaan",
+       "lingkungan",
+       "info_penyakit"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Halo! Saya Ask AgroLens, asisten untuk memahami hasil scan dan kondisi lahan Anda. Scan terakhir (hari ini 10.05): Terindikasi Blas. Silakan tanyakan kondisi padi, penyakit, data sensor, pengairan, atau waktu panen."
+    },
+    {
+     "q": "gejala hawar daun bakteri seperti apa",
+     "nlu": {
+      "intent": "info_penyakit",
+      "source": "model",
+      "conf": 0.9998451945045241,
+      "coverage": 1.0,
+      "ranking": [
+       "info_penyakit",
+       "penanganan",
+       "pencegahan"
+      ],
+      "entities": {
+       "penyakit": [
+        "Blight"
+       ],
+       "parameter": [],
+       "aspek": [
+        "gejala"
+       ],
+       "jumlah": null
+      },
+      "diseases": [
+       "Blight"
+      ],
+      "disease_source": "pertanyaan",
+      "params": []
+     },
+     "answer": "Hawar Daun Bakteri disebabkan oleh bakteri Xanthomonas oryzae pv. oryzae.\nGejala:\n• Garis kebasahan pada tepi daun bagian atas yang berubah kuning hingga putih keabu-abuan dengan tepi bergelombang, dimulai dari ujung daun.\n• Pada bibit atau tanaman muda, daun layu dan tanaman dapat mati (kresek).\n• Kadang muncul tetesan eksudat bakteri seperti susu yang mengering menjadi kerak.\nSumber: PhilRice dan Pacific Pests (IRRI)."
+    },
+    {
+     "q": "bagaimana penyebarannya",
+     "nlu": {
+      "intent": "info_penyakit",
+      "source": "konteks",
+      "conf": 0.43233628625261394,
+      "coverage": 1.0,
+      "ranking": [
+       "info_penyakit",
+       "pencegahan",
+       "penanganan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [
+        "penyebaran"
+       ],
+       "jumlah": null
+      },
+      "diseases": [
+       "Blight"
+      ],
+      "disease_source": "percakapan",
+      "params": []
+     },
+     "answer": "Hawar Daun Bakteri disebabkan oleh bakteri Xanthomonas oryzae pv. oryzae.\nPenyebaran: Bakteri menyebar melalui air irigasi atau genangan, percikan hujan berangin, dan benih, serta bertahan pada gulma dan sisa tanaman.\nSumber: PhilRice dan Pacific Pests (IRRI)."
+    },
+    {
+     "q": "apakah tungro berbahaya",
+     "nlu": {
+      "intent": "risiko",
+      "source": "model",
+      "conf": 0.7242515810146314,
+      "coverage": 1.0,
+      "ranking": [
+       "risiko",
+       "info_penyakit",
+       "penanganan"
+      ],
+      "entities": {
+       "penyakit": [
+        "Tungro"
+       ],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [
+       "Tungro"
+      ],
+      "disease_source": "pertanyaan",
+      "params": []
+     },
+     "answer": "Scan terakhir terindikasi blas (keyakinan sedang). Spora terbawa angin dan air irigasi, serta bertahan pada jerami, tunggul, benih terinfeksi, dan rumput inang.\nData sensor terbaru (hari ini 11.29).\n• Tungro: risikonya tidak dapat dinilai dari sensor karena ditularkan wereng hijau.\nPenilaian ini adalah indikasi awal berdasarkan literatur, bukan kepastian."
+    },
+    {
+     "q": "bagaimana kondisi lingkungan",
+     "nlu": {
+      "intent": "lingkungan",
+      "source": "model",
+      "conf": 0.9997098075020736,
+      "coverage": 1.0,
+      "ranking": [
+       "lingkungan",
+       "kondisi_tanaman",
+       "risiko"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Data sensor terbaru (hari ini 11.29).\n• Suhu udara: 27 °C (ideal)\n• pH tanah: 5,1 (di bawah ideal 5,5–7,0)\n• Kelembapan tanah: 36 % (di bawah ideal 50–80 %)\n• Kelembapan udara: 93 % (di atas ideal 60–90 %)\npH tanah asam: pertimbangkan pengapuran (dolomit) sesuai anjuran penyuluh. Tanah mulai kering; pertimbangkan menambah pengairan. Kelembapan udara tinggi dapat mendukung penyakit jamur; lakukan scan rutin."
+    },
+    {
+     "q": "kelembapan berapa",
+     "nlu": {
+      "intent": "lingkungan",
+      "source": "model",
+      "conf": 0.9987574819231404,
+      "coverage": 1.0,
+      "ranking": [
+       "lingkungan",
+       "risiko",
+       "pemupukan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [
+        "lembap"
+       ],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": [
+       "lembap"
+      ]
+     },
+     "answer": "Data sensor terbaru (hari ini 11.29).\n• Kelembapan tanah: 36 % (di bawah ideal 50–80 %)\n• Kelembapan udara: 93 % (di atas ideal 60–90 %)\nTanah mulai kering; pertimbangkan menambah pengairan. Kelembapan udara tinggi dapat mendukung penyakit jamur; lakukan scan rutin."
+    }
+   ]
+  },
+  {
+   "name": "sehat_fahrenheit",
+   "context": {
+    "scan": {
+     "available": true,
+     "status": "sehat",
+     "label": "Healthy",
+     "title": "Tanaman tampak sehat",
+     "level": "tinggi",
+     "health": 91,
+     "maturity": 88,
+     "phase": "Pemasakan",
+     "harvest": "Panen ±7-10 hari",
+     "note": "Keyakinan tinggi (91%, kedua model sepakat)",
+     "advice": null,
+     "detections": 2,
+     "top_conf": 0.93,
+     "time": "2026-10-30T07:45:00",
+     "model": "YOLO26n v1 + MobileNetV3 v1 · PHM v2"
+    },
+    "sensor": {
+     "params": [
+      {
+       "key": "temp",
+       "label": "Suhu udara",
+       "ideal": "24–32 °C",
+       "lo": 24,
+       "hi": 32,
+       "value": 29.6
+      },
+      {
+       "key": "ph",
+       "label": "pH tanah",
+       "ideal": "5,5–7,0",
+       "lo": 5.5,
+       "hi": 7.0,
+       "value": 6.4
+      },
+      {
+       "key": "soil",
+       "label": "Kelembapan tanah",
+       "ideal": "50–80 %",
+       "lo": 50,
+       "hi": 80,
+       "value": 66.0
+      },
+      {
+       "key": "hum",
+       "label": "Kelembapan udara",
+       "ideal": "60–90 %",
+       "lo": 60,
+       "hi": 90,
+       "value": 78.0
+      }
+     ],
+     "fresh": false,
+     "time": "2026-10-30T07:40:00",
+     "metric": false
+    },
+    "history": [
+     {
+      "time": "2026-10-30T07:45:00",
+      "title": "Tanaman tampak sehat",
+      "score": 91,
+      "label": "Healthy"
+     },
+     {
+      "time": "2026-10-20T08:00:00",
+      "title": "Tanaman tampak sehat",
+      "score": 91,
+      "label": "Healthy"
+     }
+    ],
+    "now": "2026-10-31T09:00:00",
+    "hst": 98
+   },
+   "turns": [
+    {
+     "q": "Mengapa padi ini sudah menguning?",
+     "nlu": {
+      "intent": "kondisi_tanaman",
+      "source": "model",
+      "conf": 0.998716886225801,
+      "coverage": 1.0,
+      "ranking": [
+       "kondisi_tanaman",
+       "panen",
+       "info_penyakit"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Hasil scan kemarin 07.45: Tanaman tampak sehat.\nTidak terdeteksi gejala penyakit; daun tampak sehat (skor kesehatan 91%).\nArea terdeteksi: 2 (keyakinan tertinggi 93%).\nPerkiraan fase: pemasakan (warna kuning ±88%).\nCatatan: Keyakinan tinggi (91%, kedua model sepakat).\nInformasi ini bersifat pendukung, bukan pengganti pemeriksaan penyuluh atau ahli pertanian."
+    },
+    {
+     "q": "Kapan waktu panen?",
+     "nlu": {
+      "intent": "panen",
+      "source": "model",
+      "conf": 0.9999600639704493,
+      "coverage": 1.0,
+      "ranking": [
+       "panen",
+       "pemupukan",
+       "pengairan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Umur tanaman ±98 hari setelah tanam. Dari scan kemarin 07.45, fase pemasakan dengan warna kuning ±88%.\nPanen ±7-10 hari. Perkiraan ini dapat bergeser sesuai varietas dan cuaca."
+    },
+    {
+     "q": "Perlu pengairan?",
+     "nlu": {
+      "intent": "pengairan",
+      "source": "model",
+      "conf": 0.9998982418578642,
+      "coverage": 1.0,
+      "ranking": [
+       "pengairan",
+       "pemupukan",
+       "penanganan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Kelembapan tanah saat ini 66 % (ideal 50–80 %). Data sensor terakhir (kemarin 07.40) belum diperbarui, jadi nilainya mungkin sudah berubah.\nPadi mendekati panen: hentikan pengairan menjelang panen agar gabah kering merata."
+    },
+    {
+     "q": "Bagaimana kondisi lingkungan?",
+     "nlu": {
+      "intent": "lingkungan",
+      "source": "model",
+      "conf": 0.9997098075020736,
+      "coverage": 1.0,
+      "ranking": [
+       "lingkungan",
+       "kondisi_tanaman",
+       "risiko"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Data sensor terakhir (kemarin 07.40) belum diperbarui, jadi nilainya mungkin sudah berubah.\n• Suhu udara: 85 °F (ideal)\n• pH tanah: 6,4 (ideal)\n• Kelembapan tanah: 66 % (ideal)\n• Kelembapan udara: 78 % (ideal)\nSemua parameter yang ditanyakan berada dalam batas ideal."
+    },
+    {
+     "q": "cara mengatasinya",
+     "nlu": {
+      "intent": "penanganan",
+      "source": "model",
+      "conf": 0.998450819499163,
+      "coverage": 1.0,
+      "ranking": [
+       "penanganan",
+       "bantuan",
+       "pencegahan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Scan terakhir tidak menunjukkan gejala penyakit, jadi belum perlu tindakan pengendalian. Langkah pencegahan umum:\n• Gunakan benih sehat dan varietas tahan.\n• Hindari pemupukan nitrogen berlebih dan jarak tanam terlalu rapat.\n• Bersihkan gulma dan sisa tanaman terinfeksi setelah panen.\n• Lakukan scan rutin agar gejala terdeteksi lebih awal."
+    },
+    {
+     "q": "cara mencegah penyakit padi",
+     "nlu": {
+      "intent": "pencegahan",
+      "source": "model",
+      "conf": 0.9999899092442182,
+      "coverage": 1.0,
+      "ranking": [
+       "pencegahan",
+       "penanganan",
+       "kondisi_tanaman"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Langkah pencegahan umum penyakit padi:\n• Gunakan benih sehat dan varietas tahan.\n• Hindari pemupukan nitrogen berlebih dan jarak tanam terlalu rapat.\n• Bersihkan gulma dan sisa tanaman terinfeksi setelah panen.\n• Lakukan scan rutin agar gejala terdeteksi lebih awal."
+    },
+    {
+     "q": "Ada risiko hama?",
+     "nlu": {
+      "intent": "risiko",
+      "source": "model",
+      "conf": 0.9997530010300887,
+      "coverage": 1.0,
+      "ranking": [
+       "risiko",
+       "sapaan",
+       "bantuan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Model AgroLens mendeteksi gejala 4 penyakit, belum mendeteksi serangga hama secara langsung. Wereng hijau (penular tungro) perlu dipantau langsung di lahan.\nScan terakhir tidak menunjukkan gejala penyakit.\nData sensor terakhir (kemarin 07.40) belum diperbarui, jadi nilainya mungkin sudah berubah.\n• Hawar Daun Bakteri: kondisi mendukung, yaitu suhu dalam rentang 25–34 °C (85 °F); kelembapan udara di atas 70% (78 %).\n• Bercak Cokelat: kondisi mendukung, yaitu suhu dalam rentang 20–30 °C (85 °F).\nPenilaian ini adalah indikasi awal berdasarkan literatur, bukan kepastian."
+    },
+    {
+     "q": "seberapa yakin hasilnya",
+     "nlu": {
+      "intent": "keyakinan",
+      "source": "model",
+      "conf": 0.9999350454606252,
+      "coverage": 1.0,
+      "ranking": [
+       "keyakinan",
+       "kondisi_tanaman",
+       "riwayat"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Hasil \"Tanaman tampak sehat\" memiliki tingkat keyakinan tinggi.\nKeyakinan deteksi tertinggi 93% dari 2 area terdeteksi.\nCara kerja: YOLO mendeteksi lokasi gejala, CNN mengklasifikasikan kondisi daun, lalu Plant Health Model menggabungkan keduanya (bobot 60:40) dengan data sensor. Hasil disimpan setelah stabil sekitar 1,5 detik.\nModel: YOLO26n v1 + MobileNetV3 v1 · PHM v2.\nInformasi ini bersifat pendukung, bukan pengganti pemeriksaan penyuluh atau ahli pertanian."
+    },
+    {
+     "q": "riwayat scan saya",
+     "nlu": {
+      "intent": "riwayat",
+      "source": "model",
+      "conf": 0.9994172342356578,
+      "coverage": 1.0,
+      "ranking": [
+       "riwayat",
+       "kondisi_tanaman",
+       "keyakinan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Ada 2 pemeriksaan tersimpan. 2 terakhir:\n• kemarin 07.45: Tanaman tampak sehat (skor 91%)\n• 20 Okt 2026 08.00: Tanaman tampak sehat (skor 91%)\nDibanding pemeriksaan sebelumnya, skor kesehatan stabil (91% → 91%).\nBelum ada penyakit yang terdeteksi di riwayat."
+    },
+    {
+     "q": "terima kasih",
+     "nlu": {
+      "intent": "terima_kasih",
+      "source": "model",
+      "conf": 0.9999968051172669,
+      "coverage": 1.0,
+      "ranking": [
+       "terima_kasih",
+       "sapaan",
+       "bantuan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Sama-sama! Lakukan scan rutin agar perubahan kondisi padi cepat terpantau."
+    },
+    {
+     "q": "apa yang bisa kamu lakukan",
+     "nlu": {
+      "intent": "bantuan",
+      "source": "model",
+      "conf": 0.9992998855247844,
+      "coverage": 1.0,
+      "ranking": [
+       "bantuan",
+       "penanganan",
+       "keyakinan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Saya dapat membantu menjelaskan:\n• Hasil scan, misalnya \"bagaimana kondisi padi saya?\"\n• Penyakit Blas, Hawar Daun Bakteri, Bercak Cokelat, dan Tungro, misalnya \"apa gejala blas?\"\n• Penanganan dan pencegahan, misalnya \"cara mengatasi tungro?\"\n• Data sensor, misalnya \"berapa pH tanah?\"\n• Pengairan, pemupukan, waktu panen, dan riwayat scan.\nJawaban disusun dari hasil scan, data sensor, dan riwayat Anda sebagai informasi pendukung."
+    },
+    {
+     "q": "resep nasi goreng",
+     "nlu": {
+      "intent": null,
+      "source": "tidak_dipahami",
+      "conf": 0.09813084112149531,
+      "coverage": 0.0,
+      "ranking": [
+       "penanganan",
+       "kondisi_tanaman",
+       "info_penyakit"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Maaf, saya belum memahami pertanyaan itu.\nSaya dapat menjawab seputar hasil scan, penyakit padi, data sensor, pengairan, pemupukan, waktu panen, dan riwayat pemeriksaan."
+    }
+   ]
+  },
+  {
+   "name": "kosong",
+   "context": {
+    "scan": {
+     "available": false,
+     "status": null,
+     "label": null,
+     "title": "",
+     "level": null,
+     "health": 0,
+     "maturity": 0,
+     "phase": "",
+     "harvest": "",
+     "note": "",
+     "advice": null,
+     "detections": 0,
+     "top_conf": null,
+     "time": null,
+     "model": ""
+    },
+    "sensor": {
+     "params": [],
+     "fresh": false,
+     "time": null,
+     "metric": true
+    },
+    "history": [],
+    "now": "2026-11-01T00:30:00",
+    "hst": 12
+   },
+   "turns": [
+    {
+     "q": "Bagaimana kondisi padi ini?",
+     "nlu": {
+      "intent": "kondisi_tanaman",
+      "source": "model",
+      "conf": 0.995985172188089,
+      "coverage": 1.0,
+      "ranking": [
+       "kondisi_tanaman",
+       "lingkungan",
+       "riwayat"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Belum ada hasil scan yang bisa saya jelaskan. Buka menu Scan dan arahkan kamera ke daun padi; hasilnya tersimpan otomatis ke Riwayat dan dapat saya bahas di sini."
+    },
+    {
+     "q": "Kapan waktu panen?",
+     "nlu": {
+      "intent": "panen",
+      "source": "model",
+      "conf": 0.9999600639704493,
+      "coverage": 1.0,
+      "ranking": [
+       "panen",
+       "pemupukan",
+       "pengairan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Umur tanaman ±12 hari setelah tanam (dari tanggal tanam di Akun). Lakukan scan agar fase dan kematangan bulir dapat diperkirakan."
+    },
+    {
+     "q": "berapa suhu sekarang",
+     "nlu": {
+      "intent": "lingkungan",
+      "source": "model",
+      "conf": 0.999973612024821,
+      "coverage": 1.0,
+      "ranking": [
+       "lingkungan",
+       "risiko",
+       "panen"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [
+        "temp"
+       ],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": [
+       "temp"
+      ]
+     },
+     "answer": "Data sensor belum tersedia. Pastikan perangkat IoT aktif dan terhubung, lalu coba lagi. Tanpa data sensor, penilaian hanya berdasarkan hasil scan."
+    },
+    {
+     "q": "perlu pengairan?",
+     "nlu": {
+      "intent": "pengairan",
+      "source": "model",
+      "conf": 0.9998982418578642,
+      "coverage": 1.0,
+      "ranking": [
+       "pengairan",
+       "pemupukan",
+       "penanganan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Sensor kelembapan tanah tidak tersedia, jadi saran berikut belum memakai data lapangan.\nJaga genangan dangkal (±3–5 cm) sesuai fase tanaman."
+    },
+    {
+     "q": "pupuk apa yang cocok",
+     "nlu": {
+      "intent": "pemupukan",
+      "source": "model",
+      "conf": 0.9988304447493316,
+      "coverage": 1.0,
+      "ranking": [
+       "pemupukan",
+       "penanganan",
+       "bantuan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Panduan umum pemupukan:\n• Gunakan pemupukan berimbang sesuai rekomendasi setempat (sebaiknya berdasarkan uji tanah).\n• Dosis pupuk bergantung pada kondisi lahan dan varietas; konsultasikan dengan penyuluh.\nData pH tanah tidak tersedia, jadi kebutuhan pengapuran belum bisa dinilai.\nDosis pasti bergantung pada uji tanah dan varietas; konsultasikan dengan penyuluh."
+    },
+    {
+     "q": "riwayat scan",
+     "nlu": {
+      "intent": "riwayat",
+      "source": "model",
+      "conf": 0.9994172342356578,
+      "coverage": 1.0,
+      "ranking": [
+       "riwayat",
+       "kondisi_tanaman",
+       "keyakinan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Belum ada riwayat pemeriksaan. Hasil scan yang tervalidasi akan tersimpan otomatis."
+    },
+    {
+     "q": "seberapa yakin hasilnya",
+     "nlu": {
+      "intent": "keyakinan",
+      "source": "model",
+      "conf": 0.9999350454606252,
+      "coverage": 1.0,
+      "ranking": [
+       "keyakinan",
+       "kondisi_tanaman",
+       "riwayat"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Belum ada hasil scan yang dapat dinilai keyakinannya."
+    },
+    {
+     "q": "cara mengatasinya",
+     "nlu": {
+      "intent": "penanganan",
+      "source": "model",
+      "conf": 0.998450819499163,
+      "coverage": 1.0,
+      "ranking": [
+       "penanganan",
+       "bantuan",
+       "pencegahan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Penyakit apa yang ingin ditangani? AgroLens mengenali Blas, Hawar Daun Bakteri, Bercak Cokelat, dan Tungro."
+    },
+    {
+     "q": "apa itu penyakit ini",
+     "nlu": {
+      "intent": "info_penyakit",
+      "source": "model",
+      "conf": 0.5395142527276017,
+      "coverage": 1.0,
+      "ranking": [
+       "info_penyakit",
+       "kondisi_tanaman",
+       "penanganan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "AgroLens saat ini mengenali 4 penyakit padi: Blas, Hawar Daun Bakteri, Bercak Cokelat, dan Tungro. Sebutkan salah satunya, misalnya \"apa gejala blas?\""
+    },
+    {
+     "q": "ada risiko penyakit?",
+     "nlu": {
+      "intent": "risiko",
+      "source": "model",
+      "conf": 0.9991282646943916,
+      "coverage": 1.0,
+      "ranking": [
+       "risiko",
+       "info_penyakit",
+       "pencegahan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Data sensor tidak tersedia, jadi risiko dari kondisi lingkungan belum bisa dinilai.\nPenilaian ini adalah indikasi awal berdasarkan literatur, bukan kepastian."
+    },
+    {
+     "q": "halo",
+     "nlu": {
+      "intent": "sapaan",
+      "source": "model",
+      "conf": 0.8941041922528689,
+      "coverage": 1.0,
+      "ranking": [
+       "sapaan",
+       "lingkungan",
+       "info_penyakit"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Halo! Saya Ask AgroLens, asisten untuk memahami hasil scan dan kondisi lahan Anda. Silakan tanyakan kondisi padi, penyakit, data sensor, pengairan, atau waktu panen."
+    }
+   ]
+  },
+  {
+   "name": "riwayat_tungro",
+   "context": {
+    "scan": {
+     "available": true,
+     "status": "terindikasi",
+     "label": "Tungro",
+     "title": "Terindikasi Tungro",
+     "level": null,
+     "health": 44,
+     "maturity": 55,
+     "phase": "Pengisian bulir",
+     "harvest": "Panen ±3-4 minggu",
+     "note": "Keyakinan sedang (58%, model belum sepakat). Tungro ditularkan oleh wereng hijau; data sensor tidak menentukan risiko tungro.",
+     "advice": "Cabut dan musnahkan tanaman bergejala sedini mungkin.",
+     "detections": 1,
+     "top_conf": 0.64,
+     "time": "2026-10-28T15:12:00",
+     "model": "YOLO26n v1 + MobileNetV3 v1 · PHM v2"
+    },
+    "sensor": {
+     "params": [
+      {
+       "key": "ph",
+       "label": "pH tanah",
+       "ideal": "5,5–7,0",
+       "lo": 5.5,
+       "hi": 7.0,
+       "value": 7.6
+      },
+      {
+       "key": "soil",
+       "label": "Kelembapan tanah",
+       "ideal": "50–80 %",
+       "lo": 50,
+       "hi": 80,
+       "value": 88.0
+      }
+     ],
+     "fresh": true,
+     "time": "2026-10-31T08:00:00",
+     "metric": true
+    },
+    "history": [
+     {
+      "time": "2026-10-28T15:12:00",
+      "title": "Terindikasi Tungro",
+      "score": 44,
+      "label": "Tungro"
+     }
+    ],
+    "now": "2026-10-31T08:01:00",
+    "hst": 45
+   },
+   "turns": [
+    {
+     "q": "Bagaimana kondisi padi ini?",
+     "nlu": {
+      "intent": "kondisi_tanaman",
+      "source": "model",
+      "conf": 0.995985172188089,
+      "coverage": 1.0,
+      "ranking": [
+       "kondisi_tanaman",
+       "lingkungan",
+       "riwayat"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Hasil scan 28 Okt 2026 15.12: Terindikasi Tungro.\nModel mendeteksi gejala tungro (skor kesehatan 44%).\nArea terdeteksi: 1 (keyakinan tertinggi 64%).\nPerkiraan fase: pengisian bulir (warna kuning ±55%).\nCatatan: Keyakinan sedang (58%, model belum sepakat). Tungro ditularkan oleh wereng hijau; data sensor tidak menentukan risiko tungro.\nSaran: Cabut dan musnahkan tanaman bergejala sedini mungkin.\nInformasi ini bersifat pendukung, bukan pengganti pemeriksaan penyuluh atau ahli pertanian."
+    },
+    {
+     "q": "kenapa daunnya kuning",
+     "nlu": {
+      "intent": "kondisi_tanaman",
+      "source": "model",
+      "conf": 0.9999937787879005,
+      "coverage": 1.0,
+      "ranking": [
+       "kondisi_tanaman",
+       "info_penyakit",
+       "keyakinan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Hasil scan 28 Okt 2026 15.12: Terindikasi Tungro.\nModel mendeteksi gejala tungro (skor kesehatan 44%).\nArea terdeteksi: 1 (keyakinan tertinggi 64%).\nPerkiraan fase: pengisian bulir (warna kuning ±55%).\nDaun menguning juga merupakan gejala tungro, jadi warna kuning belum tentu tanda padi matang.\nCatatan: Keyakinan sedang (58%, model belum sepakat). Tungro ditularkan oleh wereng hijau; data sensor tidak menentukan risiko tungro.\nSaran: Cabut dan musnahkan tanaman bergejala sedini mungkin.\nInformasi ini bersifat pendukung, bukan pengganti pemeriksaan penyuluh atau ahli pertanian."
+    },
+    {
+     "q": "penyebabnya apa",
+     "nlu": {
+      "intent": "info_penyakit",
+      "source": "model",
+      "conf": 0.9990451396104889,
+      "coverage": 1.0,
+      "ranking": [
+       "info_penyakit",
+       "bantuan",
+       "penanganan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [
+        "penyebab"
+       ],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Berdasarkan scan terakhir (Terindikasi Tungro):\nTungro disebabkan oleh virus tungro yang ditularkan oleh wereng hijau.\nKondisi yang mendukung:\n• Varietas rentan dan adanya wereng hijau di lahan.\n• Tanam tidak serempak atau terus-menerus tanpa masa bera.\n• Tanaman pada fase vegetatif hingga anakan.\nSumber: PhilRice dan Pacific Pests (IRRI)."
+    },
+    {
+     "q": "cara mengatasinya",
+     "nlu": {
+      "intent": "penanganan",
+      "source": "model",
+      "conf": 0.998450819499163,
+      "coverage": 1.0,
+      "ranking": [
+       "penanganan",
+       "bantuan",
+       "pencegahan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Berdasarkan scan terakhir (Terindikasi Tungro):\nPenanganan tungro:\n• Cabut dan musnahkan tanaman bergejala sedini mungkin.\n• Pantau dan kendalikan populasi wereng hijau sesuai anjuran penyuluh.\n• Bajak lahan yang terserang berat.\nInformasi ini bersifat pendukung, bukan pengganti pemeriksaan penyuluh atau ahli pertanian."
+    },
+    {
+     "q": "gimana biar ga nular",
+     "nlu": {
+      "intent": "pencegahan",
+      "source": "model",
+      "conf": 0.9999859575359882,
+      "coverage": 1.0,
+      "ranking": [
+       "pencegahan",
+       "lingkungan",
+       "pengairan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [
+        "penyebaran"
+       ],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Pencegahan tungro:\n• Tanam serempak dan beri masa bera sekitar 1 bulan di area terdampak.\n• Gunakan varietas tahan dan lakukan pergiliran varietas.\n• Periksa gejala sejak persemaian dan awal pertumbuhan."
+    },
+    {
+     "q": "Ada risiko hama?",
+     "nlu": {
+      "intent": "risiko",
+      "source": "model",
+      "conf": 0.9997530010300887,
+      "coverage": 1.0,
+      "ranking": [
+       "risiko",
+       "sapaan",
+       "bantuan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Model AgroLens mendeteksi gejala 4 penyakit, belum mendeteksi serangga hama secara langsung. Wereng hijau (penular tungro) perlu dipantau langsung di lahan.\nScan terakhir terindikasi tungro. Ditularkan oleh wereng hijau dari tanaman sakit ke tanaman sehat; risikonya tidak ditentukan oleh data suhu, pH, atau kelembapan.\nData sensor terbaru (hari ini 08.00).\n• Hawar Daun Bakteri: kondisi mendukung, yaitu lahan sangat basah/tergenang (88 %).\nPenilaian ini adalah indikasi awal berdasarkan literatur, bukan kepastian."
+    },
+    {
+     "q": "Kapan waktu panen?",
+     "nlu": {
+      "intent": "panen",
+      "source": "model",
+      "conf": 0.9999600639704493,
+      "coverage": 1.0,
+      "ranking": [
+       "panen",
+       "pemupukan",
+       "pengairan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Umur tanaman ±45 hari setelah tanam. Dari scan 28 Okt 2026 15.12, fase pengisian bulir dengan warna kuning ±55%.\nPanen ±3-4 minggu. Perkiraan ini dapat bergeser sesuai varietas dan cuaca.\nCatatan: daun menguning pada tungro bukan tanda matang; pastikan yang menguning adalah bulir."
+    },
+    {
+     "q": "seberapa yakin hasilnya",
+     "nlu": {
+      "intent": "keyakinan",
+      "source": "model",
+      "conf": 0.9999350454606252,
+      "coverage": 1.0,
+      "ranking": [
+       "keyakinan",
+       "kondisi_tanaman",
+       "riwayat"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Hasil \"Terindikasi Tungro\" diambil dari Riwayat; tingkat keyakinannya tampil di layar Scan saat pemeriksaan.\nKeyakinan deteksi tertinggi 64% dari 1 area terdeteksi.\nCara kerja: YOLO mendeteksi lokasi gejala, CNN mengklasifikasikan kondisi daun, lalu Plant Health Model menggabungkan keduanya (bobot 60:40) dengan data sensor. Hasil disimpan setelah stabil sekitar 1,5 detik.\nModel: YOLO26n v1 + MobileNetV3 v1 · PHM v2.\nInformasi ini bersifat pendukung, bukan pengganti pemeriksaan penyuluh atau ahli pertanian."
+    },
+    {
+     "q": "ph tanah berapa",
+     "nlu": {
+      "intent": "lingkungan",
+      "source": "model",
+      "conf": 0.9987574819231404,
+      "coverage": 1.0,
+      "ranking": [
+       "lingkungan",
+       "risiko",
+       "pemupukan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [
+        "ph"
+       ],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": [
+       "ph"
+      ]
+     },
+     "answer": "Data sensor terbaru (hari ini 08.00).\n• pH tanah: 7,6 (di atas ideal 5,5–7,0)\npH tanah di atas batas ideal: konsultasikan perbaikan tanah dengan penyuluh."
+    },
+    {
+     "q": "kalau kelembapan tanah?",
+     "nlu": {
+      "intent": "lingkungan",
+      "source": "model",
+      "conf": 0.8358562043074047,
+      "coverage": 1.0,
+      "ranking": [
+       "lingkungan",
+       "pemupukan",
+       "risiko"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [
+        "soil"
+       ],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": [
+       "soil"
+      ]
+     },
+     "answer": "Data sensor terbaru (hari ini 08.00).\n• Kelembapan tanah: 88 % (di atas ideal 50–80 %)\nTanah sangat basah; periksa saluran drainase."
+    },
+    {
+     "q": "perlu pengairan?",
+     "nlu": {
+      "intent": "pengairan",
+      "source": "model",
+      "conf": 0.9998982418578642,
+      "coverage": 1.0,
+      "ranking": [
+       "pengairan",
+       "pemupukan",
+       "penanganan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Kelembapan tanah saat ini 88 % (ideal 50–80 %). Data sensor terbaru (hari ini 08.00).\nTanah sangat basah: kurangi genangan dan perbaiki saluran drainase."
+    },
+    {
+     "q": "pupuk apa yang cocok",
+     "nlu": {
+      "intent": "pemupukan",
+      "source": "model",
+      "conf": 0.9988304447493316,
+      "coverage": 1.0,
+      "ranking": [
+       "pemupukan",
+       "penanganan",
+       "bantuan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Terkait tungro:\n• Pemupukan tidak menyembuhkan tungro; utamakan pencabutan tanaman sakit dan pengendalian wereng hijau.\npH tanah saat ini 7,6 (di atas ideal 5,5–7,0). pH tanah di atas batas ideal: konsultasikan perbaikan tanah dengan penyuluh.\nDosis pasti bergantung pada uji tanah dan varietas; konsultasikan dengan penyuluh."
+    },
+    {
+     "q": "makasih",
+     "nlu": {
+      "intent": "terima_kasih",
+      "source": "model",
+      "conf": 0.9999968051172669,
+      "coverage": 1.0,
+      "ranking": [
+       "terima_kasih",
+       "sapaan",
+       "bantuan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Sama-sama! Lakukan scan ulang 2–3 hari lagi untuk memantau perkembangan tungro."
+    }
+   ]
+  },
+  {
+   "name": "simulasi_hawar",
+   "context": {
+    "scan": {
+     "available": true,
+     "status": null,
+     "label": null,
+     "title": "Scan padi – pengisian bulir",
+     "level": null,
+     "health": 82,
+     "maturity": 63,
+     "phase": "Pengisian bulir",
+     "harvest": "Panen ±3-4 minggu",
+     "note": "Sebagian bulir mulai menguning (±63%). Tidak ada bercak penyakit.",
+     "advice": null,
+     "detections": 0,
+     "top_conf": null,
+     "time": "2026-10-31T06:00:00",
+     "model": "YOLO26n v1 + MobileNetV3 v1 · PHM v2"
+    },
+    "sensor": {
+     "params": [
+      {
+       "key": "temp",
+       "label": "Suhu udara",
+       "ideal": "24–32 °C",
+       "lo": 24,
+       "hi": 32,
+       "value": 33.2
+      },
+      {
+       "key": "soil",
+       "label": "Kelembapan tanah",
+       "ideal": "50–80 %",
+       "lo": 50,
+       "hi": 80,
+       "value": 90.0
+      },
+      {
+       "key": "hum",
+       "label": "Kelembapan udara",
+       "ideal": "60–90 %",
+       "lo": 60,
+       "hi": 90,
+       "value": 85.5
+      }
+     ],
+     "fresh": true,
+     "time": "2026-10-31T06:01:00",
+     "metric": true
+    },
+    "history": [
+     {
+      "time": "2026-10-31T06:00:00",
+      "title": "Scan padi – pengisian bulir",
+      "score": 82,
+      "label": null
+     },
+     {
+      "time": "2026-10-29T06:00:00",
+      "title": "Scan padi – pengisian bulir",
+      "score": 85,
+      "label": null
+     }
+    ],
+    "now": "2026-10-31T06:05:00",
+    "hst": 75
+   },
+   "turns": [
+    {
+     "q": "Bagaimana kondisi padi ini?",
+     "nlu": {
+      "intent": "kondisi_tanaman",
+      "source": "model",
+      "conf": 0.995985172188089,
+      "coverage": 1.0,
+      "ranking": [
+       "kondisi_tanaman",
+       "lingkungan",
+       "riwayat"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Hasil scan hari ini 06.00: Scan padi – pengisian bulir.\nSkor kesehatan 82% dari analisis warna (mode simulasi, tanpa model AI).\nPerkiraan fase: pengisian bulir (warna kuning ±63%).\nCatatan: Sebagian bulir mulai menguning (±63%). Tidak ada bercak penyakit.\nInformasi ini bersifat pendukung, bukan pengganti pemeriksaan penyuluh atau ahli pertanian."
+    },
+    {
+     "q": "seberapa yakin hasilnya",
+     "nlu": {
+      "intent": "keyakinan",
+      "source": "model",
+      "conf": 0.9999350454606252,
+      "coverage": 1.0,
+      "ranking": [
+       "keyakinan",
+       "kondisi_tanaman",
+       "riwayat"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Hasil ini berasal dari mode simulasi (analisis warna), bukan model AI, sehingga hanya perkiraan kasar.\nInformasi ini bersifat pendukung, bukan pengganti pemeriksaan penyuluh atau ahli pertanian."
+    },
+    {
+     "q": "Ada risiko hama?",
+     "nlu": {
+      "intent": "risiko",
+      "source": "model",
+      "conf": 0.9997530010300887,
+      "coverage": 1.0,
+      "ranking": [
+       "risiko",
+       "sapaan",
+       "bantuan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Model AgroLens mendeteksi gejala 4 penyakit, belum mendeteksi serangga hama secara langsung. Wereng hijau (penular tungro) perlu dipantau langsung di lahan.\nData sensor terbaru (hari ini 06.01).\n• Hawar Daun Bakteri: kondisi mendukung, yaitu suhu dalam rentang 25–34 °C (33 °C); kelembapan udara di atas 70% (86 %); lahan sangat basah/tergenang (90 %).\n• Bercak Cokelat: kondisi mendukung, yaitu kelembapan udara di atas 85% (86 %).\nPenilaian ini adalah indikasi awal berdasarkan literatur, bukan kepastian."
+    },
+    {
+     "q": "risiko hawar daun bakteri",
+     "nlu": {
+      "intent": "risiko",
+      "source": "model",
+      "conf": 0.7962390063004803,
+      "coverage": 1.0,
+      "ranking": [
+       "risiko",
+       "info_penyakit",
+       "penanganan"
+      ],
+      "entities": {
+       "penyakit": [
+        "Blight"
+       ],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [
+       "Blight"
+      ],
+      "disease_source": "pertanyaan",
+      "params": []
+     },
+     "answer": "Data sensor terbaru (hari ini 06.01).\n• Hawar Daun Bakteri: kondisi mendukung, yaitu suhu dalam rentang 25–34 °C (33 °C); kelembapan udara di atas 70% (86 %); lahan sangat basah/tergenang (90 %).\nPenilaian ini adalah indikasi awal berdasarkan literatur, bukan kepastian."
+    },
+    {
+     "q": "perlu pengairan?",
+     "nlu": {
+      "intent": "pengairan",
+      "source": "model",
+      "conf": 0.9998982418578642,
+      "coverage": 1.0,
+      "ranking": [
+       "pengairan",
+       "pemupukan",
+       "penanganan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Kelembapan tanah saat ini 90 % (ideal 50–80 %). Data sensor terbaru (hari ini 06.01).\nTanah sangat basah: kurangi genangan dan perbaiki saluran drainase."
+    },
+    {
+     "q": "apa yang harus dilakukan",
+     "nlu": {
+      "intent": "penanganan",
+      "source": "model",
+      "conf": 0.9995285323280314,
+      "coverage": 1.0,
+      "ranking": [
+       "penanganan",
+       "pencegahan",
+       "bantuan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [
+       "Blight"
+      ],
+      "disease_source": "percakapan",
+      "params": []
+     },
+     "answer": "Penanganan hawar daun bakteri:\n• Hindari genangan terus-menerus; pertahankan tinggi air sekitar 2–3 cm dan perbaiki drainase.\n• Hindari pemupukan nitrogen berlebih.\n• Kurangi pelukaan tanaman dan bersihkan gulma secara rutin.\n• Bakterisida tembaga dan antibiotik mahal dan belum terbukti efektif, jadi utamakan pengelolaan budidaya dan konsultasikan dengan penyuluh.\nData sensor saat ini yang mendukung penyakit ini: suhu dalam rentang 25–34 °C (33 °C); kelembapan udara di atas 70% (86 %); lahan sangat basah/tergenang (90 %).\nInformasi ini bersifat pendukung, bukan pengganti pemeriksaan penyuluh atau ahli pertanian."
+    },
+    {
+     "q": "riwayat",
+     "nlu": {
+      "intent": "riwayat",
+      "source": "model",
+      "conf": 0.8367423711362093,
+      "coverage": 1.0,
+      "ranking": [
+       "riwayat",
+       "sapaan",
+       "lingkungan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Ada 2 pemeriksaan tersimpan. 2 terakhir:\n• hari ini 06.00: Scan padi – pengisian bulir (skor 82%)\n• 29 Okt 2026 06.00: Scan padi – pengisian bulir (skor 85%)\nDibanding pemeriksaan sebelumnya, skor kesehatan menurun (85% → 82%).\nBelum ada penyakit yang terdeteksi di riwayat."
+    },
+    {
+     "q": "Bagaimana kondisi lingkungan?",
+     "nlu": {
+      "intent": "lingkungan",
+      "source": "model",
+      "conf": 0.9997098075020736,
+      "coverage": 1.0,
+      "ranking": [
+       "lingkungan",
+       "kondisi_tanaman",
+       "risiko"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": []
+     },
+     "answer": "Data sensor terbaru (hari ini 06.01).\n• Suhu udara: 33 °C (di atas ideal 24–32 °C)\n• Kelembapan tanah: 90 % (di atas ideal 50–80 %)\n• Kelembapan udara: 86 % (ideal)\nSuhu di atas ideal; pastikan tanaman tidak kekurangan air. Tanah sangat basah; periksa saluran drainase."
+    },
+    {
+     "q": "ph tanah berapa",
+     "nlu": {
+      "intent": "lingkungan",
+      "source": "model",
+      "conf": 0.9987574819231404,
+      "coverage": 1.0,
+      "ranking": [
+       "lingkungan",
+       "risiko",
+       "pemupukan"
+      ],
+      "entities": {
+       "penyakit": [],
+       "parameter": [
+        "ph"
+       ],
+       "aspek": [],
+       "jumlah": null
+      },
+      "diseases": [],
+      "disease_source": null,
+      "params": [
+       "ph"
+      ]
+     },
+     "answer": "Data sensor terbaru (hari ini 06.01).\nSensor pH tanah tidak aktif atau belum mengirim data."
+    }
+   ]
+  }
+ ]
+}

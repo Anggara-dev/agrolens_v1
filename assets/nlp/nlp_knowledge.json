@@ -1,0 +1,191 @@
+{
+ "versi": "kb_v1",
+ "sumber": [
+  "PhilRice. Major diseases of the rice plant in the Philippines (2023).",
+  "Pacific Pests, Pathogens, Weeds & Pesticides: Rice blast (252), Rice bacterial leaf blight (418), Rice brown leaf spot (427)."
+ ],
+ "penyakit": {
+  "Blast": {
+   "nama": "Blas",
+   "patogen": "jamur Magnaporthe oryzae (nama lain Pyricularia oryzae)",
+   "gejala": [
+    "Bercak berbentuk belah ketupat/elips dengan bagian tengah abu-abu keputihan dan tepi cokelat; bercak dapat menyatu sehingga daun mengering.",
+    "Leher malai dapat membusuk sehingga malai patah (patah leher) dan bulir hampa atau setengah isi.",
+    "Buku batang dapat membusuk, menghitam, lalu patah."
+   ],
+   "kondisi": [
+    "Kelembapan udara sangat tinggi dan daun basah lama (embun atau gerimis berkepanjangan).",
+    "Suhu sekitar 24–28 °C.",
+    "Tanah kering/aerobik (kekurangan air).",
+    "Pemupukan nitrogen berlebih atau diberikan sekaligus."
+   ],
+   "penyebaran": "Spora terbawa angin dan air irigasi, serta bertahan pada jerami, tunggul, benih terinfeksi, dan rumput inang.",
+   "pengendalian": [
+    "Musnahkan sisa tanaman dan tunggul yang terinfeksi.",
+    "Hindari pemupukan nitrogen berlebih dan berikan nitrogen secara bertahap.",
+    "Hindari kekeringan; atur pengairan agar tanaman tidak stres air.",
+    "Bila serangan meluas, gunakan fungisida terdaftar sesuai anjuran penyuluh dan ikuti petunjuk label."
+   ],
+   "pencegahan": [
+    "Tanam varietas tahan blas.",
+    "Hindari jarak tanam terlalu rapat.",
+    "Gunakan benih sehat dan lakukan perlakuan benih sebelum semai.",
+    "Tanam serempak dengan petani di sekitar lahan."
+   ],
+   "pemupukan": [
+    "Hindari nitrogen berlebih; bagi pemupukan nitrogen menjadi beberapa kali.",
+    "Penambahan silika ke tanah dapat membantu ketahanan tanaman."
+   ],
+   "faktor_sensor": [
+    {
+     "param": "hum",
+     "min": 90,
+     "teks": "kelembapan udara sangat tinggi"
+    },
+    {
+     "param": "temp",
+     "min": 24,
+     "max": 28,
+     "teks": "suhu dalam rentang 24–28 °C"
+    },
+    {
+     "param": "soil",
+     "max": 40,
+     "teks": "tanah kering"
+    }
+   ]
+  },
+  "Blight": {
+   "nama": "Hawar Daun Bakteri",
+   "patogen": "bakteri Xanthomonas oryzae pv. oryzae",
+   "gejala": [
+    "Garis kebasahan pada tepi daun bagian atas yang berubah kuning hingga putih keabu-abuan dengan tepi bergelombang, dimulai dari ujung daun.",
+    "Pada bibit atau tanaman muda, daun layu dan tanaman dapat mati (kresek).",
+    "Kadang muncul tetesan eksudat bakteri seperti susu yang mengering menjadi kerak."
+   ],
+   "kondisi": [
+    "Suhu 25–34 °C dengan kelembapan udara di atas 70%.",
+    "Lahan tergenang terus-menerus serta hujan disertai angin.",
+    "Nitrogen berlebih atau kekurangan fosfor/kalium.",
+    "Luka pada akar dan daun, misalnya akibat memotong ujung bibit."
+   ],
+   "penyebaran": "Bakteri menyebar melalui air irigasi atau genangan, percikan hujan berangin, dan benih, serta bertahan pada gulma dan sisa tanaman.",
+   "pengendalian": [
+    "Hindari genangan terus-menerus; pertahankan tinggi air sekitar 2–3 cm dan perbaiki drainase.",
+    "Hindari pemupukan nitrogen berlebih.",
+    "Kurangi pelukaan tanaman dan bersihkan gulma secara rutin.",
+    "Bakterisida tembaga dan antibiotik mahal dan belum terbukti efektif, jadi utamakan pengelolaan budidaya dan konsultasikan dengan penyuluh."
+   ],
+   "pencegahan": [
+    "Gunakan varietas tahan dan benih dari tanaman sehat.",
+    "Saat pindah tanam, cabut bibit dengan akar utuh dan jangan memotong daun bibit.",
+    "Setelah panen, benamkan jerami/tunggul dan keringkan lahan selama bera."
+   ],
+   "pemupukan": [
+    "Hindari nitrogen berlebih; pastikan fosfor dan kalium tidak kurang."
+   ],
+   "faktor_sensor": [
+    {
+     "param": "temp",
+     "min": 25,
+     "max": 34,
+     "teks": "suhu dalam rentang 25–34 °C"
+    },
+    {
+     "param": "hum",
+     "min": 70,
+     "teks": "kelembapan udara di atas 70%"
+    },
+    {
+     "param": "soil",
+     "min": 85,
+     "teks": "lahan sangat basah/tergenang"
+    }
+   ]
+  },
+  "Brown Spot": {
+   "nama": "Bercak Cokelat",
+   "patogen": "jamur Bipolaris oryzae (Cochliobolus miyabeanus)",
+   "gejala": [
+    "Bercak bulat hingga lonjong berwarna cokelat tua dengan bagian tengah cokelat muda atau abu-abu, panjang hingga sekitar 10 mm.",
+    "Pada gabah muncul bercak cokelat sehingga bulir tidak terisi sempurna."
+   ],
+   "kondisi": [
+    "Kelembapan udara di atas 85% selama beberapa hari dengan suhu 20–30 °C.",
+    "Tanah kurang subur (kekurangan N, P, K, dan kemungkinan silika atau mangan).",
+    "Lebih berat pada lahan kering dibanding sawah tergenang."
+   ],
+   "penyebaran": "Spora terbawa angin; jarak jauh melalui benih terinfeksi; bertahan pada sisa tanaman dan rumput liar.",
+   "pengendalian": [
+    "Lakukan uji hara tanah, lalu pupuk sesuai dosis rekomendasi.",
+    "Fungisida dipertimbangkan setelah kekurangan hara diperbaiki; gunakan produk terdaftar sesuai anjuran penyuluh dan petunjuk label.",
+    "Musnahkan atau benamkan jerami dan sisa tanaman setelah panen."
+   ],
+   "pencegahan": [
+    "Gunakan benih sehat; rendam benih dalam air panas 53–54 °C selama 10–12 menit sebelum semai.",
+    "Jaga kesuburan tanah dengan pemupukan berimbang.",
+    "Gunakan varietas tahan yang dianjurkan penyuluh setempat."
+   ],
+   "pemupukan": [
+    "Penyakit ini berkaitan dengan tanah kurang subur: lakukan uji tanah dan pemupukan berimbang (N, P, K).",
+    "Perhatikan kecukupan silika dan mangan."
+   ],
+   "faktor_sensor": [
+    {
+     "param": "hum",
+     "min": 85,
+     "teks": "kelembapan udara di atas 85%"
+    },
+    {
+     "param": "temp",
+     "min": 20,
+     "max": 30,
+     "teks": "suhu dalam rentang 20–30 °C"
+    }
+   ]
+  },
+  "Tungro": {
+   "nama": "Tungro",
+   "patogen": "virus tungro yang ditularkan oleh wereng hijau",
+   "gejala": [
+    "Daun muda belang; daun tua berwarna kuning hingga kuning-oranye.",
+    "Tanaman kerdil dan jumlah anakan sedikit berkurang.",
+    "Tanaman sakit awalnya tersebar acak, lalu mengelompok di sekitar sumber infeksi."
+   ],
+   "kondisi": [
+    "Varietas rentan dan adanya wereng hijau di lahan.",
+    "Tanam tidak serempak atau terus-menerus tanpa masa bera.",
+    "Tanaman pada fase vegetatif hingga anakan."
+   ],
+   "penyebaran": "Ditularkan oleh wereng hijau dari tanaman sakit ke tanaman sehat; risikonya tidak ditentukan oleh data suhu, pH, atau kelembapan.",
+   "pengendalian": [
+    "Cabut dan musnahkan tanaman bergejala sedini mungkin.",
+    "Pantau dan kendalikan populasi wereng hijau sesuai anjuran penyuluh.",
+    "Bajak lahan yang terserang berat."
+   ],
+   "pencegahan": [
+    "Tanam serempak dan beri masa bera sekitar 1 bulan di area terdampak.",
+    "Gunakan varietas tahan dan lakukan pergiliran varietas.",
+    "Periksa gejala sejak persemaian dan awal pertumbuhan."
+   ],
+   "pemupukan": [
+    "Pemupukan tidak menyembuhkan tungro; utamakan pencabutan tanaman sakit dan pengendalian wereng hijau."
+   ],
+   "faktor_sensor": []
+  }
+ },
+ "umum": {
+  "pencegahan": [
+   "Gunakan benih sehat dan varietas tahan.",
+   "Hindari pemupukan nitrogen berlebih dan jarak tanam terlalu rapat.",
+   "Bersihkan gulma dan sisa tanaman terinfeksi setelah panen.",
+   "Lakukan scan rutin agar gejala terdeteksi lebih awal."
+  ],
+  "pemupukan": [
+   "Gunakan pemupukan berimbang sesuai rekomendasi setempat (sebaiknya berdasarkan uji tanah).",
+   "Dosis pupuk bergantung pada kondisi lahan dan varietas; konsultasikan dengan penyuluh."
+  ],
+  "ph_asam": "pH tanah asam: pertimbangkan pengapuran (dolomit) sesuai anjuran penyuluh.",
+  "ph_basa": "pH tanah di atas batas ideal: konsultasikan perbaikan tanah dengan penyuluh."
+ }
+}

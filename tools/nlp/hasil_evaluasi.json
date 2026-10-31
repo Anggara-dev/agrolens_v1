@@ -1,0 +1,44 @@
+{
+ "cv5_accuracy": 0.7547,
+ "cv5_per_intent": {
+  "bantuan": 0.63,
+  "info_penyakit": 0.838,
+  "keyakinan": 0.742,
+  "kondisi_tanaman": 0.684,
+  "lingkungan": 0.917,
+  "panen": 0.76,
+  "pemupukan": 0.75,
+  "penanganan": 0.667,
+  "pencegahan": 0.731,
+  "pengairan": 0.828,
+  "risiko": 0.613,
+  "riwayat": 0.593,
+  "sapaan": 0.885,
+  "terima_kasih": 0.96
+ },
+ "heldout_n": 85,
+ "heldout_accuracy": 0.9882,
+ "heldout_macro_f1": 0.9897,
+ "heldout_errors": [
+  {
+   "teks": "skor kesehatannya berapa",
+   "harapan": "kondisi_tanaman",
+   "prediksi": "riwayat",
+   "conf": 0.66,
+   "cov": 1.0,
+   "token": [
+    "skor",
+    "kesehatannya",
+    "berapa"
+   ]
+  }
+ ],
+ "ood_n": 15,
+ "ood_rejected": 1.0,
+ "ood_accepted_wrongly": [],
+ "ambang": {
+  "MIN_CONF": 0.45,
+  "MIN_COVERAGE": 0.5,
+  "CARRY_CONF": 0.75
+ }
+}

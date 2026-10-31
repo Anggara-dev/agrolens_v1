@@ -19,18 +19,16 @@ class _ChatPageState extends State<ChatPage> {
   final ctrl = TextEditingController();
   final scroll = ScrollController();
   bool loading = false;
+  late bool _saved; // thread baru disimpan setelah pengguna mengirim pesan pertamanya
 
   @override
   void initState() {
     super.initState();
-    final first = widget.ctx.maturity >= 50 ? 'Mengapa padi ini sudah menguning?' : 'Bagaimana kondisi padi ini?';
-    t = widget.thread ?? ChatThread(DateTime.now().microsecondsSinceEpoch.toString(), first, DateTime.now(), [(true, first)]);
+    // Chat baru dimulai kosong: tidak ada pertanyaan otomatis, pengguna menulis pesannya sendiri.
+    t = widget.thread ?? ChatThread(DateTime.now().microsecondsSinceEpoch.toString(), 'Percakapan baru', DateTime.now(), []);
+    _saved = widget.thread != null;
     if (widget.thread != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => app.update(() => t.unread = false));
-    } else {
-      WidgetsBinding.instance.addPostFrameCallback((_) => app.saveThread(t));
-      widget.onThread?.call(t);
-      _reply(first);
     }
   }
 
@@ -47,7 +45,7 @@ class _ChatPageState extends State<ChatPage> {
 
   Future<void> _reply(String q) async {
     setState(() => loading = true);
-    final a = await chatService.ask(q, widget.ctx, sensorNotifier.value);
+    final a = await chatService.ask(q, widget.ctx, sensorNotifier.value, history: t.msgs);
     if (!mounted) return;
     app.update(() => t.msgs.add((false, a)));
     setState(() => loading = false);
@@ -58,6 +56,14 @@ class _ChatPageState extends State<ChatPage> {
     if (q.trim().isEmpty || loading) return;
     ctrl.clear();
     app.update(() => t.msgs.add((true, q.trim())));
+    if (!_saved) {
+      // pesan pertama menjadi judul percakapan, lalu thread disimpan ke daftar chat
+      _saved = true;
+      t.title = q.trim();
+      t.time = DateTime.now();
+      app.saveThread(t);
+      widget.onThread?.call(t);
+    }
     setState(() {});
     _down();
     _reply(q);

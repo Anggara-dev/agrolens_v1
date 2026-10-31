@@ -80,7 +80,8 @@ abstract class ScanService {
 }
 
 abstract class ChatService {
-  Future<String> ask(String q, ScanResult ctx, SensorData env); // TODO: ganti dengan API LLM (via backend)
+  /// [history] = pesan sebelumnya di thread (true = pengguna), untuk konteks pertanyaan lanjutan.
+  Future<String> ask(String q, ScanResult ctx, SensorData env, {List<(bool, String)> history = const []});
 }
 
 /// Data simulasi untuk versi web/pratinjau. Android memakai FirebaseSensorService (cloud.dart).
@@ -177,9 +178,10 @@ class PlantHealthModel {
   }
 }
 
+/// Versi lama (pencocokan kata kunci). Tidak dipakai lagi: Android & web memakai NlpChatService (lib/nlp/).
 class MockChatService implements ChatService {
   @override
-  Future<String> ask(String q, ScanResult ctx, SensorData env) async {
+  Future<String> ask(String q, ScanResult ctx, SensorData env, {List<(bool, String)> history = const []}) async {
     await Future.delayed(const Duration(milliseconds: 900));
     final s = q.toLowerCase();
     String sensorLine(String key) {
@@ -216,7 +218,7 @@ class MockChatService implements ChatService {
 SensorService sensorService = MockSensorService(); // diganti FirebaseSensorService di main.dart
 final ScanService scanService = HeuristicScanService();
 final PlantHealthModel plantHealthModel = PlantHealthModel();
-final ChatService chatService = MockChatService();
+ChatService chatService = MockChatService(); // diganti NlpChatService di main.dart
 
 final ValueNotifier<SensorData> sensorNotifier = ValueNotifier(const SensorData(28, 74, 6.4, 62));
 
