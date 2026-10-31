@@ -11,6 +11,8 @@ import 'sensor_reading.dart';
 const List<String> kYoloLabels = ['Blast', 'Blight', 'Brown Spot', 'Healthy', 'Tungro'];
 const List<String> kDiseases = ['Blast', 'Blight', 'Brown Spot', 'Tungro'];
 const List<String> kLesionClasses = ['Blast', 'Brown Spot']; // dianotasi per bercak
+/// v4: kelas yang di dataset YOLO v2 juga dianotasi satu-gambar-penuh (foto kanopi sawah Paddy Doctor).
+const List<String> kCanopyClasses = ['Healthy', 'Tungro'];
 
 class PlantHealthConfig {
   final double wYolo, wCnn;
@@ -22,6 +24,8 @@ class PlantHealthConfig {
   final Duration sensorMaxAge;
   final double phLow, phHigh;
   final double moistureDry, moistureWet;
+  final double canopyArea; // v4: kotak Healthy/Tungro teratas seluas >= ini (0..1) = foto kanopi
+  final double canopyCnnMin; // v4: peluang CNN minimal untuk memutuskan kelas kanopi
 
   const PlantHealthConfig({
     this.wYolo = 0.6,
@@ -38,6 +42,8 @@ class PlantHealthConfig {
     this.phHigh = 7.0,
     this.moistureDry = 40.0,
     this.moistureWet = 85.0,
+    this.canopyArea = 0.90,
+    this.canopyCnnMin = 0.35,
   });
 }
 
@@ -47,7 +53,7 @@ class PlantHealthResult {
 
   /// Nama kelas YOLO (Blast, Blight, Brown Spot, Healthy, Tungro) atau null bila tidak pasti.
   final String? label;
-  final double score; // skor fusi visual 0..1
+  final double score; // v4: kanopi = peluang CNN, close-up = confidence YOLO (0..1)
   final String level; // 'tinggi' | 'sedang' | 'rendah'
   final bool modelsAgree;
   final String? cnnTop;
@@ -56,7 +62,10 @@ class PlantHealthResult {
   final String envState; // 'terkini' | 'kedaluwarsa' | 'tidak_tersedia'
   final String envRisk; // 'normal' | 'perhatian' | 'tidak_diketahui'
   final List<String> envNotes;
-  final List<String> visualNotes; // 'hanya_cnn'
+  final List<String> visualNotes; // 'hanya_cnn' | 'menunggu_cnn'
+
+  /// v4: 'kanopi' (kelas dari CNN) | 'closeup' (kelas & skor dari YOLO) | 'tidak_ada' (tanpa kotak YOLO)
+  final String scene;
   final Map<String, double> fused;
   final SensorReading? sensor;
 
@@ -73,6 +82,7 @@ class PlantHealthResult {
     required this.envRisk,
     required this.envNotes,
     required this.visualNotes,
+    this.scene = 'closeup',
     required this.fused,
     required this.sensor,
   });
@@ -96,15 +106,16 @@ PlantHealthResult evaluatePlantHealth(
   final cnn = <String, double>{
     for (final n in names) n: cnnProbs != null ? (cnnProbs[n] ?? 0.0) : 0.0,
   };
-  final wy = hasCnn ? cfg.wYolo : 1.0;
-  final wc = hasCnn ? cfg.wCnn : 0.0;
-  final fused = {for (final n in names) n: wy * yolo[n]! + wc * cnn[n]!};
-
-  var top = names.first;
-  for (final n in names) {
-    if (fused[n]! > fused[top]!) top = n;
+  // v4 (dipilih dari evaluasi lapangan, notebook 06 + eval_cache): YOLO selalu memastikan ADA objek padi.
+  //  - kotak teratas Healthy/Tungro seluas >= canopyArea -> foto KANOPI: kelas dari CNN (dilatih pada foto
+  //    sawah Paddy Doctor), skor = peluang CNN.
+  //  - selain itu -> CLOSE-UP: kelas = kotak YOLO teratas, skor = confidence YOLO (sama dengan label kotak).
+  //  - tanpa kotak YOLO -> tidak pasti (CNN saja tidak cukup, mis. kasus belalang).
+  Detection? topDet;
+  for (final d in dets) {
+    if (d.conf < cfg.detConfMin || !yolo.containsKey(d.label)) continue;
+    if (topDet == null || d.conf > topDet.conf) topDet = d;
   }
-  final topScore = fused[top]!;
   String? cnnTop;
   if (hasCnn) {
     cnnTop = names.first;
@@ -112,43 +123,60 @@ PlantHealthResult evaluatePlantHealth(
       if (cnn[n]! > cnn[cnnTop]!) cnnTop = n;
     }
   }
-  final agree = hasCnn && cnnTop == top && yolo[top]! >= cfg.detConfMin;
   final lesions = dets.where((d) => kLesionClasses.contains(d.label) && d.conf >= cfg.detConfMin).length;
   var maxDiseaseDet = 0.0;
   for (final n in kDiseases) {
     if (yolo[n]! > maxDiseaseDet) maxDiseaseDet = yolo[n]!;
   }
 
-  String status;
-  String? label;
   final visualNotes = <String>[];
-  if (topScore < cfg.uncertainBelow) {
+  String scene;
+  String? label;
+  var score = 0.0;
+  Map<String, double> evidence;
+  if (topDet == null) {
+    scene = 'tidak_ada';
+    if (hasCnn) visualNotes.add('hanya_cnn');
+    evidence = {for (final n in names) n: 0.0};
+  } else if (kCanopyClasses.contains(topDet.label) && topDet.width * topDet.height >= cfg.canopyArea) {
+    scene = 'kanopi';
+    evidence = Map.of(cnn);
+    if (!hasCnn) {
+      visualNotes.add('menunggu_cnn');
+    } else {
+      label = cnnTop;
+      score = cnn[cnnTop]!;
+      if (score < cfg.canopyCnnMin) label = null;
+    }
+  } else {
+    scene = 'closeup';
+    evidence = Map.of(yolo);
+    label = topDet.label;
+    score = topDet.conf;
+  }
+  if (label != null && score < cfg.uncertainBelow) label = null;
+  String status;
+  if (label == null) {
     status = 'tidak_pasti';
-    label = null;
-  } else if (yolo[top]! < cfg.detConfMin) {
-    // v2: hanya CNN yang "melihat" kelas ini (YOLO tidak menemukan kotak) -> bukti tidak cukup.
-    // CNN selalu memilih 1 dari 5 kelas, termasuk untuk objek yang bukan daun padi.
-    status = 'tidak_pasti';
-    label = null;
-    visualNotes.add('hanya_cnn');
-  } else if (top == 'Healthy') {
-    status = maxDiseaseDet >= cfg.healthyConflictDet ? 'waspada' : 'sehat';
-    label = 'Healthy';
+  } else if (label == 'Healthy') {
+    status = maxDiseaseDet >= cfg.healthyConflictDet && scene == 'closeup' ? 'waspada' : 'sehat';
   } else {
     status = 'terindikasi';
-    label = top;
   }
+  final agree = hasCnn && label != null && cnnTop == label && yolo[label]! >= cfg.detConfMin;
 
   String level;
   if (status == 'tidak_pasti') {
     level = 'rendah';
-  } else if (topScore >= cfg.confHigh && agree) {
+  } else if (score >= cfg.confHigh) {
     level = 'tinggi';
-  } else if (topScore >= cfg.confMid) {
+  } else if (score >= cfg.confMid) {
     level = 'sedang';
   } else {
     level = 'rendah';
   }
+  final topScore = score;
+  final fused = evidence; // v4: bukti per kelas yang dipakai keputusan (CNN untuk kanopi, YOLO untuk close-up)
 
   String? lesionLevel;
   if (label != null && kLesionClasses.contains(label)) {
@@ -200,6 +228,7 @@ PlantHealthResult evaluatePlantHealth(
     envRisk: envRisk,
     envNotes: notes,
     visualNotes: visualNotes,
+    scene: scene,
     fused: fused,
     sensor: sensor,
   );
@@ -244,10 +273,11 @@ HealthDescription describeHealth(PlantHealthResult r, {PlantHealthConfig cfg = c
     default:
       title = 'Belum dapat dipastikan';
   }
-  final agreeTxt = r.modelsAgree ? 'kedua model sepakat' : 'model belum sepakat';
+  // v4: sebutkan sumber angka agar sama dengan yang terlihat (label kotak = confidence YOLO)
+  final src = r.scene == 'kanopi' ? 'klasifikasi kanopi oleh CNN' : 'deteksi YOLO';
   final subtitle = r.status == 'tidak_pasti'
-      ? 'Arahkan kamera lebih dekat ke daun'
-      : 'Keyakinan ${r.level} ($pct, $agreeTxt)';
+      ? (r.visualNotes.contains('menunggu_cnn') ? 'Menganalisis kondisi kanopi…' : 'Arahkan kamera lebih dekat ke daun')
+      : 'Keyakinan ${r.level} ($pct dari $src)';
 
   final s = r.sensor;
   final notes = <String>[];
@@ -256,6 +286,10 @@ HealthDescription describeHealth(PlantHealthResult r, {PlantHealthConfig cfg = c
   }
   if (r.visualNotes.contains('hanya_cnn')) {
     notes.add('Model deteksi belum menemukan gejala pada daun; hasil klasifikasi saja belum cukup.');
+  }
+  if (r.scene == 'kanopi' && r.status != 'tidak_pasti') {
+    notes.add('Foto sawah (kanopi): YOLO memastikan ada tanaman padi, jenis kondisinya ditentukan CNN '
+        'yang dilatih pada foto sawah.');
   }
   if (r.lesionLevel != null && r.lesionCount > 0) {
     notes.add('Terdeteksi ${r.lesionCount} bercak pada tampilan kamera (${r.lesionLevel}).');

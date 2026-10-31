@@ -7456,7 +7456,7 @@
       "disease_source": null,
       "params": []
      },
-     "answer": "Hasil \"Terindikasi Blas\" memiliki tingkat keyakinan sedang.\nKeyakinan deteksi tertinggi 71% dari 4 area terdeteksi.\nCara kerja: YOLO mendeteksi lokasi gejala, CNN mengklasifikasikan kondisi daun, lalu Plant Health Model menggabungkan keduanya (bobot 60:40) dengan data sensor. Hasil disimpan setelah stabil sekitar 1,5 detik.\nUntuk memastikan, lakukan scan ulang dari sudut lain.\nModel: YOLO26n v1 + MobileNetV3 v1 · PHM v2.\nInformasi ini bersifat pendukung, bukan pengganti pemeriksaan penyuluh atau ahli pertanian."
+     "answer": "Hasil \"Terindikasi Blas\" memiliki tingkat keyakinan sedang.\nKeyakinan deteksi tertinggi 71% dari 4 area terdeteksi.\nCara kerja: YOLO memastikan ada tanaman padi dan menandai bercak. Untuk foto sawah (kanopi), jenis kondisi ditentukan CNN yang dilatih pada foto sawah; untuk close-up daun dipakai hasil YOLO. Hasil disimpan setelah stabil sekitar 1,5 detik.\nUntuk memastikan, lakukan scan ulang dari sudut lain.\nModel: YOLO26n v1 + MobileNetV3 v1 · PHM v2.\nInformasi ini bersifat pendukung, bukan pengganti pemeriksaan penyuluh atau ahli pertanian."
     },
     {
      "q": "riwayat 2 scan terakhir",
@@ -7989,7 +7989,7 @@
       "disease_source": null,
       "params": []
      },
-     "answer": "Hasil \"Tanaman tampak sehat\" memiliki tingkat keyakinan tinggi.\nKeyakinan deteksi tertinggi 93% dari 2 area terdeteksi.\nCara kerja: YOLO mendeteksi lokasi gejala, CNN mengklasifikasikan kondisi daun, lalu Plant Health Model menggabungkan keduanya (bobot 60:40) dengan data sensor. Hasil disimpan setelah stabil sekitar 1,5 detik.\nModel: YOLO26n v1 + MobileNetV3 v1 · PHM v2.\nInformasi ini bersifat pendukung, bukan pengganti pemeriksaan penyuluh atau ahli pertanian."
+     "answer": "Hasil \"Tanaman tampak sehat\" memiliki tingkat keyakinan tinggi.\nKeyakinan deteksi tertinggi 93% dari 2 area terdeteksi.\nCara kerja: YOLO memastikan ada tanaman padi dan menandai bercak. Untuk foto sawah (kanopi), jenis kondisi ditentukan CNN yang dilatih pada foto sawah; untuk close-up daun dipakai hasil YOLO. Hasil disimpan setelah stabil sekitar 1,5 detik.\nModel: YOLO26n v1 + MobileNetV3 v1 · PHM v2.\nInformasi ini bersifat pendukung, bukan pengganti pemeriksaan penyuluh atau ahli pertanian."
     },
     {
      "q": "riwayat scan saya",
@@ -8639,7 +8639,7 @@
       "disease_source": null,
       "params": []
      },
-     "answer": "Hasil \"Terindikasi Tungro\" diambil dari Riwayat; tingkat keyakinannya tampil di layar Scan saat pemeriksaan.\nKeyakinan deteksi tertinggi 64% dari 1 area terdeteksi.\nCara kerja: YOLO mendeteksi lokasi gejala, CNN mengklasifikasikan kondisi daun, lalu Plant Health Model menggabungkan keduanya (bobot 60:40) dengan data sensor. Hasil disimpan setelah stabil sekitar 1,5 detik.\nModel: YOLO26n v1 + MobileNetV3 v1 · PHM v2.\nInformasi ini bersifat pendukung, bukan pengganti pemeriksaan penyuluh atau ahli pertanian."
+     "answer": "Hasil \"Terindikasi Tungro\" diambil dari Riwayat; tingkat keyakinannya tampil di layar Scan saat pemeriksaan.\nKeyakinan deteksi tertinggi 64% dari 1 area terdeteksi.\nCara kerja: YOLO memastikan ada tanaman padi dan menandai bercak. Untuk foto sawah (kanopi), jenis kondisi ditentukan CNN yang dilatih pada foto sawah; untuk close-up daun dipakai hasil YOLO. Hasil disimpan setelah stabil sekitar 1,5 detik.\nModel: YOLO26n v1 + MobileNetV3 v1 · PHM v2.\nInformasi ini bersifat pendukung, bukan pengganti pemeriksaan penyuluh atau ahli pertanian."
     },
     {
      "q": "ph tanah berapa",

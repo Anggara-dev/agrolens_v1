@@ -23,6 +23,21 @@ void main() {
     }
   });
 
+  test('parseYoloEnd2End koordinat ternormalisasi (ekspor tflite v2) sama dengan referensi Python', () {
+    final vn = loadVectors()['yolo_parse_norm'] as Map<String, dynamic>;
+    final raw = Float32List.fromList(doubles(vn['raw']));
+    final got = parseYoloEnd2End(raw, labels, confThreshold: (vn['conf_thr'] as num).toDouble(), normalized: true);
+    final exp = (vn['expected'] as List).cast<Map<String, dynamic>>();
+    expect(got.length, exp.length);
+    for (var i = 0; i < exp.length; i++) {
+      expect(got[i].label, exp[i]['label']);
+      expect(got[i].conf, closeTo((exp[i]['conf'] as num).toDouble(), 1e-12));
+      final b = doubles(exp[i]['box']);
+      expect([got[i].x1, got[i].y1, got[i].x2, got[i].y2],
+          [closeTo(b[0], 1e-12), closeTo(b[1], 1e-12), closeTo(b[2], 1e-12), closeTo(b[3], 1e-12)]);
+    }
+  });
+
   test('cnnProbsToYoloNames memetakan label CNN ke nama YOLO', () {
     final m = cnnProbsToYoloNames(
       Float32List.fromList([0.1, 0.2, 0.3, 0.15, 0.25]),

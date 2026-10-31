@@ -9,13 +9,23 @@ class YoloInfo {
   final double confThreshold;
   final List<String> labels;
 
+  /// 'NCHW' [1,3,S,S] (ekspor litert, v1) atau 'NHWC' [1,S,S,3] (ekspor tflite, v2 — tanpa transpose, lebih cepat).
+  final String layout;
+
+  /// true bila koordinat output sudah 0..1 (ekspor tflite); false = piksel input (ekspor litert).
+  final bool normalizedBoxes;
+
   const YoloInfo({
     required this.asset,
     required this.version,
     required this.inputSize,
     required this.confThreshold,
     required this.labels,
+    this.layout = 'NCHW',
+    this.normalizedBoxes = false,
   });
+
+  bool get nhwc => layout == 'NHWC';
 }
 
 class CnnInfo {
@@ -58,9 +68,10 @@ class ModelInfo {
     final m = jsonDecode(jsonText) as Map<String, dynamic>;
     final y = m['yolo'] as Map<String, dynamic>;
     final c = m['cnn'] as Map<String, dynamic>;
-    _expect(y['layout'] == 'NCHW', 'yolo.layout harus NCHW (sesuai io_spec.json)');
+    _expect(y['layout'] == 'NCHW' || y['layout'] == 'NHWC', 'yolo.layout harus NCHW atau NHWC (sesuai io_spec.json)');
     _expect(y['normalize'] == 'div255', 'yolo.normalize harus div255');
-    _expect(y['output'] == 'end2end_xyxy_pixel', 'yolo.output harus end2end_xyxy_pixel');
+    _expect(y['output'] == 'end2end_xyxy_pixel' || y['output'] == 'end2end_xyxy_norm',
+        'yolo.output harus end2end_xyxy_pixel atau end2end_xyxy_norm');
     _expect(c['layout'] == 'NHWC', 'cnn.layout harus NHWC');
     _expect(c['normalize'] == 'none_0_255', 'cnn.normalize harus none_0_255');
     final cnnLabels = List<String>.from(c['labels'] as List);
@@ -85,6 +96,8 @@ class ModelInfo {
         inputSize: y['input_size'] as int,
         confThreshold: (y['conf_threshold'] as num).toDouble(),
         labels: List<String>.from(y['labels'] as List),
+        layout: y['layout'] as String,
+        normalizedBoxes: y['output'] == 'end2end_xyxy_norm',
       ),
       CnnInfo(
         asset: c['asset'] as String,

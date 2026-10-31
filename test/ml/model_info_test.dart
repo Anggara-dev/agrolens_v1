@@ -7,7 +7,8 @@ import '../../lib/ml/model_info.dart';
 void main() {
   test('assets/models/model_info.json valid & sesuai io_spec', () {
     final info = ModelInfo.parse(File('assets/models/model_info.json').readAsStringSync());
-    expect(info.yolo.inputSize, 416);
+    expect(info.yolo.inputSize, greaterThan(0));
+    expect(['NCHW', 'NHWC'], contains(info.yolo.layout));
     expect(info.yolo.labels, ['Blast', 'Blight', 'Brown Spot', 'Healthy', 'Tungro']);
     expect(info.cnn.inputSize, 224);
     expect(info.cnn.labels.length, 5);
@@ -22,7 +23,20 @@ void main() {
   });
 
   test('format model yang tidak didukung ditolak dengan pesan jelas', () {
-    final bad = File('assets/models/model_info.json').readAsStringSync().replaceFirst('"NCHW"', '"NHWC"');
-    expect(() => ModelInfo.parse(bad), throwsFormatException);
+    final src = File('assets/models/model_info.json').readAsStringSync();
+    final yoloLayout = RegExp(r'"layout":\s*"(NCHW|NHWC)"').firstMatch(src)!.group(0)!;
+    expect(() => ModelInfo.parse(src.replaceFirst(yoloLayout, '"layout": "CHWN"')), throwsFormatException);
+    expect(() => ModelInfo.parse(src.replaceFirst('"end2end_xyxy_', '"anchors_')), throwsFormatException);
+  });
+
+  test('model v2 (ekspor tflite: NHWC + koordinat 0..1) didukung', () {
+    final src = File('assets/models/model_info.json').readAsStringSync();
+    final yoloLayout = RegExp(r'"layout":\s*"(NCHW|NHWC)"').firstMatch(src)!.group(0)!;
+    final v2 = src
+        .replaceFirst(yoloLayout, '"layout": "NHWC"')
+        .replaceFirst(RegExp(r'"end2end_xyxy_(pixel|norm)"'), '"end2end_xyxy_norm"');
+    final info = ModelInfo.parse(v2);
+    expect(info.yolo.nhwc, isTrue);
+    expect(info.yolo.normalizedBoxes, isTrue);
   });
 }

@@ -104,7 +104,7 @@ class _RuntimeBenchmarkPageState extends State<RuntimeBenchmarkPage> {
           yo.add(out.yoloMs);
           cn.add(out.cnnMs);
           final dets = parseYoloEnd2End(out.yoloRaw, info.yolo.labels,
-              confThreshold: info.yolo.confThreshold, inputSize: info.yolo.inputSize);
+              confThreshold: info.yolo.confThreshold, inputSize: info.yolo.inputSize, normalized: info.yolo.normalizedBoxes);
           final chk = compareGolden(
             name: exp['name'] as String,
             expected: exp,

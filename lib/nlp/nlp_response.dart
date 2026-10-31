@@ -387,8 +387,8 @@ class NlpResponder {
     if (s.detections > 0 && s.topConf != null) {
       out.add('Keyakinan deteksi tertinggi ${(s.topConf! * 100).round()}% dari ${s.detections} area terdeteksi.');
     }
-    out.add('Cara kerja: YOLO mendeteksi lokasi gejala, CNN mengklasifikasikan kondisi daun, lalu Plant Health Model '
-        'menggabungkan keduanya (bobot 60:40) dengan data sensor. Hasil disimpan setelah stabil sekitar 1,5 detik.');
+    out.add('Cara kerja: YOLO memastikan ada tanaman padi dan menandai bercak. Untuk foto sawah (kanopi), jenis kondisi '
+        'ditentukan CNN yang dilatih pada foto sawah; untuk close-up daun dipakai hasil YOLO. Hasil disimpan setelah stabil sekitar 1,5 detik.');
     if (s.status == 'tidak_pasti') {
       out.add('Hasil belum pasti karena model deteksi belum menemukan gejala yang jelas. Scan ulang lebih dekat ke satu daun dengan cahaya cukup.');
     } else if (s.level == 'rendah' || s.level == 'sedang') {

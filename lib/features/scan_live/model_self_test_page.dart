@@ -56,7 +56,7 @@ class _ModelSelfTestPageState extends State<ModelSelfTestPage> {
         _yolo.add(out.yoloMs);
         _cnn.add(out.cnnMs);
         final dets = parseYoloEnd2End(out.yoloRaw, info.yolo.labels,
-            confThreshold: info.yolo.confThreshold, inputSize: info.yolo.inputSize);
+            confThreshold: info.yolo.confThreshold, inputSize: info.yolo.inputSize, normalized: info.yolo.normalizedBoxes);
         _checks.add(compareGolden(
           name: s['name'] as String,
           expected: s,

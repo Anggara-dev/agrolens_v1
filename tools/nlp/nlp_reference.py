@@ -753,8 +753,8 @@ class Generator:
             out = [f'Hasil "{s["title"]}" diambil dari Riwayat; tingkat keyakinannya tampil di layar Scan saat pemeriksaan.']
         if s['detections'] > 0 and s['top_conf'] is not None:
             out.append(f'Keyakinan deteksi tertinggi {rnd(s["top_conf"] * 100)}% dari {s["detections"]} area terdeteksi.')
-        out.append('Cara kerja: YOLO mendeteksi lokasi gejala, CNN mengklasifikasikan kondisi daun, lalu Plant Health Model '
-                   'menggabungkan keduanya (bobot 60:40) dengan data sensor. Hasil disimpan setelah stabil sekitar 1,5 detik.')
+        out.append('Cara kerja: YOLO memastikan ada tanaman padi dan menandai bercak. Untuk foto sawah (kanopi), jenis kondisi '
+                   'ditentukan CNN yang dilatih pada foto sawah; untuk close-up daun dipakai hasil YOLO. Hasil disimpan setelah stabil sekitar 1,5 detik.')
         if s['status'] == 'tidak_pasti':
             out.append('Hasil belum pasti karena model deteksi belum menemukan gejala yang jelas. Scan ulang lebih dekat ke satu daun dengan cahaya cukup.')
         elif s['level'] in ('rendah', 'sedang'):

@@ -6,7 +6,7 @@ import 'ml/detection.dart';
 int cl(num v, int lo, int hi) => v < lo ? lo : (v > hi ? hi : v.toInt());
 
 /// Versi model yang dicatat di setiap pemeriksaan (NFR-17).
-const modelVersion = 'YOLO26n v1 + MobileNetV3 v1 · PHM v2';
+const modelVersion = 'YOLO26n v2 + MobileNetV3 v1 · PHM v4';
 
 /// temp (°C), hum (% udara), ph, soil (% kelembapan tanah)
 class SensorData {

@@ -46,6 +46,7 @@ class ScanWorker {
       'threads': threads ?? info.runtime.threads,
       'delegate': delegate ?? info.runtime.delegate,
       'yoloSize': info.yolo.inputSize,
+      'yoloNhwc': info.yolo.nhwc,
       'cnnSize': info.cnn.inputSize,
       'cnnClasses': info.cnn.labels.length,
     });
@@ -109,6 +110,7 @@ class ScanWorker {
 class _WorkerState {
   Interpreter? yolo, cnn;
   int yoloSize = 416, cnnSize = 224;
+  bool yoloNhwc = false; // v2: input YOLO [1,S,S,3]
   final List<Delegate> delegates = [];
 }
 
@@ -165,18 +167,30 @@ void _workerMain(SendPort toMain) {
 }
 
 void _handleInit(_WorkerState st, Map m, SendPort toMain) {
+  // Nama langkah ikut dikirim bersama error, agar jelas bagian mana yang gagal di HP
+  // (mis. "YOLO: allocateTensors" = runtime TFLite di HP tidak bisa menyiapkan model YOLO).
+  var step = 'membaca konfigurasi';
   try {
     st.yoloSize = m['yoloSize'] as int;
     st.cnnSize = m['cnnSize'] as int;
+    st.yoloNhwc = m['yoloNhwc'] == true;
     final threads = m['threads'] as int;
     final delegate = m['delegate'] as String;
+    step = 'YOLO: membuat interpreter (delegate $delegate)';
     final yolo = Interpreter.fromBuffer(m['yolo'] as Uint8List,
         options: _makeOptions(delegate, threads, st.delegates));
+    st.yolo = yolo;
+    step = 'CNN: membuat interpreter (delegate $delegate)';
     final cnn = Interpreter.fromBuffer(m['cnn'] as Uint8List,
         options: _makeOptions(delegate, threads, st.delegates));
+    st.cnn = cnn;
+    step = 'YOLO: allocateTensors';
     yolo.allocateTensors();
+    step = 'CNN: allocateTensors';
     cnn.allocateTensors();
-    _checkShape(yolo.getInputTensor(0).shape, [1, 3, st.yoloSize, st.yoloSize], 'input YOLO');
+    step = 'memeriksa bentuk tensor';
+    _checkShape(yolo.getInputTensor(0).shape,
+        st.yoloNhwc ? [1, st.yoloSize, st.yoloSize, 3] : [1, 3, st.yoloSize, st.yoloSize], 'input YOLO');
     final yo = yolo.getOutputTensor(0).shape;
     if (yo.length != 3 || yo[0] != 1 || yo[2] != 6) {
       throw StateError('output YOLO harus [1, N, 6], didapat $yo');
@@ -188,12 +202,13 @@ void _handleInit(_WorkerState st, Map m, SendPort toMain) {
     toMain.send({'cmd': 'ready'});
   } catch (e) {
     _closeAll(st);
-    toMain.send({'cmd': 'error', 'message': e.toString()});
+    toMain.send({'cmd': 'error', 'message': 'Gagal memuat model [$step]: $e'});
   }
 }
 
 void _handleFrame(_WorkerState st, Map m, SendPort toMain) {
   final id = m['id'] as int;
+  var step = 'pra-proses';
   try {
     final sw = Stopwatch()..start();
     final rot = m['rot'] as int;
@@ -218,14 +233,16 @@ void _handleFrame(_WorkerState st, Map m, SendPort toMain) {
       yHwc = areaResizeRgb(img, st.yoloSize, st.yoloSize, rotation: rot);
       if (runCnn) cHwc = areaResizeRgb(img, st.cnnSize, st.cnnSize, rotation: rot);
     }
-    final yIn = toYoloNchw(yHwc, st.yoloSize);
+    final yIn = st.yoloNhwc ? toYoloNhwc(yHwc) : toYoloNchw(yHwc, st.yoloSize);
     final cIn = cHwc == null ? null : toCnnNhwc(cHwc);
     final preMs = sw.elapsedMicroseconds / 1000.0;
 
     sw.reset();
+    step = 'YOLO: invoke';
     final yOut = _run(st.yolo!, yIn);
     final yoloMs = sw.elapsedMicroseconds / 1000.0;
     sw.reset();
+    step = 'CNN: invoke';
     final cOut = cIn == null ? null : _run(st.cnn!, cIn);
     final cnnMs = sw.elapsedMicroseconds / 1000.0;
 
@@ -242,7 +259,7 @@ void _handleFrame(_WorkerState st, Map m, SendPort toMain) {
       'cnnSum': (withSum && cIn != null) ? tensorChecksum(cIn) : null,
     });
   } catch (e) {
-    toMain.send({'cmd': 'error', 'id': id, 'message': e.toString()});
+    toMain.send({'cmd': 'error', 'id': id, 'message': 'Gagal inferensi [$step]: $e'});
   }
 }
 

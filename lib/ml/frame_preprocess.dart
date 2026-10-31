@@ -205,6 +205,16 @@ Float32List toYoloNchw(Float64List hwc, int size) {
   return t;
 }
 
+/// HWC 0..255 -> NHWC float32 dibagi 255 (input YOLO ekspor 'tflite' [1,size,size,3], v2).
+/// Urutan memori sudah sama dengan HWC, jadi cukup satu pembagian per nilai (tanpa transpose).
+Float32List toYoloNhwc(Float64List hwc) {
+  final t = Float32List(hwc.length);
+  for (var i = 0; i < hwc.length; i++) {
+    t[i] = hwc[i] / 255.0;
+  }
+  return t;
+}
+
 /// HWC 0..255 -> NHWC float32 tanpa normalisasi (input MobileNetV3 [1,size,size,3]).
 Float32List toCnnNhwc(Float64List hwc) => Float32List.fromList(hwc);
 

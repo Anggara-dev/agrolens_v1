@@ -111,7 +111,7 @@ class ScanSession extends ChangeNotifier {
     final i = info!;
     lastOutput = out;
     detections = parseYoloEnd2End(out.yoloRaw, i.yolo.labels,
-        confThreshold: i.yolo.confThreshold, inputSize: i.yolo.inputSize);
+        confThreshold: i.yolo.confThreshold, inputSize: i.yolo.inputSize, normalized: i.yolo.normalizedBoxes);
     final now = DateTime.now();
     final raw = out.cnnProbs;
     if (raw != null) {

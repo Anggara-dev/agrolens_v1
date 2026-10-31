@@ -55,6 +55,19 @@ void main() {
     expect(t[8 + 2], 1.0); // B piksel ke-3
   });
 
+  test('toYoloNhwc: urutan HWC tetap, dibagi 255 (v2) dan isinya sama dengan NCHW yang di-transpose', () {
+    final hwc = Float64List.fromList([255, 0, 0, 0, 255, 0, 0, 0, 255, 51, 102, 153]); // 2x2
+    final t = toYoloNhwc(hwc);
+    expect(t.sublist(0, 3), [1.0, 0.0, 0.0]);
+    expect(t.sublist(9, 12), [closeTo(0.2, 1e-6), closeTo(0.4, 1e-6), closeTo(0.6, 1e-6)]);
+    final c = toYoloNchw(hwc, 2);
+    for (var p = 0; p < 4; p++) {
+      for (var ch = 0; ch < 3; ch++) {
+        expect(t[p * 3 + ch], c[ch * 4 + p]);
+      }
+    }
+  });
+
   test('toCnnNhwc tidak menormalisasi', () {
     final t = toCnnNhwc(Float64List.fromList([0, 128, 255]));
     expect(t, [0.0, 128.0, 255.0]);

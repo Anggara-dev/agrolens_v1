@@ -6,6 +6,7 @@ import '../data.dart';
 import '../features/scan_live/app_bridge.dart';
 import '../features/scan_live/camera_frame.dart';
 import '../features/scan_live/detection_painter.dart';
+import '../features/scan_live/scan_attempt.dart';
 import '../features/scan_live/scan_session.dart';
 import '../ml/detection.dart';
 import '../ml/plant_health_model.dart';
@@ -16,13 +17,15 @@ import 'chat.dart';
 import 'common.dart';
 import 'done.dart';
 
-enum _Stage { scanning, result }
+enum _Stage { scanning, result, failed }
 
 /// Alur (SRS FR-14..FR-28): kamera langsung aktif -> frame dianalisis real-time (tanpa ambil/upload foto)
 /// -> hasil divalidasi bila stabil ±1,5 detik -> Plant Health Model + data sensor -> overlay AR -> Ask AgroLens.
 /// v3 (ML): analisis memakai YOLO26n + CNN MobileNetV3 on-device (ScanSession). Hasil tervalidasi
 /// otomatis disimpan ke Riwayat (app.addScan) beserta gambar frame & kotak deteksi.
-/// Tanpa kamera / model gagal dimuat -> mode simulasi lama (HeuristicScanService).
+/// Model gagal dimuat -> mode cadangan analisis warna, hanya untuk frame kamera yang memuat tanaman.
+/// Batas deteksi 60 detik (ScanAttempt): berhasil begitu objek padi tervalidasi; bila batas tercapai
+/// -> status "Deteksi belum berhasil" + Pindai ulang. Tanpa kamera tidak ada hasil (tidak ada keluaran statis).
 class ScanPage extends StatefulWidget {
   const ScanPage({super.key});
   @override
@@ -47,6 +50,11 @@ class _ScanPageState extends State<ScanPage> {
   int frames = 0;
   Timer? sim;
   ChatThread? thread;
+  // ---- batas waktu deteksi (60 detik) ----
+  ScanAttempt? _attempt;
+  Timer? _deadline, _tick;
+  String? _failReason;
+  Object? _lastOut; // keluaran inferensi terakhir yang sudah dihitung sebagai frame
 
   @override
   void initState() {
@@ -60,7 +68,7 @@ class _ScanPageState extends State<ScanPage> {
     // Model .tflite hanya berjalan di Android; web (pratinjau) langsung memakai mode simulasi.
     if (!kIsWeb) await _ml.init(); // memuat model .tflite (±1–2 detik)
     if (!mounted) return;
-    if (!_ml.ready) setState(() => camError = kIsWeb ? 'Model AI hanya tersedia di Android, memakai mode simulasi.' : 'Model AI gagal dimuat, memakai mode simulasi.');
+    if (!_ml.ready) setState(() => camError = kIsWeb ? 'Model AI hanya tersedia di Android.' : 'Model AI gagal dimuat, memakai analisis warna (cadangan).');
     await _initCam();
   }
 
@@ -91,6 +99,7 @@ class _ScanPageState extends State<ScanPage> {
 
   Future<void> _start() async {
     _ml.resetValidation();
+    _cancelTimers();
     setState(() {
       stage = _Stage.scanning;
       started = DateTime.now();
@@ -98,19 +107,78 @@ class _ScanPageState extends State<ScanPage> {
       frames = 0;
       live = result = null;
       thread = null;
+      _attempt = null;
+      _failReason = null;
     });
     final c = cam;
     if (c != null && !kIsWeb) {
       try {
         await c.startImageStream(_onFrame);
         streaming = true;
+        if (!mounted) return;
+        // Batas 60 detik dihitung sejak kamera mulai mengirim frame untuk dideteksi.
+        final a = _attempt = ScanAttempt();
+        started = a.startedAt;
+        _deadline = Timer(a.limit, _onTimeout);
+        _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+          if (!mounted || stage != _Stage.scanning) return;
+          if (a.checkTimeout(DateTime.now())) {
+            _onTimeout();
+          } else {
+            setState(() {}); // hitung mundur
+          }
+        });
+        setState(() {});
         return;
       } catch (_) {}
     }
-    sim = Timer.periodic(_interval, (_) => _feed(scanService.analyzeFrame(null)));
+    // Tanpa aliran frame kamera tidak ada objek yang bisa dideteksi: tidak membuat hasil simulasi/statis.
+    if (mounted) _fail('Kamera tidak tersedia atau tidak dapat mengirim gambar, sehingga deteksi tidak dapat dilakukan.');
+  }
+
+  void _cancelTimers() {
+    _deadline?.cancel();
+    _tick?.cancel();
+    _deadline = _tick = null;
+  }
+
+  /// Batas waktu tercapai tanpa objek padi yang tervalidasi: hentikan kamera, tidak menyimpan apa pun.
+  Future<void> _onTimeout() async {
+    final a = _attempt;
+    if (!mounted || stage != _Stage.scanning || a == null) return;
+    a.expire();
+    if (!a.timedOut) return; // sudah berhasil lebih dulu
+    _fail(a.failureReason); // stage langsung berubah: frame & validasi yang terlambat diabaikan
+    await _stop();
+    _ml.resetValidation();
+  }
+
+  void _fail(String reason) {
+    _cancelTimers();
+    setState(() {
+      stage = _Stage.failed;
+      _failReason = reason;
+      live = null;
+      window.clear();
+    });
+  }
+
+  /// Pindai ulang: kamera belum siap -> inisialisasi ulang kamera, selain itu mulai percobaan baru.
+  void _retry() {
+    if (cam == null && !kIsWeb) {
+      setState(() {
+        camChecked = false;
+        camError = null;
+        stage = _Stage.scanning;
+      });
+      _initCam();
+    } else {
+      _start();
+    }
   }
 
   Future<void> _stop() async {
+    _cancelTimers();
     sim?.cancel();
     sim = null;
     if (streaming) {
@@ -136,7 +204,7 @@ class _ScanPageState extends State<ScanPage> {
         return;
       }
     }
-    // Mode simulasi lama (model tidak tersedia / format frame tidak didukung).
+    // Mode cadangan analisis warna (model tidak tersedia / format frame tidak didukung).
     final now = DateTime.now();
     if (now.difference(_lastFrame) < _interval) return;
     _lastFrame = now;
@@ -144,6 +212,17 @@ class _ScanPageState extends State<ScanPage> {
     try {
       px = _sample(img);
     } catch (_) {}
+    // Hanya frame yang benar-benar memuat tanaman yang dianalisis; selain itu jendela validasi diulang.
+    if (px == null || plantPixelRatio(px) < kMinPlantRatio) {
+      if (!mounted) return;
+      _attempt?.frame(object: false);
+      setState(() {
+        frames++;
+        live = null;
+        window.clear();
+      });
+      return;
+    }
     _feed(scanService.analyzeFrame(px));
   }
 
@@ -208,6 +287,11 @@ class _ScanPageState extends State<ScanPage> {
 
   void _onMlUpdate() {
     if (!mounted || stage != _Stage.scanning || _ml.health == null) return;
+    final out = _ml.lastOutput;
+    if (!identical(out, _lastOut)) {
+      _lastOut = out;
+      _attempt?.frame(object: _ml.detections.isNotEmpty); // objek = kotak YOLO pada frame ini
+    }
     setState(() {
       frames++;
       live = _fromHealth(_ml.health, _ml.detections);
@@ -217,6 +301,13 @@ class _ScanPageState extends State<ScanPage> {
   /// Validasi ML (stabil ±1,5 detik) -> simpan otomatis ke Riwayat beserta gambar frame.
   Future<void> _onMlValidated(PlantHealthResult h, ValidationEvent ev, List<Detection> dets, FrameInput frame) async {
     if (!mounted || stage != _Stage.scanning) return;
+    // Berhasil hanya bila frame memuat objek padi (kotak YOLO) dan masih dalam batas 60 detik.
+    final a = _attempt;
+    if (a == null || !a.succeed(DateTime.now(), hasObject: dets.isNotEmpty)) {
+      if (a != null && !a.finished) _ml.resetValidation();
+      return;
+    }
+    _cancelTimers();
     final r = _fromHealth(h, dets)!;
     setState(() {
       result = r;
@@ -237,6 +328,7 @@ class _ScanPageState extends State<ScanPage> {
 
   void _feed(ScanResult r) {
     if (!mounted || stage != _Stage.scanning) return;
+    _attempt?.frame(object: true);
     setState(() {
       frames++;
       live = r;
@@ -250,6 +342,9 @@ class _ScanPageState extends State<ScanPage> {
 
   /// Hasil stabil -> frame median jendela -> Plant Health Model (visual + sensor) -> simpan ke Riwayat.
   Future<void> _validate() async {
+    final a = _attempt;
+    if (a == null || !a.succeed(DateTime.now(), hasObject: true)) return;
+    _cancelTimers();
     final visual = ([...window]..sort((a, b) => a.maturity.compareTo(b.maturity)))[window.length ~/ 2];
     final r = plantHealthModel.assess(visual, sensorNotifier.value, app.availableSensors);
     setState(() {
@@ -265,10 +360,12 @@ class _ScanPageState extends State<ScanPage> {
 
   void _rescan() {
     if (stage == _Stage.result && camChecked) _start();
+    if (stage == _Stage.failed) _retry();
   }
 
   @override
   void dispose() {
+    _cancelTimers();
     sim?.cancel();
     cam?.dispose();
     _ml.removeListener(_onMlUpdate);
@@ -282,7 +379,7 @@ class _ScanPageState extends State<ScanPage> {
       final size = MediaQuery.of(context).size;
       var scale = size.aspectRatio * c.value.aspectRatio;
       if (scale < 1) scale = 1 / scale;
-      final dets = stage == _Stage.result ? (result?.detections ?? const <Detection>[]) : _ml.detections;
+      final dets = stage == _Stage.scanning ? _ml.detections : (result?.detections ?? const <Detection>[]);
       return SizedBox.expand(
           child: ClipRect(
               child: Transform.scale(
@@ -298,7 +395,7 @@ class _ScanPageState extends State<ScanPage> {
         body: Stack(fit: StackFit.expand, children: [
           _bg(),
           Container(color: Colors.black.withOpacity(.1)),
-          SafeArea(child: switch (stage) { _Stage.scanning => scanning(), _Stage.result => resultView() }),
+          SafeArea(child: switch (stage) { _Stage.scanning => scanning(), _Stage.result => resultView(), _Stage.failed => failedView() }),
         ]),
       );
 
@@ -325,6 +422,11 @@ class _ScanPageState extends State<ScanPage> {
       topBar(),
       const Padding(padding: EdgeInsets.fromLTRB(40, 20, 40, 0), child: Text('Arahkan kamera ke bagian tanaman padi yang ingin diperiksa.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 16, shadows: [Shadow(blurRadius: 6, color: Colors.black54)]))),
       if (camError != null) Padding(padding: const EdgeInsets.only(top: 10), child: pill(camError!, bg: Colors.black54, fg: Colors.white)),
+      if (_attempt != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: pill('Batas deteksi ${_mmss(_attempt!.remaining(DateTime.now()))}', bg: Colors.black54, fg: Colors.white),
+        ),
       Expanded(
         child: Center(
           child: SizedBox(
@@ -355,15 +457,66 @@ class _ScanPageState extends State<ScanPage> {
             Text('MENGANALISIS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
           ]),
         ),
-        if (l?.phmStatus == 'tidak_pasti') ...[
+        if (_hint(l) != null) ...[
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-            child: const Text('Dekatkan kamera ke daun', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+            child: Text(_hint(l)!, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
           ),
         ],
       ]);
+
+  /// Arahan singkat dari hasil frame terakhir agar objek lebih cepat tervalidasi.
+  String? _hint(ScanResult? l) {
+    if (l == null) return 'Tanaman padi belum terlihat';
+    if (l.phmStatus == 'tidak_pasti') return 'Dekatkan kamera ke daun';
+    if (l.detections.isNotEmpty) return 'Daun padi terdeteksi · tahan kamera';
+    return null;
+  }
+
+  static String _mmss(Duration d) {
+    final s = (d.inMilliseconds / 1000).ceil();
+    return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+  }
+
+  /// Batas waktu tercapai / kamera tidak tersedia: status gagal + kesempatan memindai ulang.
+  Widget failedView() {
+    final a = _attempt;
+    return Column(children: [
+      topBar(),
+      const Spacer(),
+      cardBox(
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Row(children: [
+            CircleAvatar(backgroundColor: Color(0xFFFBDADA), child: Icon(Icons.search_off, color: Color(0xFFB02A2A))),
+            SizedBox(width: 12),
+            Expanded(child: Text('Deteksi belum berhasil', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
+          ]),
+          const SizedBox(height: 10),
+          Text(_failReason ?? '', style: const TextStyle(fontSize: 14)),
+          if (a != null && a.timedOut) ...[
+            const SizedBox(height: 6),
+            Text('Batas waktu ${a.limit.inSeconds} detik tercapai · ${a.frames} frame dianalisis. Hasil tidak disimpan ke Riwayat.',
+                style: const TextStyle(fontSize: 12, color: Colors.black54)),
+          ],
+          const SizedBox(height: 10),
+          const Text('Dekatkan kamera ke daun padi, pastikan cahaya cukup, dan tahan kamera tetap stabil.', style: TextStyle(fontSize: 13)),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _retry,
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF16210F), padding: const EdgeInsets.symmetric(vertical: 16)),
+              icon: const Icon(Icons.refresh),
+              label: const Text('Pindai ulang', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            ),
+          ),
+        ]),
+        margin: const EdgeInsets.fromLTRB(12, 8, 12, 100),
+      ),
+    ]);
+  }
 
   Widget label(String t) => Container(padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24)), child: Text(t, style: const TextStyle(fontWeight: FontWeight.w800)));
 
@@ -440,6 +593,11 @@ class _ScanPageState extends State<ScanPage> {
               ]),
               const SizedBox(height: 6),
               Text(r.note, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.black54, fontSize: 14)),
+              if (_attempt?.detectionTime != null) ...[
+                const SizedBox(height: 4),
+                Text('Objek padi tervalidasi dalam ${(_attempt!.detectionTime!.inMilliseconds / 1000).toStringAsFixed(1).replaceAll('.', ',')} detik (batas ${_attempt!.limit.inSeconds} detik)',
+                    style: const TextStyle(color: kGreen, fontSize: 12, fontWeight: FontWeight.w700)),
+              ],
               if (r.advice != null && r.advice!.isNotEmpty) ...[
                 const SizedBox(height: 6),
                 Text('Saran: ${r.advice}', maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),

@@ -19,26 +19,30 @@ class Detection {
 
 double _clamp01(double v) => v < 0.0 ? 0.0 : (v > 1.0 ? 1.0 : v);
 
-/// Output YOLO26 end-to-end (NMS-free): [1, N, 6] = x1, y1, x2, y2 (piksel input), conf, class_id.
+/// Output YOLO26 end-to-end (NMS-free): [1, N, 6] = x1, y1, x2, y2, conf, class_id.
+/// Koordinat dalam piksel input (ekspor 'litert', v1) atau sudah 0..1 ([normalized], ekspor 'tflite', v2).
+/// conf = skor kelas langsung dari tensor output model (bukan nilai buatan).
 List<Detection> parseYoloEnd2End(
   Float32List out,
   List<String> labels, {
   double confThreshold = 0.25,
   int inputSize = 416,
+  bool normalized = false,
 }) {
   if (out.length % 6 != 0) {
     throw ArgumentError('Output YOLO harus kelipatan 6, panjang=${out.length}');
   }
   final dets = <Detection>[];
+  final s = normalized ? 1.0 : inputSize.toDouble();
   for (var i = 0; i + 5 < out.length; i += 6) {
     final conf = out[i + 4].toDouble();
     if (conf < confThreshold) continue;
     final c = out[i + 5].toDouble().round();
     if (c < 0 || c >= labels.length) continue;
-    final x1 = _clamp01(out[i].toDouble() / inputSize);
-    final y1 = _clamp01(out[i + 1].toDouble() / inputSize);
-    final x2 = _clamp01(out[i + 2].toDouble() / inputSize);
-    final y2 = _clamp01(out[i + 3].toDouble() / inputSize);
+    final x1 = _clamp01(out[i].toDouble() / s);
+    final y1 = _clamp01(out[i + 1].toDouble() / s);
+    final x2 = _clamp01(out[i + 2].toDouble() / s);
+    final y2 = _clamp01(out[i + 3].toDouble() / s);
     if (x2 - x1 <= 0 || y2 - y1 <= 0) continue;
     dets.add(Detection(labels[c], conf, x1, y1, x2, y2));
   }

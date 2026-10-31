@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "yolo": {
-    "asset": "assets/models/yolo/agrolens_yolo26n_v1.tflite",
-    "version": "yolo26n_v1",
+    "asset": "assets/models/yolo/agrolens_yolo26n_v2.tflite",
+    "version": "yolo26n_v2",
     "input_size": 416,
     "layout": "NCHW",
     "normalize": "div255",
@@ -41,6 +41,6 @@
     "delegate": "cpu",
     "threads": 4,
     "cnn_every": 2,
-    "_catatan": "delegate: cpu | xnnpack | gpu | gpu_fp16 | nnapi. Pilih berdasarkan halaman Benchmark. cnn_every=2: CNN dijalankan tiap 2 frame."
+    "_catatan": "delegate: cpu | xnnpack | gpu | gpu_fp16 | nnapi. cnn_every=2: CNN dijalankan tiap 2 frame."
   }
 }
