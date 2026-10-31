@@ -4,7 +4,7 @@
 // Cara pakai:
 //   final worker = await ScanWorker.start(info: info, yoloModel: bytes1, cnnModel: bytes2);
 //   final res = await worker.process(FrameInput.fromYuv(...));
-//   worker.dispose();
+//   await worker.close();   // atau worker.dispose() bila tidak perlu menunggu
 import 'dart:async';
 import 'dart:isolate';
 import 'dart:typed_data';
@@ -24,6 +24,11 @@ class ScanWorker {
   final Map<int, Completer<InferenceOutput>> _pending = {};
   int _nextId = 0;
   bool _closed = false;
+  // Penutupan aman: isolate baru dimatikan SETELAH worker melepas interpreter & delegate
+  // (memori native TFLite/GPU). Dulu isolate langsung di-kill sehingga pesan 'close' tidak
+  // pernah diproses -> memori native bocor tiap kali worker dibuat ulang (Benchmark: 8x).
+  final Completer<void> _closedAck = Completer<void>();
+  Future<void>? _shutdown;
 
   ScanWorker._(this._isolate, this._toWorker, this._fromWorker);
 
@@ -33,6 +38,9 @@ class ScanWorker {
     required Uint8List cnnModel,
     String? delegate,
     int? threads,
+    // Batas waktu worker siap. Delegate GPU/NNAPI bisa macet di driver tertentu tanpa pernah
+    // mengirim error; tanpa batas ini layar Scan menunggu selamanya.
+    Duration readyTimeout = const Duration(seconds: 15),
   }) async {
     final rp = ReceivePort();
     final isolate = await Isolate.spawn(_workerMain, rp.sendPort, debugName: 'agrolens-ml');
@@ -50,7 +58,16 @@ class ScanWorker {
       'cnnSize': info.cnn.inputSize,
       'cnnClasses': info.cnn.labels.length,
     });
-    if (!await events.moveNext()) throw StateError('Worker tidak merespons');
+    bool got;
+    try {
+      got = await events.moveNext().timeout(readyTimeout);
+    } on TimeoutException {
+      isolate.kill(priority: Isolate.immediate);
+      rp.close();
+      throw StateError('Gagal memuat model: delegate ${delegate ?? info.runtime.delegate} tidak siap '
+          'dalam ${readyTimeout.inSeconds} detik');
+    }
+    if (!got) throw StateError('Worker tidak merespons');
     final ready = events.current as Map;
     if (ready['cmd'] == 'error') {
       isolate.kill(priority: Isolate.immediate);
@@ -66,7 +83,13 @@ class ScanWorker {
   Future<void> _pump(StreamIterator events) async {
     while (await events.moveNext()) {
       final m = events.current as Map;
-      final c = _pending.remove(m['id'] as int);
+      if (m['cmd'] == 'closed') {
+        if (!_closedAck.isCompleted) _closedAck.complete();
+        continue;
+      }
+      final id = m['id'];
+      if (id is! int) continue;
+      final c = _pending.remove(id);
       if (c == null) continue;
       if (m['cmd'] == 'error') {
         c.completeError(StateError(m['message'] as String));
@@ -93,16 +116,27 @@ class ScanWorker {
     return c.future;
   }
 
-  void dispose() {
-    if (_closed) return;
-    _closed = true;
-    _toWorker.send({'cmd': 'close'});
-    for (final c in _pending.values) {
-      c.completeError(StateError('Worker ditutup'));
+  /// Menutup worker dan MENUNGGU interpreter/delegate dilepas di isolate (maks. [timeout]),
+  /// baru kemudian isolate dimatikan. Aman dipanggil berkali-kali.
+  Future<void> close({Duration timeout = const Duration(seconds: 5)}) {
+    if (!_closed) {
+      _closed = true;
+      for (final c in _pending.values) {
+        c.completeError(StateError('Worker ditutup'));
+      }
+      _pending.clear();
+      _toWorker.send({'cmd': 'close'});
+      _shutdown = _closedAck.future.timeout(timeout, onTimeout: () {}).whenComplete(() {
+        _fromWorker.close();
+        _isolate.kill(priority: Isolate.immediate);
+      });
     }
-    _pending.clear();
-    _fromWorker.close();
-    _isolate.kill(priority: Isolate.beforeNextEvent);
+    return _shutdown ?? Future<void>.value();
+  }
+
+  /// Versi tanpa menunggu (untuk dispose() widget). Pelepasan memori tetap terjadi di latar.
+  void dispose() {
+    unawaited(close());
   }
 }
 
@@ -161,6 +195,7 @@ void _workerMain(SendPort toMain) {
       _handleFrame(st, m, toMain);
     } else if (cmd == 'close') {
       _closeAll(st);
+      toMain.send({'cmd': 'closed'});
       rp.close();
     }
   });

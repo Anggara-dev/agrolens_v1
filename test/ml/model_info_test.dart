@@ -18,7 +18,11 @@ void main() {
   });
 
   test('runtime.delegate yang tidak dikenal ditolak', () {
-    final bad = File('assets/models/model_info.json').readAsStringSync().replaceFirst('"delegate": "cpu"', '"delegate": "tpu"');
+    // Ganti nilai delegate APA PUN yang sedang dipakai (cpu, gpu_fp16, ...) dengan nilai tak dikenal.
+    final src = File('assets/models/model_info.json').readAsStringSync();
+    final delegate = RegExp(r'"delegate":\s*"[^"]*"');
+    expect(delegate.hasMatch(src), isTrue);
+    final bad = src.replaceFirst(delegate, '"delegate": "tpu"');
     expect(() => ModelInfo.parse(bad), throwsFormatException);
   });
 

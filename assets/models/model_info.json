@@ -36,11 +36,11 @@
       "normal": "Healthy",
       "tungro": "Tungro"
     }
-  },
-  "runtime": {
-    "delegate": "cpu",
-    "threads": 4,
-    "cnn_every": 2,
-    "_catatan": "delegate: cpu | xnnpack | gpu | gpu_fp16 | nnapi. cnn_every=2: CNN dijalankan tiap 2 frame."
+    },
+    "runtime": {
+    "delegate": "gpu_fp16",
+    "threads": 1,
+    "cnn_every": 1,
+    "_catatan": "Dipilih dari Benchmark: gpu_fp16 YOLO 77 ms + CNN 19 ms, cocok 10/10. threads=1 dipakai bila GPU ditolak (CPU 1 thread tercepat di HP uji)."
   }
 }

@@ -422,6 +422,7 @@ class _ScanPageState extends State<ScanPage> {
       topBar(),
       const Padding(padding: EdgeInsets.fromLTRB(40, 20, 40, 0), child: Text('Arahkan kamera ke bagian tanaman padi yang ingin diperiksa.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 16, shadows: [Shadow(blurRadius: 6, color: Colors.black54)]))),
       if (camError != null) Padding(padding: const EdgeInsets.only(top: 10), child: pill(camError!, bg: Colors.black54, fg: Colors.white)),
+      if (!camChecked && camError == null && !kIsWeb) Padding(padding: const EdgeInsets.only(top: 10), child: pill('Menyiapkan model AI dan kamera…', bg: Colors.black54, fg: Colors.white)),
       if (_attempt != null)
         Padding(
           padding: const EdgeInsets.only(top: 10),

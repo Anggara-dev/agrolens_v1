@@ -40,6 +40,7 @@ class ScanSession extends ChangeNotifier {
   ModelInfo? info;
   ScanWorker? _worker;
   String? error;
+  String? backend; // delegate yang benar-benar dipakai (mis. gpu_fp16, atau 'cpu (cadangan)')
   bool _busy = false;
   bool _disposed = false;
 
@@ -68,11 +69,22 @@ class ScanSession extends ChangeNotifier {
       final i = ModelInfo.parse(await rootBundle.loadString(ModelInfo.assetPath));
       final y = await rootBundle.load(i.yolo.asset);
       final c = await rootBundle.load(i.cnn.asset);
-      final w = await ScanWorker.start(
-        info: i,
-        yoloModel: y.buffer.asUint8List(y.offsetInBytes, y.lengthInBytes),
-        cnnModel: c.buffer.asUint8List(c.offsetInBytes, c.lengthInBytes),
-      );
+      final yBytes = y.buffer.asUint8List(y.offsetInBytes, y.lengthInBytes);
+      final cBytes = c.buffer.asUint8List(c.offsetInBytes, c.lengthInBytes);
+      final sw = Stopwatch()..start();
+      ScanWorker w;
+      try {
+        w = await ScanWorker.start(info: i, yoloModel: yBytes, cnnModel: cBytes);
+        backend = i.runtime.delegate;
+      } catch (e) {
+        // Delegate GPU/NNAPI/XNNPack bisa ditolak atau macet (driver HP): jangan gagalkan scan,
+        // jalankan ulang di CPU (pilihan yang selalu didukung).
+        if (i.runtime.delegate == 'cpu') rethrow;
+        debugPrint('AgroLens ML: delegate ${i.runtime.delegate} gagal ($e) -> memakai CPU');
+        w = await ScanWorker.start(info: i, yoloModel: yBytes, cnnModel: cBytes, delegate: 'cpu');
+        backend = 'cpu (cadangan)';
+      }
+      debugPrint('AgroLens ML: model siap, delegate $backend, ${sw.elapsedMilliseconds} ms');
       if (_disposed) {
         w.dispose();
         return;
