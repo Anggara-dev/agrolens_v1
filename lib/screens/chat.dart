@@ -39,6 +39,13 @@ class _ChatPageState extends State<ChatPage> {
     super.dispose();
   }
 
+  /// Ada hasil scan untuk konteks? (dari layar Scan, atau pemeriksaan tersimpan di Riwayat)
+  bool get _hasScan => widget.ctx.phmStatus != null || widget.ctx.label != null || app.latest != null;
+
+  String get _ctxLine => _hasScan
+      ? 'Kesehatan ${widget.ctx.health}% · ${widget.ctx.pest ? "terindikasi gangguan" : "tanpa gangguan"}'
+      : 'Belum ada hasil scan · lakukan Scan untuk menambah konteks';
+
   void _down() => WidgetsBinding.instance.addPostFrameCallback((_) {
         if (scroll.hasClients) scroll.animateTo(scroll.position.maxScrollExtent, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
       });
@@ -131,7 +138,7 @@ class _ChatPageState extends State<ChatPage> {
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Align(alignment: Alignment.centerLeft, child: Text('Konteks: hasil scan · Kesehatan ${widget.ctx.health}% · ${widget.ctx.pest ? "ada hama" : "tanpa hama"} · data sensor terkini', style: const TextStyle(fontSize: 12, color: Colors.black54))),
+                child: Align(alignment: Alignment.centerLeft, child: Text('Konteks: hasil scan · $_ctxLine · ${app.sensorFresh ? "data sensor terkini" : "data sensor belum diperbarui"}', style: const TextStyle(fontSize: 12, color: Colors.black54))),
               ),
               Expanded(child: _messages()),
               _chips(),
@@ -163,8 +170,8 @@ class _ChatPageState extends State<ChatPage> {
               ),
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Padi · fase ${widget.ctx.phase.toLowerCase()}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                Text('Hasil scan terbaru · Kesehatan ${widget.ctx.health}% · ${widget.ctx.pest ? "ada hama" : "tanpa hama"}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                Text(_hasScan ? 'Padi · fase ${widget.ctx.phase.toLowerCase()}' : 'Padi', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                Text(_hasScan ? 'Hasil scan terbaru · $_ctxLine' : _ctxLine, style: const TextStyle(fontSize: 12, color: Colors.black54)),
               ])),
             ]), padding: const EdgeInsets.all(12)),
             Expanded(child: _messages()),

@@ -18,10 +18,16 @@ deviceAccounts/
 users/
   <uid>/
     profile:  { name, email, phone }
-    records/<waktu ms>: sesi pemeriksaan + snapshot data sensor
+    records/<waktu ms>: sesi pemeriksaan + snapshot data sensor + conf/level (skor keyakinan) + model
     notifs/<id>:        notifikasi
     threads/<id>:       percakapan Ask AgroLens
+    lands/<id>:         { name, area (ha), location, desc, plant (YYYY-MM-DD) }  ← entitas Lahan (ERD)
+    activeLand:         id lahan yang dipakai di Utama/Monitor/Scan
+passwordResets/
+  <sha256(email)>:      hash kode verifikasi 6 digit, masa berlaku, percobaan  ← hanya Cloud Functions
 ```
+
+Aplikasi menyinkronkan data `users/<uid>` **per item** (hanya riwayat/notifikasi/chat/lahan yang berubah), bukan menulis ulang seluruh node.
 
 | Field | Tipe | Keterangan |
 |---|---|---|
@@ -39,6 +45,8 @@ Aturan ada di [`database.rules.json`](../database.rules.json):
 - Pengguna hanya bisa membaca dan menulis data miliknya (`users/<uid>`).
 - Data perangkat bisa dibaca semua pengguna yang sudah masuk, tetapi hanya bisa ditulis oleh akun ESP32 yang terdaftar di `deviceAccounts`.
 - Nilai sensor divalidasi (misalnya pH 0–14, kelembapan 0–100).
+- Data lahan divalidasi (nama 1–80 karakter, luas 0–10.000 ha, lokasi ≤ 120, deskripsi ≤ 300).
+- `passwordResets` tidak bisa dibaca maupun ditulis aplikasi; hanya Cloud Functions (Admin SDK) yang mengaksesnya.
 
 Ada dua cara menerapkannya:
 - **Console:** Realtime Database → tab **Rules** → tempel isi file → **Publish**.

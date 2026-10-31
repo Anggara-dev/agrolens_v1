@@ -92,6 +92,7 @@ class RecordCard extends StatelessWidget {
       Text(r.note, style: const TextStyle(fontSize: 12, color: Colors.black54)),
       _cap('HEALTH ASSESSMENT'),
       _metric('Skor kesehatan tanaman', r.score),
+      if (r.conf != null) _metric('Skor keyakinan${r.level == null ? '' : ' (${r.level})'}', r.conf!),
       _cap('DATA SENSOR SAAT PEMERIKSAAN'),
       const SizedBox(height: 8),
       Wrap(spacing: 8, runSpacing: 8, children: [_chip('Suhu', app.temp(r.temp)), _chip('Kelembapan Udara', '${r.hum.round()}%'), _chip('pH', r.ph.toStringAsFixed(1)), _chip('Kelembapan Tanah', '${r.soil.round()}%')]),

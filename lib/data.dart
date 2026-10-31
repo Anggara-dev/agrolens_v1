@@ -5,8 +5,18 @@ import 'ml/detection.dart';
 
 int cl(num v, int lo, int hi) => v < lo ? lo : (v > hi ? hi : v.toInt());
 
-/// Versi model yang dicatat di setiap pemeriksaan (NFR-17).
+/// Versi model yang dicatat di setiap pemeriksaan (NFR-17). Nilai bawaan; versi sebenarnya dibaca
+/// dari assets/models/model_info.json saat model dimuat (lihat [activeModelVersion]).
 const modelVersion = 'YOLO26n v2 + MobileNetV3 v1 · PHM v4';
+
+/// Versi Plant Health Model (lib/ml/plant_health_model.dart).
+const kPhmVersion = 'PHM v4';
+
+/// Versi model yang benar-benar dimuat (diisi Scan dari model_info.json); dicatat di Riwayat.
+String activeModelVersion = modelVersion;
+
+/// Dicatat bila hasil berasal dari mode cadangan analisis warna (model AI gagal dimuat).
+const kFallbackModel = 'Analisis warna (cadangan, tanpa model AI)';
 
 /// temp (°C), hum (% udara), ph, soil (% kelembapan tanah)
 class SensorData {
@@ -53,9 +63,10 @@ class ScanResult {
   final String? level; // keyakinan: tinggi | sedang | rendah
   final String? advice; // rekomendasi Plant Health Model
   final String? phmStatus; // terindikasi | sehat | waspada | tidak_pasti
+  final int? conf; // skor keyakinan Plant Health Model 0..100 (ERD Skor_Keyakinan)
   final List<Detection> detections; // kotak deteksi YOLO (koordinat 0..1)
   const ScanResult(this.health, this.maturity, this.pest, this.note,
-      {this.spot = 90, this.title, this.label, this.level, this.advice, this.phmStatus, this.detections = const []});
+      {this.spot = 90, this.title, this.label, this.level, this.advice, this.phmStatus, this.conf, this.detections = const []});
   String get phase => maturity >= 85 ? 'Pemasakan' : (maturity >= 50 ? 'Pengisian bulir' : 'Vegetatif');
   String get harvest => maturity >= 85 ? 'Panen ±7-10 hari' : (maturity >= 50 ? 'Panen ±3-4 minggu' : 'Panen >1 bulan');
   String get headline => title ?? (maturity >= 85 ? 'Menjelang panen' : (maturity >= 50 ? 'Pengisian bulir' : 'Masa pertumbuhan'));

@@ -55,6 +55,7 @@ class _ScanPageState extends State<ScanPage> {
   Timer? _deadline, _tick;
   String? _failReason;
   Object? _lastOut; // keluaran inferensi terakhir yang sudah dihitung sebagai frame
+  Future<void>? _mlLoad; // pemuatan model berjalan bersamaan dengan kamera (FR-20)
 
   @override
   void initState() {
@@ -65,11 +66,21 @@ class _ScanPageState extends State<ScanPage> {
   }
 
   Future<void> _boot() async {
-    // Model .tflite hanya berjalan di Android; web (pratinjau) langsung memakai mode simulasi.
-    if (!kIsWeb) await _ml.init(); // memuat model .tflite (±1–2 detik)
-    if (!mounted) return;
-    if (!_ml.ready) setState(() => camError = kIsWeb ? 'Model AI hanya tersedia di Android.' : 'Model AI gagal dimuat, memakai analisis warna (cadangan).');
+    // FR-20: kamera langsung aktif. Model .tflite dimuat BERSAMAAN dengan kamera, bukan sebelum kamera;
+    // aliran frame untuk deteksi baru dimulai setelah model siap. Web (pratinjau) memakai mode simulasi.
+    _mlLoad = kIsWeb ? Future<void>.value() : _ml.init();
     await _initCam();
+  }
+
+  /// Menunggu model selesai dimuat (sekali), lalu mencatat versi model yang benar-benar dipakai (NFR-17).
+  Future<void> _awaitModel() async {
+    await _mlLoad;
+    if (!mounted) return;
+    final i = _ml.info;
+    if (_ml.ready && i != null) activeModelVersion = '${i.yolo.version} + ${i.cnn.version} · $kPhmVersion';
+    if (!_ml.ready && camError == null) {
+      camError = kIsWeb ? 'Model AI hanya tersedia di Android.' : 'Model AI gagal dimuat, memakai analisis warna (cadangan).';
+    }
   }
 
   Future<void> _initCam() async {
@@ -88,10 +99,12 @@ class _ScanPageState extends State<ScanPage> {
         c.dispose();
         return;
       }
-      setState(() => cam = c);
+      setState(() => cam = c); // pratinjau kamera tampil, sementara model mungkin masih dimuat
     } catch (_) {
       if (mounted) setState(() => camError = 'Kamera tidak tersedia, memakai mode simulasi.');
     }
+    if (!mounted) return;
+    await _awaitModel();
     if (!mounted) return;
     setState(() => camChecked = true);
     _start();
@@ -276,6 +289,7 @@ class _ScanPageState extends State<ScanPage> {
     final d = describeHealth(h, cfg: _ml.config);
     final note = [d.subtitle, ...d.notes].join('. ');
     return ScanResult(healthScoreOf(h), _maturity, h.status == 'terindikasi', note,
+        conf: (h.score * 100).round().clamp(0, 100),
         spot: spotFreeOf(dets),
         title: d.title,
         label: h.label,
@@ -352,7 +366,7 @@ class _ScanPageState extends State<ScanPage> {
       stage = _Stage.result;
     });
     await _stop();
-    app.addScan(r, started);
+    app.addScan(r, started, model: kFallbackModel); // bukan hasil model AI (NFR-17)
   }
 
   /// Ask AgroLens: halaman percakapan penuh dengan konteks hasil scan (SRS 4.6 no. 6); satu percakapan per sesi scan.

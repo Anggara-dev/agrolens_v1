@@ -22,9 +22,12 @@ Alur sistem: **Kamera + Sensor → Analisis → Penilaian Kesehatan → Visualis
 | Monitoring sensor IoT dari Firebase | ✅ Aplikasi siap menerima data dari ESP32 |
 | Firmware ESP32 (`firmware/agrolens_esp32`) | 🟡 Kode tersedia, belum diuji pada perangkat |
 | Augmented Reality berbasis ARCore | ❌ Belum diimplementasikan. Saat ini berupa overlay 2D (kotak deteksi dan panel hasil) di atas tampilan kamera |
-| AI Assistant berbasis NLP/LLM | 🟡 Antarmuka selesai. Jawaban masih berbasis aturan (`MockChatService`) |
-| Pemulihan kata sandi dengan kode 6 digit | 🟡 Android memakai tautan pemulihan Firebase. Alur kode 6 digit hanya pada mode web (demo) |
+| AI Assistant (Ask AgroLens) | ✅ NLP on-device (Naive Bayes + pipeline Bahasa Indonesia, [`docs/nlp.md`](docs/nlp.md)); berjalan tanpa internet |
+| Pemulihan kata sandi dengan kode 6 digit (FR-05 s.d. FR-08) | ✅ Cloud Functions [`functions/`](functions/) + halaman Verifikasi Kode & Kata Sandi Baru. Bila fungsi belum di-deploy, aplikasi menawarkan tautan pemulihan Firebase sebagai cadangan |
+| Data Lahan (ERD entitas Lahan) | ✅ Akun → Data Lahan; dipakai di Utama, Monitor, dan pengingat jadwal panen |
 | Dukungan iOS | ⛔ Di luar ruang lingkup tahap ini (SRS 1.2) |
+
+Daftar perubahan revisi v1.3.0 terhadap SRS, hasil pengujian, dan cara menjalankan ada di [`docs/REVISI_SRS.md`](docs/REVISI_SRS.md). Evaluasi model (NFR-03) ada di [`docs/evaluasi_model.md`](docs/evaluasi_model.md).
 
 Rincian lengkap ada pada bagian [Status Implementasi per Komponen](#status-implementasi-per-komponen) dan [Batasan Saat Ini](#batasan-saat-ini).
 
@@ -111,11 +114,9 @@ Panduan struktur data, aturan keamanan, akun ESP32, dan cara uji tanpa ESP32 ada
 ## Batasan Saat Ini
 
 - **AR (ARCore)** belum diimplementasikan, sehingga FR-33 dan FR-35 (visualisasi terikat pada objek tanaman) belum terpenuhi.
-- **AI Assistant** belum memakai NLP/LLM, dan pesan "membutuhkan koneksi internet" saat offline (FR-41) belum ada.
-- **Pemulihan kata sandi** di Android memakai tautan Firebase, bukan kode 6 digit (FR-05 sampai FR-07).
+- **AI Assistant** berjalan on-device (NLP) sehingga tidak membutuhkan internet dan tidak mengirim data apa pun; teks SRS FR-41/§2.4 E yang menyebut layanan internet perlu disesuaikan.
+- **Pemulihan kata sandi** dengan kode 6 digit membutuhkan Cloud Functions yang di-deploy (paket Blaze) dan akun email pengirim (lihat [`docs/REVISI_SRS.md`](docs/REVISI_SRS.md)). Tanpa itu aplikasi memakai tautan pemulihan Firebase.
 - **Scan offline** tetap berjalan, tetapi data sensor yang lebih tua dari 15 menit tidak ikut dinilai (SRS FR-32 menghendaki data terakhir tetap dipakai dengan keterangan waktu).
-- **Skor keyakinan** (FR-46) belum disimpan sebagai field tersendiri pada riwayat.
-- **Evaluasi model** (accuracy, precision, recall, F1-score; NFR-03) tidak disertakan dalam repositori ini.
 - **Firmware ESP32** ([`firmware/agrolens_esp32`](firmware/agrolens_esp32/README.md)) sudah tersedia tetapi belum diuji pada perangkat; nilai kalibrasi pH dan kelembapan tanah masih contoh.
 - **iOS** di luar ruang lingkup tahap ini.
 
@@ -196,7 +197,11 @@ agrolens_v1/
    ```bash
    flutter run --release
    ```
-5. (Opsional) Buat APK rilis:
+5. (Untuk pemulihan kata sandi kode 6 digit) Terapkan aturan database dan deploy Cloud Functions, lihat langkah lengkapnya di [`docs/REVISI_SRS.md`](docs/REVISI_SRS.md#menjalankan-project):
+   ```bash
+   firebase deploy --only database,functions
+   ```
+6. (Opsional) Buat APK rilis:
    ```bash
    flutter build apk --release
    ```

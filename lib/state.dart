@@ -5,7 +5,9 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'cloud.dart';
 import 'data.dart';
+import 'land.dart';
 import 'ml/detection.dart';
+import 'sync_diff.dart';
 
 const _mon = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 String two(int n) => n.toString().padLeft(2, '0');
@@ -29,25 +31,30 @@ class ScanRecord {
   final DateTime? started; // Waktu_Mulai_Deteksi; [time] = Waktu_Validasi (ERD)
   final String model; // versi model CV/PHM (NFR-17)
   final String? label, advice; // hasil ML: kelas penyakit & rekomendasi Plant Health Model
+  final int? conf; // Skor_Keyakinan (ERD, FR-46): keyakinan Plant Health Model 0..100
+  final String? level; // tinggi | sedang | rendah
   final List<Detection> dets; // kotak deteksi YOLO (0..1), untuk digambar di atas gambar riwayat
   const ScanRecord({
     required this.time, required this.title, required this.status, required this.note,
     required this.score, required this.maturity, required this.pest,
     this.spot = 88, this.temp = 28, this.hum = 74, this.ph = 6.4, this.soil = 62, this.started, this.model = modelVersion,
-    this.label, this.advice, this.dets = const [],
+    this.label, this.advice, this.conf, this.level, this.dets = const [],
   });
   double? get validSec => started == null ? null : time.difference(started!).inMilliseconds / 1000;
   Map<String, dynamic> toJson() => {
         't': time.toIso8601String(), 'ts': started?.toIso8601String(), 'model': model, 'title': title, 'status': status, 'note': note, 'score': score, 'mat': maturity, 'spot': spot, 'pest': pest, 'temp': temp, 'hum': hum, 'ph': ph, 'soil': soil,
         if (label != null) 'label': label,
         if (advice != null) 'advice': advice,
+        if (conf != null) 'conf': conf,
+        if (level != null) 'level': level,
         if (dets.isNotEmpty) 'dets': [for (final d in dets) {'l': d.label, 'c': d.conf, 'b': [d.x1, d.y1, d.x2, d.y2]}],
       };
   factory ScanRecord.fromJson(Map<String, dynamic> j) => ScanRecord(
         time: DateTime.parse(j['t']), started: j['ts'] == null ? null : DateTime.parse(j['ts']), model: (j['model'] ?? modelVersion) as String,
         title: j['title'], status: j['status'], note: j['note'], score: j['score'], maturity: j['mat'], pest: j['pest'],
         spot: (j['spot'] ?? 88) as int, temp: (j['temp'] as num).toDouble(), hum: ((j['hum'] ?? 74) as num).toDouble(), ph: (j['ph'] as num).toDouble(), soil: (j['soil'] as num).toDouble(),
-        label: j['label'] as String?, advice: j['advice'] as String?, dets: _decDets(j['dets']));
+        label: j['label'] as String?, advice: j['advice'] as String?,
+        conf: (j['conf'] as num?)?.toInt(), level: j['level'] as String?, dets: _decDets(j['dets']));
 
   static List<Detection> _decDets(Object? raw) {
     if (raw is! List) return const [];
@@ -116,14 +123,25 @@ class AppState extends ChangeNotifier {
   List<NotifItem> notifs = [];
   List<ChatThread> threads = [];
   List<Map<String, String>> users = [];
+  List<Land> lands = []; // entitas Lahan (ERD) milik pengguna
+  String? activeLandId;
   final Set<String> _active = {};
+  Map<String, Object?> _pushed = {}; // salinan terakhir yang dikirim ke cloud (sinkron per item)
+  Timer? _reminders;
   SharedPreferences? _p;
   UserStore? _store; // users/{uid} di Realtime Database; null = mode lokal / belum masuk
   bool _synced = false; // true setelah data cloud dimuat; sebelum itu jangan menimpa cloud
   bool _deniedShown = false;
   Timer? _sync;
 
-  int get daysSincePlanting => cl(DateTime.now().difference(plantDate).inDays, 0, 110);
+  /// Lahan aktif (yang ditampilkan di Home, Monitor, dan hasil Scan). null = belum ada data lahan.
+  Land? get land {
+    if (lands.isEmpty) return null;
+    return lands.firstWhere((l) => l.id == activeLandId, orElse: () => lands.first);
+  }
+
+  /// HST dari tanggal tanam lahan aktif; tanpa data lahan memakai nilai lama ([plantDate]).
+  int get daysSincePlanting => land?.daysSincePlanting(DateTime.now()) ?? cl(DateTime.now().difference(plantDate).inDays, 0, kHarvestDays);
   int get activeDevices => devices.where((d) => d.on).length;
   bool get iotOnline => activeDevices > 0 && deviceOnline;
 
@@ -192,6 +210,8 @@ class AppState extends ChangeNotifier {
     records = dec('records', ScanRecord.fromJson, useFirebase ? () => <ScanRecord>[] : _seedRecords);
     notifs = dec('notifs', NotifItem.fromJson, useFirebase ? () => <NotifItem>[] : _seedNotifs);
     threads = dec('threads', ChatThread.fromJson, useFirebase ? () => <ChatThread>[] : _seedThreads);
+    lands = _decodeLands(p.getString('lands'));
+    activeLandId = p.getString('activeLand');
     final u = p.getString('users');
     users = u == null
         ? [{'name': '404 not Found', 'email': '404notfound@gmail.com', 'phone': '', 'pass': _hash('agrolens123')}]
@@ -203,6 +223,20 @@ class AppState extends ChangeNotifier {
       if (user != null) unawaited(_attach(user.uid, user.displayName, user.email));
     }
     _save();
+    _reminders ??= Timer.periodic(const Duration(minutes: 30), (_) => checkReminders());
+    checkReminders();
+  }
+
+  static List<Land> _decodeLands(String? raw) {
+    if (raw == null) return [];
+    try {
+      return [
+        for (final e in jsonDecode(raw) as List)
+          if (e is Map && e['id'] is String) Land.fromJson(e['id'] as String, Map<String, dynamic>.from(e)),
+      ];
+    } catch (_) {
+      return [];
+    }
   }
 
   // ---------- sinkron cloud (users/{uid}) ----------
@@ -235,10 +269,19 @@ class AppState extends ChangeNotifier {
     records = nodeList(remote?['records']).map(ScanRecord.fromJson).toList()..sort((a, b) => b.time.compareTo(a.time));
     notifs = nodeList(remote?['notifs']).map(NotifItem.fromJson).toList()..sort((a, b) => b.time.compareTo(a.time));
     threads = nodeList(remote?['threads']).map(ChatThread.fromJson).toList()..sort((a, b) => b.time.compareTo(a.time));
+    final rl = plain(remote?['lands']);
+    lands = [
+      if (rl is Map)
+        for (final e in rl.entries)
+          if (e.value is Map) Land.fromJson(e.key.toString(), Map<String, dynamic>.from(e.value as Map)),
+    ]..sort((a, b) => a.id.compareTo(b.id));
+    activeLandId = remote?['activeLand'] as String?;
+    _pushed = flattenUserNode(remote); // titik awal sinkron per item
     if (remote == null) {
       notifs.insert(0, NotifItem(DateTime.now().millisecondsSinceEpoch, 'Selamat datang di AgroLens!', 'Lengkapi profil akun Anda', 'ok', 'plant', DateTime.now(), action: 'profile'));
     }
     update(() {});
+    checkReminders();
   }
 
   void _pushLater() {
@@ -251,14 +294,18 @@ class AppState extends ChangeNotifier {
   Future<void> _pushNow() async {
     final st = _store;
     if (st == null || !_synced) return;
-    await st
-        .save(
-          profile: {'name': name, 'email': email, 'phone': phone},
-          records: {for (final r in records) '${r.time.millisecondsSinceEpoch}': r.toJson()},
-          notifs: {for (final n in notifs.take(100)) '${n.id}': n.toJson()},
-          threads: {for (final t in threads) t.id: t.toJson()},
-        )
-        .catchError((_) {});
+    final next = <String, Object?>{
+      'profile': {'name': name, 'email': email, 'phone': phone},
+      for (final r in records) 'records/${r.time.millisecondsSinceEpoch}': r.toJson(),
+      for (final n in notifs.take(100)) 'notifs/${n.id}': n.toJson(),
+      for (final t in threads) 'threads/${t.id}': t.toJson(),
+      for (final l in lands) 'lands/${l.id}': l.toJson(),
+      'activeLand': land?.id,
+    };
+    final updates = diffUpdates(_pushed, next);
+    if (updates.isEmpty) return;
+    _pushed = next; // Firebase mengantre tulisan saat offline dan mengirimnya ketika online lagi
+    await st.push(updates).catchError((_) {});
   }
 
   /// Memperbarui tampilan tanpa menyimpan (dipakai untuk data sensor yang sering berubah).
@@ -274,6 +321,9 @@ class AppState extends ChangeNotifier {
     records = [];
     notifs = [];
     threads = [];
+    lands = [];
+    activeLandId = null;
+    _pushed = {};
   }
 
   void _save() {
@@ -296,6 +346,12 @@ class AppState extends ChangeNotifier {
     p.setString('notifs', jsonEncode(notifs.map((e) => e.toJson()).toList()));
     p.setString('threads', jsonEncode(threads.map((e) => e.toJson()).toList()));
     p.setString('users', jsonEncode(users));
+    p.setString('lands', jsonEncode([for (final l in lands) {'id': l.id, ...l.toJson()}]));
+    if (activeLandId == null) {
+      p.remove('activeLand');
+    } else {
+      p.setString('activeLand', activeLandId!);
+    }
     _pushLater();
   }
 
@@ -376,6 +432,7 @@ class AppState extends ChangeNotifier {
         _clearUserData();
         _store = UserStore(u.uid);
         _synced = true; // akun baru: belum ada data cloud
+        _pushed = {};
         update(() {
           name = n.trim();
           email = u.email ?? e.trim().toLowerCase();
@@ -525,7 +582,7 @@ class AppState extends ChangeNotifier {
 
   /// Menyimpan sesi pemeriksaan + snapshot data sensor saat itu (FR-33, FR-36).
   /// Hasil ML: status mengikuti Plant Health Model (terindikasi -> gangguan, waspada -> pantau).
-  ScanRecord addScan(ScanResult r, DateTime started) {
+  ScanRecord addScan(ScanResult r, DateTime started, {String? model}) {
     final s = sensorNotifier.value;
     final status = switch (r.phmStatus) {
       'terindikasi' => 'gangguan',
@@ -533,9 +590,9 @@ class AppState extends ChangeNotifier {
       'sehat' => r.health >= 90 ? 'baik' : 'normal',
       _ => r.pest ? 'gangguan' : (r.health >= 90 ? 'baik' : (r.health >= 80 ? 'normal' : 'pantau')),
     };
-    final rec = ScanRecord(time: DateTime.now(), started: started, title: r.title ?? 'Scan padi – ${r.phase.toLowerCase()}', status: status, note: r.note, score: r.health, maturity: r.maturity, spot: r.spot, pest: r.pest, temp: s.temp, hum: s.hum, ph: s.ph, soil: s.soil, label: r.label, advice: r.advice, dets: r.detections);
+    final rec = ScanRecord(time: DateTime.now(), started: started, title: r.title ?? 'Scan padi – ${r.phase.toLowerCase()}', status: status, note: r.note, score: r.health, maturity: r.maturity, spot: r.spot, pest: r.pest, temp: s.temp, hum: s.hum, ph: s.ph, soil: s.soil, label: r.label, advice: r.advice, conf: r.conf, level: r.level, dets: r.detections, model: model ?? activeModelVersion);
     update(() => records.insert(0, rec));
-    if (status == 'gangguan' || status == 'pantau') {
+    if ((status == 'gangguan' || status == 'pantau') && notif['Peringatan hama'] != false) {
       notify('Kesehatan padi: Perlu Perhatian.', r.title ?? 'Lakukan Scan untuk cek visual', status == 'gangguan' ? 'alert' : 'warn', 'plant', action: 'scan');
     }
     return rec;
@@ -544,6 +601,60 @@ class AppState extends ChangeNotifier {
   void saveThread(ChatThread t) => update(() {
         if (!threads.contains(t)) threads.insert(0, t);
       });
+
+  // ---------- Lahan (ERD entitas Lahan) ----------
+  /// Menambah atau mengubah lahan. Lahan pertama otomatis menjadi lahan aktif.
+  void saveLand(Land l) {
+    update(() {
+      final i = lands.indexWhere((x) => x.id == l.id);
+      if (i < 0) {
+        lands.add(l);
+      } else {
+        lands[i] = l;
+      }
+      activeLandId ??= l.id;
+    });
+    checkReminders();
+  }
+
+  void deleteLand(String id) => update(() {
+        lands.removeWhere((l) => l.id == id);
+        if (activeLandId == id) activeLandId = lands.isEmpty ? null : lands.first.id;
+      });
+
+  void setActiveLand(String id) {
+    update(() => activeLandId = id);
+    checkReminders();
+  }
+
+  // ---------- Pengingat (preferensi notifikasi FR-48, notifikasi dalam aplikasi FR-51) ----------
+  /// "Pengingat scan harian": sekali sehari (mulai pukul 07.00) bila belum ada pemeriksaan hari ini.
+  /// "Jadwal panen": saat perkiraan panen lahan aktif tinggal 14 hari, 7 hari, dan ketika tiba.
+  void checkReminders([DateTime? at]) {
+    final p = _p;
+    if (p == null || !loggedIn || (_store != null && !_synced)) return;
+    final now = at ?? DateTime.now();
+    final today = dateKey(now);
+    if (notif['Pengingat scan harian'] == true && now.hour >= 7 && !records.any((r) => sameDay(r.time, now)) && p.getString('remind_scan') != today) {
+      p.setString('remind_scan', today);
+      notify('Pengingat scan harian', 'Belum ada pemeriksaan hari ini. Lakukan Scan untuk memantau padi.', 'warn', 'plant', action: 'scan');
+    }
+    final l = land, left = l?.daysToHarvest(now);
+    if (notif['Jadwal panen'] == true && l != null && left != null) {
+      const marks = [14, 7, 0];
+      final hit = marks.where((m) => left <= m).toList();
+      if (hit.isNotEmpty) {
+        final m = hit.last; // tahap terdekat yang sudah tercapai
+        final key = '${l.id}|${dateKey(l.plant!)}|$m';
+        final sent = p.getStringList('remind_harvest') ?? const <String>[];
+        if (!sent.contains(key)) {
+          p.setStringList('remind_harvest', [...sent, for (final x in hit) '${l.id}|${dateKey(l.plant!)}|$x']);
+          notify(left <= 0 ? 'Perkiraan masa panen ${l.name} telah tiba' : 'Jadwal panen ${l.name}: ±$left hari lagi',
+              'Dihitung dari tanggal tanam ${fmtDate(l.plant!)} (umur panen ±$kHarvestDays hari)', left <= 0 ? 'alert' : 'ok', 'plant', action: 'monitor');
+        }
+      }
+    }
+  }
 }
 
 final AppState app = AppState();

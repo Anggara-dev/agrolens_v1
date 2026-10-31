@@ -1,0 +1,36 @@
+// Riwayat pemeriksaan (FR-46, ERD Pemeriksaan): skor keyakinan, level, dan versi model ikut tersimpan.
+import 'package:agrolens_v1/data.dart';
+import 'package:agrolens_v1/state.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test('Skor_Keyakinan, level, dan Versi_Model tersimpan dan terbaca kembali', () {
+    final r = ScanRecord(
+      time: DateTime(2026, 10, 31, 9, 0, 2), started: DateTime(2026, 10, 31, 9, 0, 0),
+      title: 'Terindikasi Blas', status: 'gangguan', note: 'catatan', score: 13, maturity: 40, pest: true,
+      label: 'Blast', advice: 'saran', conf: 87, level: 'tinggi', model: 'yolo26n_v2 + mobilenetv3_v1 · $kPhmVersion',
+    );
+    final j = r.toJson();
+    expect(j['conf'], 87);
+    expect(j['level'], 'tinggi');
+    expect(j['model'], 'yolo26n_v2 + mobilenetv3_v1 · PHM v4');
+    final back = ScanRecord.fromJson(j);
+    expect(back.conf, 87);
+    expect(back.level, 'tinggi');
+    expect(back.model, r.model);
+    expect(back.validSec, 2.0);
+  });
+
+  test('riwayat lama tanpa conf/level tetap terbaca', () {
+    final old = {'t': '2026-10-01T06:00:00.000', 'title': 'Scan lama', 'status': 'normal', 'note': '', 'score': 92, 'mat': 88, 'pest': false, 'temp': 28, 'ph': 6.4, 'soil': 62};
+    final r = ScanRecord.fromJson(old);
+    expect(r.conf, isNull);
+    expect(r.level, isNull);
+    expect(r.model, modelVersion);
+  });
+
+  test('mode cadangan analisis warna dicatat terpisah dari model AI', () {
+    expect(kFallbackModel, isNot(modelVersion));
+    expect(kFallbackModel, contains('tanpa model AI'));
+  });
+}

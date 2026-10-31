@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../data.dart' show activeModelVersion;
 import '../state.dart';
 import 'auth.dart';
 import 'common.dart';
@@ -108,6 +109,7 @@ class AccountPage extends StatelessWidget {
         ),
         group('Akun Saya', [
           row(context, Icons.person_outline, 'Data Diri', 'Informasi pribadi dan kontak', () => go(context, const ProfilePage())),
+          row(context, Icons.landscape_outlined, 'Data Lahan', 'Nama, luas, lokasi, dan tanggal tanam', () => go(context, const LandPage()), badge: app.land?.name),
           row(context, Icons.sensors, 'Perangkat IoT', 'Kelola perangkat dan sensor', () => go(context, const DevicesPage()), badge: '${app.activeDevices} Perangkat Terhubung'),
           row(context, Icons.history, 'Riwayat Scan', 'Lihat riwayat deteksi dan analisis', () => go(context, const AllRecordsPage())),
         ]),
@@ -121,7 +123,7 @@ class AccountPage extends StatelessWidget {
         ]),
         group('Bantuan', [
           row(context, Icons.help_outline, 'Pusat Bantuan', 'FAQ, panduan, dan kontak dukungan', () => go(context, const HelpPage())),
-          row(context, Icons.eco_outlined, 'Tentang AgroLens', 'Versi aplikasi dan informasi lainnya', () => showAboutDialog(context: context, applicationName: 'AgroLens', applicationVersion: 'v1.2.0', applicationLegalese: 'Sistem cerdas pemantauan dan diagnosis kesehatan tanaman padi berbasis IoT, Computer Vision, dan Augmented Reality.\nKelompok 404 not Found · ITH Parepare'), badge: 'v1.2.0'),
+          row(context, Icons.eco_outlined, 'Tentang AgroLens', 'Versi aplikasi dan informasi lainnya', () => showAboutDialog(context: context, applicationName: 'AgroLens', applicationVersion: 'v1.3.0', applicationLegalese: 'Sistem cerdas pemantauan dan diagnosis kesehatan tanaman padi berbasis IoT, Computer Vision, dan Augmented Reality.\nModel: $activeModelVersion\nKelompok 404 not Found · ITH Parepare'), badge: 'v1.3.0'),
         ]),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 24, 16, 110),

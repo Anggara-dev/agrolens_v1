@@ -62,14 +62,14 @@ class NlpChatService implements ChatService {
         available: true, status: ctx.phmStatus, label: ctx.label, title: ctx.headline, level: ctx.level,
         health: ctx.health, maturity: ctx.maturity, phase: ctx.phase, harvest: ctx.harvest, note: ctx.note,
         advice: ctx.advice, detections: ctx.detections.length, topConf: _maxConf(ctx.detections),
-        time: rec?.time, model: modelVersion,
+        time: rec?.time, model: activeModelVersion,
       );
     } else if (rec != null) {
       // dibuka dari Utama/Notifikasi: pakai pemeriksaan terakhir yang tersimpan
       final r = ScanResult(rec.score, rec.maturity, rec.pest, rec.note, spot: rec.spot);
       scan = ScanFacts(
         available: true, status: _statusOf(rec), label: rec.label, title: rec.title, health: rec.score,
-        maturity: rec.maturity, phase: r.phase, harvest: r.harvest, note: rec.note, advice: rec.advice,
+        maturity: rec.maturity, phase: r.phase, harvest: r.harvest, note: rec.note, advice: rec.advice, level: rec.level,
         detections: rec.dets.length, topConf: _maxConf(rec.dets), time: rec.time, model: rec.model,
       );
     } else {

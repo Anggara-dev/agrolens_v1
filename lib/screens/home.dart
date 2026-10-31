@@ -4,6 +4,7 @@ import '../state.dart';
 import 'chat.dart';
 import 'common.dart';
 import 'notifications.dart';
+import 'pages.dart' show LandPage;
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -11,6 +12,13 @@ class HomePage extends StatelessWidget {
   String get _greet {
     final h = DateTime.now().hour;
     return h < 11 ? 'Selamat Pagi' : (h < 15 ? 'Selamat Siang' : (h < 18 ? 'Selamat Sore' : 'Selamat Malam'));
+  }
+
+  /// "Wajo, Sulawesi Selatan · Sawah Utara" dari lahan aktif.
+  String get _landLine {
+    final l = app.land;
+    if (l == null) return 'Atur data lahan';
+    return l.location.isEmpty ? '${l.name} · ${l.areaText}' : l.location;
   }
 
   /// Kartu kecil per sensor (SRS 4.6 no. 4): nama, nilai, bar progres, dan status.
@@ -95,7 +103,15 @@ class HomePage extends StatelessWidget {
                       const SizedBox(height: 18),
                       Text('Hi, $_greet ${app.name}!', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 8),
-                      const Row(children: [Icon(Icons.location_on_outlined, color: Colors.white), SizedBox(width: 6), Flexible(child: Text('Wajo, Sulawesi Selatan', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white, fontSize: 16)))]),
+                      // Lokasi dari data Lahan (ERD); belum diisi -> ajakan mengatur data lahan.
+                      GestureDetector(
+                        onTap: () => go(context, const LandPage()),
+                        child: Row(children: [
+                          const Icon(Icons.location_on_outlined, color: Colors.white),
+                          const SizedBox(width: 6),
+                          Flexible(child: Text(_landLine, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 16))),
+                        ]),
+                      ),
                       const SizedBox(height: 4),
                       Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                         Padding(padding: const EdgeInsets.only(bottom: 52), child: Transform.rotate(angle: -.6, child: const Icon(Icons.thermostat, color: Color(0xFFE57373), size: 20))),

@@ -92,6 +92,7 @@ class _MonitorPageState extends State<MonitorPage> {
             final pts = [for (final e in sensorLog) e.$1.of(ek)];
             final trend = pts.length < 2 ? '' : ((pts.last - pts.first).abs() < (ek == 'ph' ? .15 : 1.5) ? 'stabil' : (pts.last > pts.first ? 'naik' : 'turun'));
             final days = app.daysSincePlanting;
+            final land = app.land; // ERD Lahan: nama, luas, lokasi, tanggal tanam
             final t = sensorTime.value;
             final off = app.devices.where((x) => !x.on).toList();
 
@@ -106,20 +107,29 @@ class _MonitorPageState extends State<MonitorPage> {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       const SizedBox(height: 8),
                       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                        const Text('LAHAN SAWAH · PADI', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+                        Flexible(child: Text(land == null ? 'LAHAN SAWAH · PADI' : '${land.name.toUpperCase()} · PADI', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800))),
                         pill(app.sensorFresh ? '● live' : '● offline', bg: app.sensorFresh ? const Color(0xFFE5484D) : Colors.black45, fg: Colors.white),
                       ]),
-                      Text('2 ha • Tanam ${fmtDate(app.plantDate)}', style: const TextStyle(color: Colors.white70)),
+                      GestureDetector(
+                        onTap: () => go(context, const LandPage()),
+                        child: Text(
+                            land == null
+                                ? 'Data lahan belum diatur · ketuk untuk mengisi'
+                                : '${land.areaText}${land.location.isEmpty ? '' : ' • ${land.location}'} • ${land.plant == null ? 'tanggal tanam belum diisi' : 'Tanam ${fmtDate(land.plant!)}'}',
+                            style: const TextStyle(color: Colors.white70)),
+                      ),
                       const SizedBox(height: 14),
                       Row(children: [
                         stat(Icons.eco, 'Kesehatan tanaman', score == null ? '–' : '$score%'),
                         stat(Icons.water_drop, 'Kadar air', app.sensorOn('soil') ? '${waterIndex(d)}%' : '–'),
                         stat(Icons.landscape, 'Kualitas tanah', app.sensorOn('soil') && app.sensorOn('ph') ? '${soilQualityIndex(d)}%' : '–'),
                       ]),
+                      if (land?.plant != null) ...[
                       const SizedBox(height: 14),
                       ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: days / 110, minHeight: 6, color: kLime, backgroundColor: Colors.white30)),
                       const SizedBox(height: 6),
                       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('${110 - days} hari menuju panen', style: const TextStyle(color: Colors.white, fontSize: 12)), Text('$days/110 hari', style: const TextStyle(color: Colors.white, fontSize: 12))]),
+                      ],
                     ]),
                   ),
                 ),

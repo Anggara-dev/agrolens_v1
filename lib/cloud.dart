@@ -191,9 +191,8 @@ class UserStore {
     return m is Map ? Map<String, dynamic>.from(m) : null;
   }
 
-  /// Menulis ulang profil, riwayat, notifikasi, dan chat (satu penulis per pengguna).
-  Future<void> save({required Map<String, Object?> profile, required Map<String, Object?> records, required Map<String, Object?> notifs, required Map<String, Object?> threads}) =>
-      _ref.update({'profile': profile, 'records': records, 'notifs': notifs, 'threads': threads});
+  /// Mengirim hanya path yang berubah (lib/sync_diff.dart), mis. {'records/171…': {...}, 'notifs/9': null}.
+  Future<void> push(Map<String, Object?> updates) => updates.isEmpty ? Future.value() : _ref.update(updates);
 }
 
 /// Mengubah node map/list Realtime Database menjadi daftar JSON.
