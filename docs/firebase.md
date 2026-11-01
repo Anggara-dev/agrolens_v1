@@ -57,7 +57,7 @@ Ada dua cara menerapkannya:
 1. Buka **Authentication → Users → Add user**. Buat akun khusus perangkat, misalnya `esp32-agrolens01@agrolens.id`, dengan kata sandi yang kuat.
 2. Salin **User UID** akun tersebut.
 3. Buka **Realtime Database → Data**. Tambahkan node `deviceAccounts` → child `<UID tadi>` dengan nilai `"agrolens-01"`.
-4. Di firmware ESP32 ([`firmware/agrolens_esp32`](../firmware/agrolens_esp32/README.md), library *Firebase ESP Client*), masuk dengan email dan kata sandi akun tersebut lewat `config.h`. Isi API key dari `android/app/google-services.json` dan database URL `https://agrolens-a2723-default-rtdb.asia-southeast1.firebasedatabase.app`.
+4. Di firmware ESP32 ([`firmware/agrolens_esp32`](../firmware/agrolens_esp32/README.md), library *Firebase ESP Client*), masuk dengan email dan kata sandi akun tersebut lewat bagian PENGATURAN di `agrolens_esp32.ino`. Isi API key dari `android/app/google-services.json` dan database URL `https://agrolens-a2723-default-rtdb.asia-southeast1.firebasedatabase.app`.
 
 Contoh data yang dikirim ESP32 ke `devices/agrolens-01/latest` (dan juga di-*push* ke `history`):
 

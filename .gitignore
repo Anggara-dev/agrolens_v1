@@ -51,5 +51,3 @@ app.*.map.json
 log_error.txt
 *.log
 
-# Konfigurasi firmware ESP32 (berisi sandi Wi-Fi & akun perangkat)
-firmware/**/config.h

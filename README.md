@@ -80,8 +80,8 @@ Kelas yang dikenali: **Blast, Blight (hawar daun bakteri), Brown Spot, Tungro, d
 | Komponen | Pin ESP32 |
 |---|---|
 | DHT22 (DATA) | GPIO 4 |
-| Soil Moisture (AOUT) | GPIO 34 |
-| Sensor pH tanah (AOUT) | GPIO 35 |
+| Sensor kelembapan tanah (A0) | GPIO 35 |
+| Sensor pH tanah DMS (sinyal analog / kontrol) | GPIO 34 / GPIO 13 |
 | OLED I2C (SDA / SCL) | GPIO 21 / GPIO 22 |
 
 **Cloud/Backend**
