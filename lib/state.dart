@@ -110,6 +110,7 @@ String _hash(String s) {
 class AppState extends ChangeNotifier {
   bool loggedIn = false, metric = true;
   bool deviceOnline = true; // dari status perangkat di cloud (FR-42)
+  String? sensorError; // penyebab data alat gagal dibaca dari cloud (ditampilkan di Monitor)
   String name = '404 not Found', email = '404notfound@gmail.com', phone = '', lang = 'Bahasa Indonesia';
   DateTime plantDate = DateTime.now().subtract(const Duration(days: 100));
   final Map<String, bool> notif = {'Peringatan hama': true, 'Sensor di luar batas ideal': true, 'Jadwal panen': true, 'Pengingat scan harian': false};
@@ -661,8 +662,24 @@ final AppState app = AppState();
 
 final List<StreamSubscription> _sensorSubs = [];
 
+/// Penjelasan error baca data alat dalam Bahasa Indonesia.
+String _sensorErrorText(Object e) {
+  final code = e is FirebaseException ? e.code : '';
+  if (code == 'permission-denied' || e.toString().contains('permission')) {
+    return 'Akses data alat ditolak Firebase. Publish ulang database.rules.json di Console → Realtime Database → Rules, lalu tekan Coba lagi.';
+  }
+  return 'Data alat gagal dibaca: $e';
+}
+
+void _onSensorError(Object e) {
+  debugPrint('AgroLens SENSOR ERROR: $e');
+  app.sensorError = _sensorErrorText(e);
+  app.refresh();
+}
+
 /// Berlangganan data sensor & status perangkat. Dipanggil ulang oleh tombol "Coba lagi".
 void startSensors() {
+  app.sensorError = null;
   for (final s in _sensorSubs) {
     s.cancel();
   }
@@ -670,6 +687,7 @@ void startSensors() {
     ..clear()
     ..add(sensorService.watch().listen((r) {
       final (d, t) = r;
+      app.sensorError = null;
       if (app.activeDevices == 0) return; // semua sensor dinonaktifkan pengguna
       if (sensorTime.value != null && !t.isAfter(sensorTime.value!)) return; // bukan data baru
       sensorNotifier.value = d;
@@ -678,7 +696,7 @@ void startSensors() {
       if (sensorLog.length > 40) sensorLog.removeAt(0);
       app.checkSensors(d);
       app.refresh();
-    }, onError: (_) {}))
+    }, onError: _onSensorError))
     ..add(sensorService.online().distinct().listen((on) {
       final was = app.deviceOnline;
       app.deviceOnline = on;
@@ -689,12 +707,16 @@ void startSensors() {
         app.notify('Perangkat IoT terhubung kembali', 'Data sensor kembali diperbarui', 'ok', 'wifi', action: 'devices');
       }
     }, onError: (_) {}));
-  if (sensorLog.isEmpty) {
-    sensorService.history().then((h) {
-      if (sensorLog.isEmpty && h.isNotEmpty) {
-        sensorLog.addAll(h.length > 40 ? h.sublist(h.length - 40) : h);
-        app.refresh();
-      }
-    });
-  }
+  // Riwayat digabung dengan data live (bukan hanya saat log kosong): data `latest` biasanya
+  // sudah tiba lebih dulu, sehingga grafik dulu tertahan di satu titik.
+  sensorService.history().then((h) {
+    final known = {for (final r in sensorLog) r.$2};
+    final add = h.where((r) => !known.contains(r.$2)).toList();
+    if (add.isEmpty) return;
+    sensorLog
+      ..addAll(add)
+      ..sort((a, b) => a.$2.compareTo(b.$2));
+    if (sensorLog.length > 40) sensorLog.removeRange(0, sensorLog.length - 40);
+    app.refresh();
+  });
 }

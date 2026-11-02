@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../cloud.dart' show useFirebase, deviceId;
 import '../data.dart';
 import '../land.dart';
 import '../state.dart';
@@ -64,7 +65,15 @@ class DevicesPage extends StatelessWidget {
               ),
           ])),
         ),
-        const Padding(padding: EdgeInsets.symmetric(horizontal: 24), child: Text('Perangkat nyata belum tersambung; data masih simulasi.', style: TextStyle(color: Colors.black54, fontSize: 12))),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Text(
+            useFirebase ? 'Data dibaca dari alat ESP32 lewat Firebase (devices/$deviceId).' : 'Versi web: data sensor masih simulasi.',
+            style: const TextStyle(color: Colors.black54, fontSize: 12),
+          ),
+        ),
+        if (app.sensorError != null)
+          Padding(padding: const EdgeInsets.fromLTRB(24, 6, 24, 0), child: Text(app.sensorError!, style: const TextStyle(color: Color(0xFFB02A2A), fontSize: 12, fontWeight: FontWeight.w600))),
       ]);
 }
 

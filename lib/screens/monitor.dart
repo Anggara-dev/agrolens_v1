@@ -142,6 +142,8 @@ class _MonitorPageState extends State<MonitorPage> {
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(app.iotOnline ? '${off.length} sensor tidak terhubung' : 'Perangkat IoT tidak terhubung', style: const TextStyle(fontWeight: FontWeight.w800)),
                     Text(app.iotOnline ? off.map((x) => x.name).join(', ') : 'Data tidak dapat diperbarui. Nilai terakhir tidak ditampilkan sebagai data terkini.', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                    if (app.sensorError != null)
+                      Padding(padding: const EdgeInsets.only(top: 4), child: Text(app.sensorError!, style: const TextStyle(fontSize: 12, color: Color(0xFFB02A2A), fontWeight: FontWeight.w600))),
                     Row(children: [
                       TextButton(onPressed: app.reconnectDevices, child: const Text('Coba lagi')),
                       TextButton(onPressed: () => go(context, const DevicesPage()), child: const Text('Kelola perangkat')),
@@ -170,7 +172,8 @@ class _MonitorPageState extends State<MonitorPage> {
               cardBox(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, runSpacing: 8, children: [
                   const Text('Kondisi Lingkungan', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  seg(const ['Suhu', 'Lembap Udara', 'Lembap Tanah', 'pH'], env, (i) => setState(() => env = i)),
+                  // Diperkecil otomatis di layar sempit agar tidak overflow.
+                  FittedBox(fit: BoxFit.scaleDown, child: seg(const ['Suhu', 'Lembap Udara', 'Lembap Tanah', 'pH'], env, (i) => setState(() => env = i))),
                 ]),
                 const SizedBox(height: 8),
                 Row(children: [Text(envNow, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold)), const SizedBox(width: 8), Text(envOn ? trend : 'sensor tidak tersedia', style: TextStyle(color: envOn ? kGreen : Colors.black54))]),
