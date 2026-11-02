@@ -105,6 +105,8 @@ Isi nilai tersebut di bagian PENGATURAN (baris 45–50), kembalikan `MODE_KALIBR
 |---|---|
 | Titik-titik terus saat "Menyambung Wi-Fi" | SSID/sandi salah, atau jaringan 5 GHz |
 | `Token info: ... error` / `INVALID_PASSWORD` | `DEV_EMAIL` / `DEV_PASS` salah, atau akun belum dibuat |
+| `TOO_MANY_ATTEMPTS_TRY_LATER` | Login gagal berkali-kali (biasanya `DEV_PASS` salah), Firebase memblokir sementara. Cabut ESP32, perbaiki `DEV_PASS` (atau hapus dan buat ulang akun alat, lalu perbarui UID di `deviceAccounts`), tunggu ±30–60 menit, lalu nyalakan lagi |
+| `>> Login Firebase GAGAL: ...` | Firmware menjelaskan penyebabnya dan menunda login berikutnya (1 menit, lalu 2, 4, … sampai 30 menit) agar akun tidak diblokir |
 | `Gagal kirim ...: Permission denied` | UID akun perangkat belum terdaftar di `deviceAccounts`, aturan belum di-publish, atau nilai di luar batas validasi |
 | `DHT22 gagal dibaca` | Kabel DATA, pull-up 10 kΩ, atau pin salah |
 | `OLED tidak terdeteksi` | Alamat bukan 0x3C (ada modul 0x3D), atau SDA/SCL tertukar |

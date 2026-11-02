@@ -90,6 +90,13 @@ FirebaseAuth auth;
 FirebaseConfig config;
 
 unsigned long nextReadMs = 0, lastHistory = 0, lastWifiTry = 0;
+
+// Jeda login Firebase setelah gagal: 1 menit, lalu berlipat sampai 30 menit.
+// Tanpa jeda, login salah dicoba terus-menerus dan Firebase memblokir akun (TOO_MANY_ATTEMPTS_TRY_LATER).
+const unsigned long AUTH_BACKOFF_MIN = 60000UL;
+const unsigned long AUTH_BACKOFF_MAX = 30UL * 60000UL;
+unsigned long authRetryAt = 0, authBackoff = AUTH_BACKOFF_MIN;
+bool authWaiting = false;
 bool historySent = false;
 
 // ------------------------------------------------------------------ pembacaan sensor
@@ -181,6 +188,47 @@ void showMessage(const char* l1, const char* l2) {
   oled.display();
 }
 
+// ------------------------------------------------------------------ login Firebase
+// Penjelasan penyebab gagal login dalam Bahasa Indonesia.
+const char* authHint(const String& m) {
+  if (m.indexOf("INVALID_PASSWORD") >= 0 || m.indexOf("INVALID_LOGIN_CREDENTIALS") >= 0)
+    return "DEV_PASS tidak sama dengan password akun alat di Firebase Authentication.";
+  if (m.indexOf("EMAIL_NOT_FOUND") >= 0)
+    return "Akun DEV_EMAIL belum dibuat di Firebase Authentication -> Users.";
+  if (m.indexOf("USER_DISABLED") >= 0)
+    return "Akun alat dinonaktifkan di Firebase Authentication.";
+  if (m.indexOf("TOO_MANY_ATTEMPTS") >= 0)
+    return "Firebase memblokir sementara karena terlalu banyak login gagal. Perbaiki DEV_PASS, lalu tunggu.";
+  if (m.indexOf("API_KEY") >= 0 || m.indexOf("API key") >= 0)
+    return "API_KEY salah salin.";
+  if (m.indexOf("OPERATION_NOT_ALLOWED") >= 0)
+    return "Metode masuk Email/Password belum diaktifkan di Firebase Authentication.";
+  return "Periksa DEV_EMAIL, DEV_PASS, API_KEY, dan koneksi internet.";
+}
+
+void onTokenStatus(TokenInfo info) {
+  tokenStatusCallback(info);  // tetap mencetak status token seperti biasa
+  if (info.status == token_status_error) {
+    String msg = info.error.message.c_str();
+    authRetryAt = millis() + authBackoff;
+    authWaiting = true;
+    Serial.printf(">> Login Firebase GAGAL: %s\n", authHint(msg));
+    Serial.printf(">> Login dicoba lagi dalam %lu detik.\n", authBackoff / 1000);
+    authBackoff = min(authBackoff * 2, AUTH_BACKOFF_MAX);
+  } else if (info.status == token_status_ready) {
+    authBackoff = AUTH_BACKOFF_MIN;
+    authWaiting = false;
+    Serial.println(F(">> Login Firebase BERHASIL."));
+  }
+}
+
+// Firebase.ready() memicu permintaan login bila belum masuk, jadi hanya dipanggil di luar masa jeda.
+bool firebaseOnline() {
+  if (WiFi.status() != WL_CONNECTED) return false;
+  if (authWaiting && (long)(millis() - authRetryAt) < 0) return false;
+  return Firebase.ready();
+}
+
 // ------------------------------------------------------------------ jaringan
 void ensureWifi() {
   if (WiFi.status() == WL_CONNECTED) return;
@@ -243,7 +291,7 @@ void setup() {
   config.database_url = DB_URL;
   auth.user.email = DEV_EMAIL;
   auth.user.password = DEV_PASS;
-  config.token_status_callback = tokenStatusCallback;  // mencetak status login ke Serial
+  config.token_status_callback = onTokenStatus;  // status login + jeda bila gagal
 
   Firebase.reconnectNetwork(true);
   fbdo.setBSSLBufferSize(4096, 1024);
@@ -279,7 +327,7 @@ void loop() {
   float h = dht.readHumidity();
   float ph = phFromVolt(phVolt());
   float soil = soilFromRaw(avgRaw(SOIL_PIN));
-  bool online = WiFi.status() == WL_CONNECTED && Firebase.ready();
+  bool online = firebaseOnline();
   showReadings(t, h, ph, soil, online);  // OLED tetap jalan tanpa internet
   Serial.printf("Suhu %.1f C | Hum udara %.1f %% | Hum tanah %.0f %% | pH %.1f | %s\n", t, h, soil, ph,
                 online ? "online" : "offline");
