@@ -1,0 +1,97 @@
+{
+ "ambang_rasio_tanaman": 0.015,
+ "pemeriksaan_kotak": {
+  "A_kanopi_val": {
+   "gambar": 345,
+   "kotak_asli": 365,
+   "kotak_setelah_rapi": 361,
+   "kotak_sekelas_saling_memuat_sebelum": 0,
+   "kotak_sekelas_saling_memuat_sesudah": 0
+  },
+  "A_kanopi_test": {
+   "gambar": 344,
+   "kotak_asli": 376,
+   "kotak_setelah_rapi": 373,
+   "kotak_sekelas_saling_memuat_sebelum": 0,
+   "kotak_sekelas_saling_memuat_sesudah": 0
+  },
+  "B_closeup_val": {
+   "gambar": 395,
+   "kotak_asli": 593,
+   "kotak_setelah_rapi": 563,
+   "kotak_sekelas_saling_memuat_sebelum": 30,
+   "kotak_sekelas_saling_memuat_sesudah": 0
+  },
+  "B_closeup_test": {
+   "gambar": 336,
+   "kotak_asli": 960,
+   "kotak_setelah_rapi": 904,
+   "kotak_sekelas_saling_memuat_sebelum": 57,
+   "kotak_sekelas_saling_memuat_sesudah": 0,
+   "rincian_dibuang": {
+    "kotak_ganda_objek_sama": 47,
+    "kotak_kelompok": 5,
+    "kotak_kecil_di_dalam_kotak_lain": 4
+   }
+  }
+ },
+ "phm_balanced_accuracy": {
+  "A_kanopi_val": {
+   "asli": 0.9033,
+   "rapi+gerbang": 0.9033
+  },
+  "A_kanopi_test": {
+   "asli": 0.8803,
+   "rapi+gerbang": 0.8803
+  },
+  "B_closeup_val": {
+   "asli": 0.8833,
+   "rapi+gerbang": 0.8833
+  },
+  "B_closeup_test": {
+   "asli": 0.8415,
+   "rapi+gerbang": 0.8396
+  }
+ },
+ "gambar_padi": {
+  "A_kanopi_val": {
+   "ada_kotak_model": 344,
+   "tetap_dianggap_padi": 344
+  },
+  "A_kanopi_test": {
+   "ada_kotak_model": 341,
+   "tetap_dianggap_padi": 341
+  },
+  "B_closeup_val": {
+   "ada_kotak_model": 343,
+   "tetap_dianggap_padi": 343
+  },
+  "B_closeup_test": {
+   "ada_kotak_model": 291,
+   "tetap_dianggap_padi": 291
+  }
+ },
+ "bukan_padi_porsi_kotak_acak_lolos": {
+  "astronaut": 0.581,
+  "coffee": 0.903,
+  "chelsea": 0.968,
+  "rocket": 0.548,
+  "camera": 0.0,
+  "coins": 0.0,
+  "page": 0.0,
+  "text": 0.0,
+  "clock": 0.0,
+  "moon": 0.0,
+  "hubble_deep_field": 0.0,
+  "brick": 0.0,
+  "gravel": 0.0,
+  "immunohistochemistry": 0.968,
+  "retina": 0.0,
+  "colorwheel": 0.677,
+  "logo": 1.0,
+  "cat": 1.0,
+  "microaneurysms": 0.0,
+  "grace_hopper": 0.452
+ },
+ "catatan": "Kotak acak (30 + satu gambar penuh) pada gambar bukan padi; 0 = semua kotak ditolak. Benda berwarna hijau/kuning/jingga (kucing oranye, kopi, roket, logo, roda warna) tetap bisa lolos karena gerbang berbasis warna."
+}

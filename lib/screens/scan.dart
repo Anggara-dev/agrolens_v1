@@ -56,6 +56,11 @@ class _ScanPageState extends State<ScanPage> {
   String? _failReason;
   Object? _lastOut; // keluaran inferensi terakhir yang sudah dihitung sebagai frame
   Future<void>? _mlLoad; // pemuatan model berjalan bersamaan dengan kamera (FR-20)
+  // ---- hanya objek padi: peringatan bila kamera tidak mengarah ke padi ----
+  static const _riceWarnAfter = Duration(milliseconds: 1500); // tanpa objek padi selama ini -> pop-up
+  DateTime? _noRiceSince;
+  bool _riceWarn = false;
+  double? _frameAspect; // lebar/tinggi frame analisis (orientasi tampilan), untuk memetakan kotak ke pratinjau
 
   @override
   void initState() {
@@ -122,10 +127,13 @@ class _ScanPageState extends State<ScanPage> {
       thread = null;
       _attempt = null;
       _failReason = null;
+      _noRiceSince = null;
+      _riceWarn = false;
     });
     final c = cam;
     if (c != null && !kIsWeb) {
       try {
+        if (c.value.isPreviewPaused) await c.resumePreview(); // dibekukan saat hasil ditampilkan
         await c.startImageStream(_onFrame);
         streaming = true;
         if (!mounted) return;
@@ -190,6 +198,15 @@ class _ScanPageState extends State<ScanPage> {
     }
   }
 
+  /// Bekukan pratinjau saat hasil tampil, agar kotak deteksi tetap tepat pada objek yang dianalisis
+  /// (sebelumnya pratinjau tetap bergerak sementara kotak diam di posisi frame tervalidasi).
+  Future<void> _freezePreview() async {
+    try {
+      final c = cam;
+      if (c != null && c.value.isInitialized && !c.value.isPreviewPaused) await c.pausePreview();
+    } catch (_) {}
+  }
+
   Future<void> _stop() async {
     _cancelTimers();
     sim?.cancel();
@@ -204,6 +221,8 @@ class _ScanPageState extends State<ScanPage> {
 
   void _onFrame(CameraImage img) {
     if (stage != _Stage.scanning) return;
+    final rot = _desc?.sensorOrientation ?? 90;
+    _frameAspect = rot % 180 == 90 ? img.height / img.width : img.width / img.height;
     // ML on-device: kirim frame bila worker sedang tidak sibuk (frame lain dilewati).
     if (_ml.ready) {
       if (_ml.busy) return;
@@ -229,6 +248,7 @@ class _ScanPageState extends State<ScanPage> {
     if (px == null || plantPixelRatio(px) < kMinPlantRatio) {
       if (!mounted) return;
       _attempt?.frame(object: false);
+      _trackRice(false);
       setState(() {
         frames++;
         live = null;
@@ -304,7 +324,8 @@ class _ScanPageState extends State<ScanPage> {
     final out = _ml.lastOutput;
     if (!identical(out, _lastOut)) {
       _lastOut = out;
-      _attempt?.frame(object: _ml.detections.isNotEmpty); // objek = kotak YOLO pada frame ini
+      _attempt?.frame(object: _ml.detections.isNotEmpty); // objek = kotak YOLO pada objek padi
+      _trackRice(_ml.riceInView);
     }
     setState(() {
       frames++;
@@ -328,6 +349,7 @@ class _ScanPageState extends State<ScanPage> {
       stage = _Stage.result;
     });
     await _stop();
+    await _freezePreview();
     ScanThumb? thumb;
     try {
       final p = frame.previewRgba(width: 240);
@@ -340,9 +362,23 @@ class _ScanPageState extends State<ScanPage> {
     }
   }
 
+  /// Pop-up "Arahkan kamera ke arah padi": muncul bila tidak ada objek padi selama [_riceWarnAfter],
+  /// hilang begitu objek padi terdeteksi lagi. Tidak menghentikan kamera maupun deteksi.
+  void _trackRice(bool rice) {
+    if (rice) {
+      _noRiceSince = null;
+      _riceWarn = false;
+      return;
+    }
+    final now = DateTime.now();
+    _noRiceSince ??= now;
+    if (now.difference(_noRiceSince!) >= _riceWarnAfter) _riceWarn = true;
+  }
+
   void _feed(ScanResult r) {
     if (!mounted || stage != _Stage.scanning) return;
     _attempt?.frame(object: true);
+    _trackRice(true);
     setState(() {
       frames++;
       live = r;
@@ -366,6 +402,7 @@ class _ScanPageState extends State<ScanPage> {
       stage = _Stage.result;
     });
     await _stop();
+    await _freezePreview();
     app.addScan(r, started, model: kFallbackModel); // bukan hasil model AI (NFR-17)
   }
 
@@ -398,7 +435,7 @@ class _ScanPageState extends State<ScanPage> {
           child: ClipRect(
               child: Transform.scale(
                   scale: scale,
-                  child: Center(child: CameraPreview(c, child: CustomPaint(painter: DetectionPainter(dets)))))));
+                  child: Center(child: CameraPreview(c, child: CustomPaint(painter: DetectionPainter(dets, frameAspect: _frameAspect)))))));
     }
     return AppImage('rice_close', fallback: gradientBox(const [Color(0xFFB8C93A), Color(0xFFD9A441), Color(0xFF8A6A2A)]));
   }
@@ -448,7 +485,10 @@ class _ScanPageState extends State<ScanPage> {
             width: 260, height: 290,
             child: Stack(alignment: Alignment.center, children: [
               const Positioned.fill(child: CornerFrame()),
-              if (frames > 0) _analyzingBadge(l),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 200),
+                child: _riceWarn ? _riceWarning() : (frames > 0 ? _analyzingBadge(l) : const SizedBox.shrink()),
+              ),
             ]),
           ),
         ),
@@ -460,6 +500,26 @@ class _ScanPageState extends State<ScanPage> {
       ),
     ]);
   }
+
+  /// Pop-up peringatan: kamera tidak mengarah ke objek padi.
+  Widget _riceWarning() => Semantics(
+        key: const ValueKey('rice-warning'),
+        liveRegion: true,
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 12, offset: Offset(0, 4))],
+          ),
+          child: const Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.warning_amber_rounded, color: Color(0xFFF2A100), size: 28),
+            SizedBox(width: 10),
+            Flexible(child: Text('Arahkan kamera ke arah padi', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF1F2E1F)))),
+          ]),
+        ),
+      );
 
   /// Penanda tengah layar (SRS 4.6 no. 5): lingkaran "MENGANALISIS" saat tanaman terdeteksi.
   Widget _analyzingBadge(ScanResult? l) => Column(mainAxisSize: MainAxisSize.min, children: [

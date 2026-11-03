@@ -77,6 +77,8 @@ class InferenceOutput {
   final Float32List? cnnProbs; // [5]; null bila CNN dilewati pada frame ini (runtime.cnn_every)
   final double preprocessMs, yoloMs, cnnMs;
   final Map<String, Object>? yoloChecksum, cnnChecksum; // hanya bila debugChecksum = true
+  /// Grid 52x52 warna tanaman dari gambar input YOLO (rice_gate.dart); null = tidak dihitung.
+  final Uint8List? plantGrid;
 
   const InferenceOutput({
     required this.yoloRaw,
@@ -86,6 +88,7 @@ class InferenceOutput {
     required this.cnnMs,
     this.yoloChecksum,
     this.cnnChecksum,
+    this.plantGrid,
   });
 
   double get totalMs => preprocessMs + yoloMs + cnnMs;

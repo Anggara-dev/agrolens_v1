@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import '../../ml/detection.dart';
 import '../../ml/model_info.dart';
 import '../../ml/plant_health_model.dart';
+import '../../ml/rice_gate.dart';
 import '../../ml/scan_validator.dart';
 // Web tidak punya dart:ffi (tflite_flutter): pakai stub, Scan jatuh ke mode simulasi.
 import '../../ml/scan_worker_stub.dart' if (dart.library.ffi) '../../ml/scan_worker.dart';
@@ -44,7 +45,10 @@ class ScanSession extends ChangeNotifier {
   bool _busy = false;
   bool _disposed = false;
 
-  List<Detection> detections = const [];
+  List<Detection> detections = const []; // kotak OBJEK PADI pada frame terakhir (sudah dirapikan & disaring)
+
+  /// true = frame terakhir memuat objek padi; false = tidak ada padi / objek lain (peringatan di layar Scan).
+  bool riceInView = false;
   Map<String, double>? cnnProbs;
   PlantHealthResult? health;
   InferenceOutput? lastOutput;
@@ -122,8 +126,11 @@ class ScanSession extends ChangeNotifier {
   void _consume(InferenceOutput out, FrameInput frame) {
     final i = info!;
     lastOutput = out;
-    detections = parseYoloEnd2End(out.yoloRaw, i.yolo.labels,
+    final raw0 = parseYoloEnd2End(out.yoloRaw, i.yolo.labels,
         confThreshold: i.yolo.confThreshold, inputSize: i.yolo.inputSize, normalized: i.yolo.normalizedBoxes);
+    // Satu kotak per objek (NMS + buang kotak kelompok), lalu hanya kotak yang berada pada objek padi.
+    detections = riceDetections(refineDetections(raw0, canopyArea: config.canopyArea), out.plantGrid);
+    riceInView = detections.isNotEmpty;
     final now = DateTime.now();
     final raw = out.cnnProbs;
     if (raw != null) {
@@ -205,6 +212,7 @@ class ScanSession extends ChangeNotifier {
     validator.reset();
     _lastCnn = null;
     detections = const [];
+    riceInView = false;
     health = null;
     _notify();
   }

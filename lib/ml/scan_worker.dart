@@ -14,6 +14,7 @@ import 'package:tflite_flutter/tflite_flutter.dart';
 import 'frame_input.dart';
 import 'frame_preprocess.dart';
 import 'model_info.dart';
+import 'rice_gate.dart';
 
 export 'frame_input.dart';
 
@@ -102,6 +103,7 @@ class ScanWorker {
           cnnMs: (m['cnnMs'] as num).toDouble(),
           yoloChecksum: (m['yoloSum'] as Map?)?.cast<String, Object>(),
           cnnChecksum: (m['cnnSum'] as Map?)?.cast<String, Object>(),
+          plantGrid: m['grid'] as Uint8List?,
         ));
       }
     }
@@ -270,6 +272,8 @@ void _handleFrame(_WorkerState st, Map m, SendPort toMain) {
     }
     final yIn = st.yoloNhwc ? toYoloNhwc(yHwc) : toYoloNchw(yHwc, st.yoloSize);
     final cIn = cHwc == null ? null : toCnnNhwc(cHwc);
+    // Grid warna tanaman dari gambar yang sama dengan input YOLO: dipakai gerbang "hanya objek padi".
+    final grid = plantGrid(yHwc, st.yoloSize);
     final preMs = sw.elapsedMicroseconds / 1000.0;
 
     sw.reset();
@@ -290,6 +294,7 @@ void _handleFrame(_WorkerState st, Map m, SendPort toMain) {
       'preMs': preMs,
       'yoloMs': yoloMs,
       'cnnMs': cnnMs,
+      'grid': grid,
       'yoloSum': withSum ? tensorChecksum(yIn) : null,
       'cnnSum': (withSum && cIn != null) ? tensorChecksum(cIn) : null,
     });
