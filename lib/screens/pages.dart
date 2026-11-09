@@ -97,7 +97,8 @@ class HelpPage extends StatelessWidget {
     ('Bagaimana cara scan tanaman?', 'Ketuk tombol Deteksi, kamera langsung aktif. Arahkan kamera ke malai atau daun padi; analisis berjalan otomatis tanpa perlu mengambil atau mengunggah foto. Hasil muncul sebagai overlay AR setelah stabil ±1,5 detik.'),
     ('Seberapa akurat hasilnya?', 'Scan memakai dua model AI di perangkat: YOLO26n (mendeteksi letak gejala penyakit) dan MobileNetV3 (mengklasifikasi kondisi daun/sawah) untuk 5 kelas: blas, hawar daun bakteri, bercak cokelat, tungro, dan sehat. Plant Health Model menggabungkannya; pada uji foto lapangan ketepatannya ±88% untuk foto sawah dan ±84% untuk close-up daun. Bila model ragu, hasil ditandai “tidak pasti”. Hasilnya informasi pendukung, bukan pengganti pemeriksaan penyuluh/ahli pertanian.'),
     ('Apakah AR mendiagnosis tanaman?', 'Tidak. AR hanya media visualisasi hasil analisis pada tampilan kamera.'),
-    ('Kenapa data sensor berubah sendiri?', 'Perangkat IoT belum tersambung, data yang tampil masih simulasi.'),
+    ('Dari mana data sensor berasal?', 'Dari alat IoT AgroLens (ESP32) di lahan. Alat mengirim suhu udara, kelembapan udara, pH tanah, dan kelembapan tanah lewat internet ke Firebase setiap ±20 detik, jadi HP tidak perlu berada di dekat alat. Bila tidak ada data baru selama 60 detik, muncul "Perangkat IoT tidak terhubung" dan nilai terakhir ditandai belum diperbarui.'),
+    ('Apakah Scan bisa dipakai tanpa internet?', 'Bisa. Analisis berjalan di HP. Data sensor terakhir yang tersimpan tetap dipakai dan ditampilkan bersama waktu pembacaannya, dengan keterangan bila bukan data terkini.'),
     ('Di mana data saya disimpan?', 'Riwayat, notifikasi, chat, dan data lahan disimpan di perangkat lalu disinkronkan ke akun Anda di cloud (Firebase) saat ada internet. Gambar kamera tidak pernah dikirim ke server.'),
   ];
   @override

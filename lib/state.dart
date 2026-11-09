@@ -34,11 +34,12 @@ class ScanRecord {
   final int? conf; // Skor_Keyakinan (ERD, FR-46): keyakinan Plant Health Model 0..100
   final String? level; // tinggi | sedang | rendah
   final List<Detection> dets; // kotak deteksi YOLO (0..1), untuk digambar di atas gambar riwayat
+  final DateTime? sensorAt; // waktu pembacaan data sensor yang dipakai (FR-32, NFR-19)
   const ScanRecord({
     required this.time, required this.title, required this.status, required this.note,
     required this.score, required this.maturity, required this.pest,
     this.spot = 88, this.temp = 28, this.hum = 74, this.ph = 6.4, this.soil = 62, this.started, this.model = modelVersion,
-    this.label, this.advice, this.conf, this.level, this.dets = const [],
+    this.label, this.advice, this.conf, this.level, this.dets = const [], this.sensorAt,
   });
   double? get validSec => started == null ? null : time.difference(started!).inMilliseconds / 1000;
   Map<String, dynamic> toJson() => {
@@ -47,6 +48,7 @@ class ScanRecord {
         if (advice != null) 'advice': advice,
         if (conf != null) 'conf': conf,
         if (level != null) 'level': level,
+        if (sensorAt != null) 'st': sensorAt!.toIso8601String(),
         if (dets.isNotEmpty) 'dets': [for (final d in dets) {'l': d.label, 'c': d.conf, 'b': [d.x1, d.y1, d.x2, d.y2]}],
       };
   factory ScanRecord.fromJson(Map<String, dynamic> j) => ScanRecord(
@@ -54,7 +56,8 @@ class ScanRecord {
         title: j['title'], status: j['status'], note: j['note'], score: j['score'], maturity: j['mat'], pest: j['pest'],
         spot: (j['spot'] ?? 88) as int, temp: (j['temp'] as num).toDouble(), hum: ((j['hum'] ?? 74) as num).toDouble(), ph: (j['ph'] as num).toDouble(), soil: (j['soil'] as num).toDouble(),
         label: j['label'] as String?, advice: j['advice'] as String?,
-        conf: (j['conf'] as num?)?.toInt(), level: j['level'] as String?, dets: _decDets(j['dets']));
+        conf: (j['conf'] as num?)?.toInt(), level: j['level'] as String?, dets: _decDets(j['dets']),
+        sensorAt: j['st'] is String ? DateTime.tryParse(j['st'] as String) : null);
 
   static List<Detection> _decDets(Object? raw) {
     if (raw is! List) return const [];
@@ -591,7 +594,7 @@ class AppState extends ChangeNotifier {
       'sehat' => r.health >= 90 ? 'baik' : 'normal',
       _ => r.pest ? 'gangguan' : (r.health >= 90 ? 'baik' : (r.health >= 80 ? 'normal' : 'pantau')),
     };
-    final rec = ScanRecord(time: DateTime.now(), started: started, title: r.title ?? 'Scan padi – ${r.phase.toLowerCase()}', status: status, note: r.note, score: r.health, maturity: r.maturity, spot: r.spot, pest: r.pest, temp: s.temp, hum: s.hum, ph: s.ph, soil: s.soil, label: r.label, advice: r.advice, conf: r.conf, level: r.level, dets: r.detections, model: model ?? activeModelVersion);
+    final rec = ScanRecord(time: DateTime.now(), started: started, title: r.title ?? 'Scan padi – ${r.phase.toLowerCase()}', status: status, note: r.note, score: r.health, maturity: r.maturity, spot: r.spot, pest: r.pest, temp: s.temp, hum: s.hum, ph: s.ph, soil: s.soil, label: r.label, advice: r.advice, conf: r.conf, level: r.level, dets: r.detections, model: model ?? activeModelVersion, sensorAt: sensorTime.value);
     update(() => records.insert(0, rec));
     if ((status == 'gangguan' || status == 'pantau') && notif['Peringatan hama'] != false) {
       notify('Kesehatan padi: Perlu Perhatian.', r.title ?? 'Lakukan Scan untuk cek visual', status == 'gangguan' ? 'alert' : 'warn', 'plant', action: 'scan');

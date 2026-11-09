@@ -48,4 +48,15 @@ void main() {
       expect(d.recommendations, isNotEmpty);
     });
   }
+
+  test('FR-32: data sensor lama tetap dinilai dan diberi keterangan waktu', () {
+    final dets = [Detection('Brown Spot', 0.9, 0.2, 0.2, 0.3, 0.3)];
+    final read = DateTime(2026, 11, 2, 8, 5);
+    final sensor = SensorReading(soilPh: 5.0, soilMoisturePct: 60, timestamp: read);
+    final r = evaluatePlantHealth(dets, null, sensor, read.add(const Duration(hours: 2)));
+    expect(r.envState, 'kedaluwarsa');
+    expect(r.envRisk, 'perhatian');
+    expect(r.envNotes, containsAll(['sensor_kedaluwarsa', 'ph_rendah']));
+    expect(describeHealth(r).notes.join(' '), contains('dibaca 08.05, 2/11'));
+  });
 }

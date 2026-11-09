@@ -3173,7 +3173,7 @@
     "lesion_count": 0,
     "lesion_level": null,
     "env_state": "kedaluwarsa",
-    "env_risk": "tidak_diketahui",
+    "env_risk": "normal",
     "env_notes": [
      "sensor_kedaluwarsa",
      "tungro_vektor"

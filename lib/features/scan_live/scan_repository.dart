@@ -69,8 +69,8 @@ class ScanRecord {
     int imageHeight = 0,
   }) {
     final d = describeHealth(health);
+    // FR-32: data sensor terakhir tetap disimpan bersama waktu pembacaannya, walau bukan data terkini.
     final s = health.sensor;
-    final fresh = health.envState == 'terkini';
     final now = DateTime.now();
     return ScanRecord(
       id: now.microsecondsSinceEpoch.toString(),
@@ -86,9 +86,9 @@ class ScanRecord {
       catatan: d.notes,
       rekomendasi: d.recommendations,
       skor: health.score,
-      suhuUdara: fresh ? s?.temperatureC : null,
-      phTanah: fresh ? s?.soilPh : null,
-      kelembapanTanah: fresh ? s?.soilMoisturePct : null,
+      suhuUdara: s?.temperatureC,
+      phTanah: s?.soilPh,
+      kelembapanTanah: s?.soilMoisturePct,
       waktuPembacaanSensor: s?.timestamp,
       modelYolo: modelYolo,
       modelCnn: modelCnn,

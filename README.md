@@ -19,8 +19,8 @@ Alur sistem: **Kamera + Sensor → Analisis → Penilaian Kesehatan → Visualis
 | Computer Vision on-device (YOLO26n + MobileNetV3, TFLite) | ✅ Terintegrasi |
 | Plant Health Model (gabungan visual + sensor) | ✅ Terintegrasi |
 | Cloud: Firebase Authentication dan Realtime Database | ✅ Terintegrasi |
-| Monitoring sensor IoT dari Firebase | ✅ Aplikasi siap menerima data dari ESP32 |
-| Firmware ESP32 (`firmware/agrolens_esp32`) | 🟡 Kode tersedia, belum diuji pada perangkat |
+| Monitoring sensor IoT dari Firebase | ✅ Data ESP32 tampil di aplikasi (live/offline, grafik riwayat) |
+| Firmware ESP32 (`firmware/agrolens_esp32`) | ✅ Diuji pada alat: data terkirim ke `devices/agrolens-01`. Kalibrasi pH perlu dicek ulang |
 | Augmented Reality berbasis ARCore | ❌ Belum diimplementasikan. Saat ini berupa overlay 2D (kotak deteksi dan panel hasil) di atas tampilan kamera |
 | AI Assistant (Ask AgroLens) | ✅ NLP on-device (Naive Bayes + pipeline Bahasa Indonesia, [`docs/nlp.md`](docs/nlp.md)); berjalan tanpa internet |
 | Pemulihan kata sandi dengan kode 6 digit (FR-05 s.d. FR-08) | ✅ Cloud Functions [`functions/`](functions/) + halaman Verifikasi Kode & Kata Sandi Baru. Bila fungsi belum di-deploy, aplikasi menawarkan tautan pemulihan Firebase sebagai cadangan |
@@ -47,7 +47,7 @@ Nomor kebutuhan mengacu pada SRS versi terbaru.
 | **Scan Tanaman (real-time)** | Kamera belakang langsung aktif tanpa tombol ambil foto, preview, atau upload. Frame dianalisis otomatis di perangkat. Setelah tanaman terdeteksi, muncul penanda **MENGANALISIS** dan checklist tahapan. Hasil dinyatakan valid bila stabil sekitar 1,5 detik. | FR-19 – FR-24, NFR-04, NFR-06 |
 | **Computer Vision dan Plant Health Model** | YOLO26n mendeteksi lokasi gangguan, MobileNetV3 mengklasifikasi kondisi, lalu hasilnya digabung dengan data sensor menjadi status kesehatan dan rekomendasi. Seluruh proses berjalan **on-device** dan citra tidak dikirim ke server. Versi model dicatat pada setiap pemeriksaan. | FR-25 – FR-32, NFR-12, NFR-17 |
 | **Visualisasi hasil (AR)** | Pada tampilan kamera ditampilkan kotak deteksi, nama tanaman, panel Kesehatan, Kematangan, dan Penyakit, serta kartu ringkasan hasil, disertai keterangan bahwa AR bukan alat diagnosis. **ARCore belum diimplementasikan**, sehingga visualisasi masih berupa overlay 2D. | FR-34, FR-36, NFR-21 (FR-33 dan FR-35 belum) |
-| **AI Assistant (Ask AgroLens)** | Halaman percakapan dengan konteks hasil scan terbaru, chip pertanyaan cepat (panen, pengairan, risiko), dan tombol **Selesai**. Dapat dibuka dari hasil Scan, Home, dan tab Chat di Notifikasi. Hanya ringkasan teks hasil Scan dan data sensor yang menjadi konteks, bukan citra. Jawaban saat ini masih berbasis aturan. | FR-37 – FR-41 (FR-41 sebagian) |
+| **AI Assistant (Ask AgroLens)** | Halaman percakapan dengan konteks hasil scan terbaru, chip pertanyaan cepat (panen, pengairan, risiko), dan tombol **Selesai**. Dapat dibuka dari hasil Scan, Home, dan tab Chat di Notifikasi. Hanya ringkasan teks hasil Scan dan data sensor yang menjadi konteks, bukan citra. Jawaban dihasilkan NLP di perangkat ([`docs/nlp.md`](docs/nlp.md)), tanpa internet. | FR-37 – FR-41 (FR-41 sebagian) |
 | **Riwayat Pemeriksaan** | Strip tanggal mingguan, skor kesehatan dengan ringkasan sensor, konsistensi periksa dan total bulan ini, serta kartu pemeriksaan: hasil Computer Vision, *health assessment*, data sensor saat pemeriksaan (suhu, kelembapan udara, pH, kelembapan tanah), waktu validasi, versi model, dan rekomendasi. Disimpan lokal lalu disinkronkan ke cloud. | FR-42 – FR-46 |
 | **Notifikasi** | Tab Notifikasi dan Chat. Pemberitahuan saat parameter sensor keluar atau kembali ke batas ideal, saat perangkat IoT terputus atau tersambung, dan saat kesehatan padi perlu perhatian. | FR-50, FR-51, FR-53 |
 | **Akun dan Pengaturan** | Data diri, kelola perangkat IoT beserta status koneksi, riwayat scan, preferensi notifikasi, bahasa, satuan, pusat bantuan, dan informasi aplikasi. | FR-47 – FR-49, FR-52 – FR-54 |
@@ -67,9 +67,9 @@ Nomor kebutuhan mengacu pada SRS versi terbaru.
 
 | Model | Fungsi | Berkas | Masukan |
 |---|---|---|---|
-| YOLO26n v1 | Deteksi lokasi gangguan | `assets/models/yolo/agrolens_yolo26n_v1.tflite` | 416 × 416 |
+| YOLO26n v2 | Deteksi lokasi gangguan | `assets/models/yolo/agrolens_yolo26n_v2.tflite` | 416 × 416 |
 | MobileNetV3 v1 (CNN) | Klasifikasi kondisi | `assets/models/cnn/agrolens_cnn_v1.tflite` | 224 × 224 |
-| Plant Health Model v2 | Menggabungkan hasil YOLO, CNN, dan data sensor | `lib/ml/plant_health_model.dart` | — |
+| Plant Health Model v4 | Menggabungkan hasil YOLO, CNN, dan data sensor | `lib/ml/plant_health_model.dart` | — |
 
 Kelas yang dikenali: **Blast, Blight (hawar daun bakteri), Brown Spot, Tungro, dan Healthy**. Konfigurasi model (label, ukuran masukan, delegate, jumlah thread) ada di `assets/models/model_info.json`. Kematangan malai dihitung dari analisis warna (HSV), bukan dari model.
 
@@ -101,8 +101,8 @@ Setiap sumber data dipisah lewat *interface* di [`lib/data.dart`](lib/data.dart)
 | `SensorService` | Android: `FirebaseSensorService` membaca `devices/agrolens-01` di Realtime Database (data dari ESP32). Web: `MockSensorService` (simulasi) | Perangkat dianggap terputus bila tidak ada data baru selama 60 detik |
 | Computer Vision | `ScanSession` + `ScanWorker` (isolate): YOLO26n dan MobileNetV3 (TFLite) di perangkat, validasi stabil ±1,5 detik (`ScanValidator`) | Tanpa kamera atau model gagal dimuat, Scan berjalan dalam mode simulasi (`HeuristicScanService`) |
 | Kematangan malai | Analisis warna HSV per frame (`HeuristicScanService`) | Bukan keluaran model |
-| `PlantHealthModel` | `lib/ml/plant_health_model.dart`: menggabungkan deteksi YOLO, probabilitas CNN, dan data sensor. Status: terindikasi, sehat, waspada, tidak pasti | Data sensor lebih tua dari 15 menit tidak dipakai dan ditandai kedaluwarsa |
-| `ChatService` | `MockChatService`: jawaban berbasis aturan dan konteks scan | Diganti API LLM melalui backend |
+| `PlantHealthModel` | `lib/ml/plant_health_model.dart`: menggabungkan deteksi YOLO, probabilitas CNN, dan data sensor. Status: terindikasi, sehat, waspada, tidak pasti | Data sensor lebih tua dari 15 menit tetap dipakai sebagai data terakhir yang tersimpan (FR-32), ditandai "bukan data terkini" beserta waktu pembacaannya |
+| `ChatService` | `NlpChatService`: NLP di perangkat (Naive Bayes + pipeline Bahasa Indonesia), konteks dari hasil scan dan data sensor | Berjalan tanpa internet; teks FR-41 di SRS perlu disesuaikan |
 | Autentikasi | Android: Firebase Authentication (email/kata sandi dan Google). Web: akun lokal dengan *hash* kata sandi | Login Google memerlukan SHA-1 terdaftar di Firebase |
 | Data pengguna | Android: profil, riwayat, notifikasi, dan chat disinkronkan ke `users/{uid}`, dengan cache lokal untuk offline | Citra frame hanya disimpan di memori selama aplikasi berjalan, tidak dikirim ke cloud |
 | Augmented Reality | Overlay 2D di atas `CameraPreview` | ARCore belum diimplementasikan |
@@ -116,8 +116,9 @@ Panduan struktur data, aturan keamanan, akun ESP32, dan cara uji tanpa ESP32 ada
 - **AR (ARCore)** belum diimplementasikan, sehingga FR-33 dan FR-35 (visualisasi terikat pada objek tanaman) belum terpenuhi.
 - **AI Assistant** berjalan on-device (NLP) sehingga tidak membutuhkan internet dan tidak mengirim data apa pun; teks SRS FR-41/§2.4 E yang menyebut layanan internet perlu disesuaikan.
 - **Pemulihan kata sandi** dengan kode 6 digit membutuhkan Cloud Functions yang di-deploy (paket Blaze) dan akun email pengirim (lihat [`docs/REVISI_SRS.md`](docs/REVISI_SRS.md)). Tanpa itu aplikasi memakai tautan pemulihan Firebase.
-- **Scan offline** tetap berjalan, tetapi data sensor yang lebih tua dari 15 menit tidak ikut dinilai (SRS FR-32 menghendaki data terakhir tetap dipakai dengan keterangan waktu).
-- **Firmware ESP32** ([`firmware/agrolens_esp32`](firmware/agrolens_esp32/README.md)) sudah tersedia tetapi belum diuji pada perangkat; nilai kalibrasi pH dan kelembapan tanah masih contoh.
+- **Plant Health Model** baru memakai pH dan kelembapan tanah; suhu dan kelembapan udara (DHT22) belum ikut dinilai.
+- **Alat IoT** ([`firmware/agrolens_esp32`](firmware/agrolens_esp32/README.md)) sudah mengirim data ke Firebase, tetapi pembacaan pH perlu dicek ulang (nilai 14 muncul bila probe tidak tertancap di tanah lembap) dan belum diuji di lahan. Aplikasi baru membaca satu alat (`agrolens-01`).
+- **Notifikasi** hanya muncul saat aplikasi berjalan; push notification (Firebase Cloud Messaging) belum dibuat.
 - **iOS** di luar ruang lingkup tahap ini.
 
 ---

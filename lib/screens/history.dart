@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../data.dart';
 import '../features/scan_live/app_bridge.dart';
 import '../features/scan_live/detection_painter.dart';
+import '../ml/plant_health_model.dart' show PlantHealthConfig;
 import '../state.dart';
 import 'common.dart';
 import 'scan.dart';
@@ -97,7 +98,11 @@ class RecordCard extends StatelessWidget {
       const SizedBox(height: 8),
       Wrap(spacing: 8, runSpacing: 8, children: [_chip('Suhu', app.temp(r.temp)), _chip('Kelembapan Udara', '${r.hum.round()}%'), _chip('pH', r.ph.toStringAsFixed(1)), _chip('Kelembapan Tanah', '${r.soil.round()}%')]),
       const SizedBox(height: 8),
-      Text('Dibaca ${fmtDate(r.time)}, ${fmtTime(r.time)}${r.validSec == null ? "" : " · tervalidasi dalam ${r.validSec!.toStringAsFixed(1).replaceAll('.', ',')} detik"} · ${r.model}', style: const TextStyle(fontSize: 11, color: Colors.black45)),
+      // FR-32 / NFR-09: waktu pembacaan sensor, ditandai bila bukan data terkini saat pemeriksaan.
+      if (r.sensorAt != null)
+        Text('Data sensor dibaca ${fmtDate(r.sensorAt!)}, ${fmtTime(r.sensorAt!)}${r.time.difference(r.sensorAt!) > const PlantHealthConfig().sensorMaxAge ? ' · bukan data terkini' : ''}',
+            style: const TextStyle(fontSize: 11, color: Colors.black54)),
+      Text('Diperiksa ${fmtDate(r.time)}, ${fmtTime(r.time)}${r.validSec == null ? "" : " · tervalidasi dalam ${r.validSec!.toStringAsFixed(1).replaceAll('.', ',')} detik"} · ${r.model}', style: const TextStyle(fontSize: 11, color: Colors.black45)),
       _cap('REKOMENDASI AI'),
       const SizedBox(height: 8),
       Container(

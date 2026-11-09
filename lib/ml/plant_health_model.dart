@@ -189,11 +189,12 @@ PlantHealthResult evaluatePlantHealth(
   if (sensor == null) {
     envState = 'tidak_tersedia';
     notes.add('sensor_tidak_tersedia');
-  } else if (now.difference(sensor.timestamp).inMilliseconds / 1000.0 > cfg.sensorMaxAge.inSeconds) {
-    envState = 'kedaluwarsa';
-    notes.add('sensor_kedaluwarsa');
   } else {
-    envState = 'terkini';
+    // FR-32: data lama (mis. saat offline) tetap dipakai sebagai data terakhir yang tersimpan,
+    // tetapi ditandai 'kedaluwarsa' agar tidak tampil seolah data terkini (NFR-09).
+    final stale = now.difference(sensor.timestamp).inMilliseconds / 1000.0 > cfg.sensorMaxAge.inSeconds;
+    envState = stale ? 'kedaluwarsa' : 'terkini';
+    if (stale) notes.add('sensor_kedaluwarsa');
     final ph = sensor.soilPh, mo = sensor.soilMoisturePct;
     if (ph != null && ph < cfg.phLow) {
       notes.add('ph_rendah');
@@ -213,7 +214,7 @@ PlantHealthResult evaluatePlantHealth(
     }
   }
   if (label == 'Tungro') notes.add('tungro_vektor');
-  final envRisk = envState != 'terkini' ? 'tidak_diketahui' : (envFlag ? 'perhatian' : 'normal');
+  final envRisk = sensor == null ? 'tidak_diketahui' : (envFlag ? 'perhatian' : 'normal');
 
   return PlantHealthResult(
     status: status,
@@ -255,6 +256,9 @@ class HealthDescription {
 }
 
 String _fmt(double? v, [int digits = 1]) => v == null ? '-' : v.toStringAsFixed(digits).replaceAll('.', ',');
+
+/// Waktu pembacaan sensor untuk keterangan FR-32, mis. "08.05, 2/11".
+String _when(DateTime t) => '${t.hour.toString().padLeft(2, '0')}.${t.minute.toString().padLeft(2, '0')}, ${t.day}/${t.month}';
 
 HealthDescription describeHealth(PlantHealthResult r, {PlantHealthConfig cfg = const PlantHealthConfig()}) {
   final name = r.label == null ? null : kNamaPenyakit[r.label] ?? r.label!;
@@ -300,7 +304,8 @@ HealthDescription describeHealth(PlantHealthResult r, {PlantHealthConfig cfg = c
         notes.add('Data sensor IoT tidak tersedia — penilaian hanya berdasarkan analisis visual.');
         break;
       case 'sensor_kedaluwarsa':
-        notes.add('Data sensor terakhir bukan data terkini — penilaian hanya berdasarkan analisis visual.');
+        notes.add('Data sensor bukan data terkini${s == null ? '' : ' (dibaca ${_when(s.timestamp)})'}; '
+            'dipakai sebagai data terakhir yang tersimpan.');
         break;
       case 'ph_rendah':
         notes.add('pH tanah ${_fmt(s?.soilPh)} di bawah nilai acuan ${_fmt(cfg.phLow)}.');
