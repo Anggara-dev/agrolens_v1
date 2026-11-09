@@ -50,7 +50,7 @@ class _MonitorPageState extends State<MonitorPage> {
 
   Widget stat(IconData ic, String l, String v) => Expanded(
         child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 4), padding: const EdgeInsets.all(12), height: 150,
+          margin: const EdgeInsets.symmetric(horizontal: 4), padding: const EdgeInsets.all(12), height: 136,
           decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(24)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             CircleAvatar(backgroundColor: kChip, child: Icon(ic, color: kGreen)),
@@ -103,7 +103,10 @@ class _MonitorPageState extends State<MonitorPage> {
                 Positioned.fill(child: Container(color: const Color(0xFF5E8A33).withOpacity(.55))),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  // bottom: false — Shell memakai extendBody, jadi inset bawah berisi tinggi bilah
+                  // navigasi; tanpa ini gambar padi memanjang jauh di bawah kartu indikator.
                   child: SafeArea(
+                    bottom: false,
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       const SizedBox(height: 8),
                       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
