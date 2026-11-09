@@ -63,7 +63,10 @@ class ScanWorker {
     try {
       got = await events.moveNext().timeout(readyTimeout);
     } on TimeoutException {
-      isolate.kill(priority: Isolate.immediate);
+      // Jangan dimatikan seketika: worker sedang berada di dalam kode native (membuat delegate GPU).
+      // Mematikan isolate di tengah panggilan native bisa membuat aplikasi tertutup sendiri (uji Scan AR).
+      // beforeNextEvent menunggu panggilan native itu selesai; bila macet selamanya, isolate dibiarkan diam.
+      isolate.kill(priority: Isolate.beforeNextEvent);
       rp.close();
       throw StateError('Gagal memuat model: delegate ${delegate ?? info.runtime.delegate} tidak siap '
           'dalam ${readyTimeout.inSeconds} detik');

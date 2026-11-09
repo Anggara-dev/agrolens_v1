@@ -3,6 +3,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../data.dart';
+import '../features/ar/ar_scan_page.dart';
 import '../features/scan_live/app_bridge.dart';
 import '../features/scan_live/camera_frame.dart';
 import '../features/scan_live/detection_painter.dart';
@@ -217,6 +218,18 @@ class _ScanPageState extends State<ScanPage> {
         await cam?.stopImageStream();
       } catch (_) {}
     }
+  }
+
+  /// Pindah ke Scan AR (ARCore). Kamera harus dilepas dulu karena ARCore memegang kamera sendiri.
+  Future<void> _openAr() async {
+    await _stop();
+    final c = cam;
+    if (mounted) setState(() => cam = null);
+    try {
+      await c?.dispose();
+    } catch (_) {}
+    if (!mounted) return;
+    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const ArScanPage()));
   }
 
   void _onFrame(CameraImage img) {
@@ -453,7 +466,20 @@ class _ScanPageState extends State<ScanPage> {
   Widget topBar() => Padding(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
         child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          const Text('Scan Tanaman', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)),
+          // Judul mengecil bila ruang sempit (tombol AR + Realtime CV), agar tidak overflow.
+          const Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('Scan Tanaman', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)))),
+          const SizedBox(width: 8),
+          if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) ...[
+            GestureDetector(
+              onTap: _openAr,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(color: Colors.amber, borderRadius: BorderRadius.circular(24)),
+                child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.view_in_ar, size: 18), SizedBox(width: 6), Text('AR', style: TextStyle(fontWeight: FontWeight.w800))]),
+              ),
+            ),
+            const SizedBox(width: 8),
+          ],
           Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24)), child: const Row(mainAxisSize: MainAxisSize.min, children: [CircleAvatar(radius: 6, backgroundColor: Color(0xFFE5393A)), SizedBox(width: 8), Text('Realtime CV', style: TextStyle(fontWeight: FontWeight.w800))])),
         ]),
       );

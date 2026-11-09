@@ -1,0 +1,47 @@
+# Uji Coba Scan AR (ARCore)
+
+Branch: `feat/arcore-uji-coba` · Kebutuhan: FR-33, FR-34, FR-35, FR-36, NFR-13
+
+## Yang dibuat
+
+- **Kamera AR**: kamera dipegang ARCore (Kotlin) dan ditampilkan di Flutter sebagai PlatformView.
+  - Kode: `android/.../ar/ArScanView.kt` dan `BackgroundRenderer.kt`.
+- **Model AI tidak diubah**: gambar kamera ARCore (YUV) dikirim ke Dart sekitar 4 kali per detik.
+  - Gambar dianalisis dengan YOLO, CNN, dan Plant Health Model yang sama dengan Scan 2D.
+- **Label menempel di tanaman**: setelah hasil stabil ±1,5 detik, ARCore memasang **Anchor** di tengah kotak deteksi.
+  - Label digambar di posisi Anchor dan tetap di tanaman saat HP digeser (FR-35).
+  - Titik dicari berurutan: Depth, bidang, titik fitur, lalu *Instant Placement* (perkiraan jarak 0,6 m).
+- **Mode cadangan**: HP tanpa ARCore mendapat pesan "HP ini belum mendukung AR" dan tombol ke Scan 2D.
+- **Pintu masuk**: tombol kuning **AR** di kanan atas halaman Scan. Di halaman AR ada tombol **Mode 2D** untuk kembali.
+
+## Cara menguji di HP
+
+1. Pastikan HP ada di daftar perangkat ARCore: https://developers.google.com/ar/devices
+2. Jalankan aplikasi dari branch ini:
+
+   ```bash
+   git checkout feat/arcore-uji-coba
+   flutter run
+   ```
+
+3. Buka **Scan**, lalu tekan **AR**. Jika diminta, pasang *Google Play Services for AR* dari Play Store.
+4. Gerakkan HP perlahan ke kiri dan kanan sampai status berubah menjadi "AR aktif".
+5. Arahkan ke daun padi dan tahan ±1,5 detik. Label akan menempel.
+6. **Uji FR-35**: geser HP ke samping, lalu kembalikan. Label harus tetap di tanaman yang sama.
+
+## Yang perlu dicatat saat uji
+
+| Hal | Catatan |
+|---|---|
+| Model HP dan versi Android | |
+| Depth: ya / tidak (tertulis di panel bawah) | |
+| Cara label ditempel (kedalaman / titik fitur / perkiraan jarak) | |
+| Apakah label tetap di tanaman saat HP digeser? | |
+| fps model di mode AR | |
+| Error yang muncul (teks merah "ARCore: …") | |
+
+## Batasan uji coba ini
+
+- Hasil di mode AR **belum disimpan ke Riwayat**. Ini dikerjakan di tahap berikutnya.
+- Gambar CPU ARCore berukuran 640×480, lebih kecil dari Scan 2D. Akurasi model perlu dibandingkan.
+- Hasil AI datang ±200–300 ms setelah gambar diambil. Jika HP bergerak cepat, posisi label bisa sedikit meleset.

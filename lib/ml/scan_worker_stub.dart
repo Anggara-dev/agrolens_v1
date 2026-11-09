@@ -23,5 +23,7 @@ class ScanWorker {
   Future<InferenceOutput> process(FrameInput frame, {bool debugChecksum = false, bool runCnn = true}) =>
       Future.error(UnsupportedError('Model AI (TFLite) hanya tersedia di Android.'));
 
+  Future<void> close({Duration timeout = const Duration(seconds: 5)}) => Future<void>.value();
+
   void dispose() {}
 }

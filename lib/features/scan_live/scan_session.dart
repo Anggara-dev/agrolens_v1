@@ -25,6 +25,11 @@ class ScanSession extends ChangeNotifier {
   final ScanRepository? repository; // null = tidak menyimpan otomatis lewat repository ini
   final Duration sameResultCooldown; // hasil yang sama tidak disimpan ulang dalam jeda ini
 
+  /// Pengaturan runtime khusus (mis. Scan AR): null = memakai model_info.json.
+  final String? delegateOverride;
+  final int? threadsOverride;
+  final int? cnnEveryOverride;
+
   /// Dipanggil tepat sekali saat hasil tervalidasi (stabil ±1,5 detik). Dipakai aplikasi utama
   /// untuk menyimpan ke Riwayatnya sendiri (app.addScan). [frame] = frame yang memicu validasi.
   void Function(PlantHealthResult health, ValidationEvent event, List<Detection> detections, FrameInput frame)?
@@ -35,6 +40,9 @@ class ScanSession extends ChangeNotifier {
     this.config = const PlantHealthConfig(),
     this.repository,
     this.sameResultCooldown = const Duration(seconds: 10),
+    this.delegateOverride,
+    this.threadsOverride,
+    this.cnnEveryOverride,
     ScanValidator? validator,
   }) : validator = validator ?? ScanValidator();
 
@@ -42,8 +50,13 @@ class ScanSession extends ChangeNotifier {
   ScanWorker? _worker;
   String? error;
   String? backend; // delegate yang benar-benar dipakai (mis. gpu_fp16, atau 'cpu (cadangan)')
+  int? backendThreads; // jumlah thread CPU yang dipakai (null = bawaan model_info.json)
+  /// Alasan terakhir sebuah delegate gagal dipakai (mis. GPU ditolak driver), untuk ditampilkan saat uji.
+  String? delegateError;
   bool _busy = false;
   bool _disposed = false;
+  bool _switching = false;
+  Uint8List? _yoloBytes, _cnnBytes; // disimpan agar worker bisa dibuat ulang dengan delegate lain
 
   List<Detection> detections = const []; // kotak OBJEK PADI pada frame terakhir (sudah dirapikan & disaring)
 
@@ -68,25 +81,33 @@ class ScanSession extends ChangeNotifier {
   ScanWorker? get worker => _worker;
 
   /// Memuat model_info.json + kedua model dari assets, lalu menyalakan worker isolate.
-  Future<void> init() async {
+  /// [delegate]/[threads] (opsional) menggantikan pengaturan konstruktor dan model_info.json.
+  Future<void> init({String? delegate, int? threads}) async {
     try {
       final i = ModelInfo.parse(await rootBundle.loadString(ModelInfo.assetPath));
       final y = await rootBundle.load(i.yolo.asset);
       final c = await rootBundle.load(i.cnn.asset);
       final yBytes = y.buffer.asUint8List(y.offsetInBytes, y.lengthInBytes);
       final cBytes = c.buffer.asUint8List(c.offsetInBytes, c.lengthInBytes);
+      _yoloBytes = yBytes;
+      _cnnBytes = cBytes;
+      final d = delegate ?? delegateOverride ?? i.runtime.delegate;
+      final th = threads ?? threadsOverride;
       final sw = Stopwatch()..start();
       ScanWorker w;
       try {
-        w = await ScanWorker.start(info: i, yoloModel: yBytes, cnnModel: cBytes);
-        backend = i.runtime.delegate;
+        w = await ScanWorker.start(info: i, yoloModel: yBytes, cnnModel: cBytes, delegate: d, threads: th);
+        backend = d;
+        backendThreads = th;
       } catch (e) {
         // Delegate GPU/NNAPI/XNNPack bisa ditolak atau macet (driver HP): jangan gagalkan scan,
         // jalankan ulang di CPU (pilihan yang selalu didukung).
-        if (i.runtime.delegate == 'cpu') rethrow;
-        debugPrint('AgroLens ML: delegate ${i.runtime.delegate} gagal ($e) -> memakai CPU');
-        w = await ScanWorker.start(info: i, yoloModel: yBytes, cnnModel: cBytes, delegate: 'cpu');
+        if (d == 'cpu') rethrow;
+        debugPrint('AgroLens ML: delegate $d gagal ($e) -> memakai CPU');
+        delegateError = '$d: $e';
+        w = await ScanWorker.start(info: i, yoloModel: yBytes, cnnModel: cBytes, delegate: 'cpu', threads: th);
         backend = 'cpu (cadangan)';
+        backendThreads = th;
       }
       debugPrint('AgroLens ML: model siap, delegate $backend, ${sw.elapsedMilliseconds} ms');
       if (_disposed) {
@@ -105,10 +126,10 @@ class ScanSession extends ChangeNotifier {
   /// Kirim satu frame. Frame diabaikan bila worker masih memproses frame sebelumnya.
   Future<void> submit(FrameInput frame) async {
     final w = _worker;
-    if (_busy || w == null || _disposed) return;
+    if (_busy || _switching || w == null || _disposed) return;
     _busy = true;
     try {
-      final every = info?.runtime.cnnEvery ?? 1;
+      final every = cnnEveryOverride ?? info?.runtime.cnnEvery ?? 1;
       final runCnn = _lastCnn == null || _frameNo % every == 0;
       _frameNo++;
       final out = await w.process(frame, runCnn: runCnn);
@@ -203,6 +224,43 @@ class ScanSession extends ChangeNotifier {
     img.dispose();
     if (bd == null) throw StateError('encode PNG gagal');
     return bd.buffer.asUint8List(bd.offsetInBytes, bd.lengthInBytes);
+  }
+
+  /// Ganti mesin inferensi (mis. 'gpu_fp16' <-> 'xnnpack') tanpa memuat ulang file model.
+  /// Menunggu frame yang sedang diproses selesai; bila delegate baru gagal, worker lama dipakai lagi.
+  /// Mengembalikan true bila berhasil berganti.
+  Future<bool> switchDelegate(String delegate, {int? threads}) async {
+    final i = info, y = _yoloBytes, c = _cnnBytes, old = _worker;
+    if (i == null || y == null || c == null || old == null || _disposed || _switching) return false;
+    _switching = true;
+    try {
+      while (_busy && !_disposed) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      if (_disposed) return false;
+      final ScanWorker w;
+      try {
+        w = await ScanWorker.start(info: i, yoloModel: y, cnnModel: c, delegate: delegate, threads: threads ?? threadsOverride);
+      } catch (e) {
+        debugPrint('AgroLens ML: ganti ke $delegate gagal ($e), tetap memakai $backend');
+        delegateError = '$delegate: $e';
+        _notify();
+        return false;
+      }
+      if (_disposed) {
+        w.dispose();
+        return false;
+      }
+      _worker = w;
+      backend = delegate;
+      backendThreads = threads ?? threadsOverride;
+      unawaited(old.close());
+      _lastCnn = null; // hasil CNN berikutnya dari mesin baru
+      _notify();
+      return true;
+    } finally {
+      _switching = false;
+    }
   }
 
   double validationProgress() => validator.progress(DateTime.now().millisecondsSinceEpoch);

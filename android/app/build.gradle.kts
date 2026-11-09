@@ -54,3 +54,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Scan AR (FR-33..FR-35). AR bersifat opsional: HP tanpa ARCore tetap memakai Scan 2D.
+    implementation("com.google.ar:core:1.45.0")
+}
