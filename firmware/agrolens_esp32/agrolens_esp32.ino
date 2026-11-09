@@ -33,7 +33,7 @@
 #define API_KEY "AIzaSyDx6gHDHM_nQPdlAEI46HXti5A-HYYdKNA"  // dari android/app/google-services.json (sudah terisi)
 // Akun khusus alat (Firebase Console -> Authentication -> Users -> Add user).
 // UID akun ini harus didaftarkan di Realtime Database: deviceAccounts/<UID> = "agrolens-01".
-#define DEV_EMAIL "esp32-agrolens01@agrolens.id"
+#define DEV_EMAIL "esp32-agrolens02@agrolens.id"
 #define DEV_PASS  "sandi-akun-esp32"
 
 // ---- 3. JANGAN DIUBAH ----
