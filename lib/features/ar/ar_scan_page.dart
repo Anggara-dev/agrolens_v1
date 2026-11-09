@@ -13,12 +13,14 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../data.dart' show ScanResult, scanService;
 import '../../ml/detection.dart';
 import '../../ml/frame_input.dart';
 import '../../ml/frame_preprocess.dart';
 import '../../ml/plant_health_model.dart';
 import '../../ml/scan_validator.dart';
 import '../../screens/scan.dart';
+import '../../state.dart' show app;
 import '../scan_live/app_bridge.dart';
 import '../scan_live/detection_painter.dart';
 import '../scan_live/scan_session.dart';
@@ -65,6 +67,12 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
   bool _glass = false; // gaya kartu label: false = putih, true = transparan
   bool _leaving = false; // sedang melepas kamera ARCore sebelum pindah halaman
   String? _placeInfo;
+
+  // Simpan ke Riwayat. Validasi di Mode AR berulang terus selama HP diarahkan ke tanaman yang sama, jadi
+  // satu label (tanaman) hanya disimpan lagi bila hasilnya berubah atau sudah lewat [_resaveMs].
+  static const _resaveMs = 60000;
+  final Map<String, (String?, int)> _saved = {}; // id label (atau '-') -> (kelas, waktu simpan ms)
+  int _savedCount = 0;
 
   // Pemilihan mesin model. Di mode AR, GPU dan CPU dipakai bersama ARCore, sehingga mesin tercepat di Scan 2D
   // belum tentu tercepat di sini. Bila mesin pertama lambat, beberapa mesin diukur bergantian (YOLO, median
@@ -326,8 +334,7 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
     final (d, th) = _parseKey(best.key);
     if (best.key != _key(_ml.backend, _ml.backendThreads)) unawaited(_ml.switchDelegate(d, threads: th));
     final all = [
-      for (final e in _measured.entries)
-        '${_engineLabel(_parseKey(e.key).$1, _parseKey(e.key).$2)} ${e.value.isFinite ? '${e.value.round()} ms' : 'gagal'}',
+      for (final e in _measured.entries) '${_engineLabel(_parseKey(e.key).$1, _parseKey(e.key).$2)} ${e.value.isFinite ? '${e.value.round()} ms' : 'gagal'}',
     ];
     _engineNote = 'Tercepat: ${_engineLabel(d, th)}${all.length > 1 ? ' (YOLO: ${all.join(', ')})' : ' (YOLO ±${best.value.round()} ms)'}';
     unawaited(SharedPreferences.getInstance().then((p) => p.setString(_prefKey, best.key)).catchError((_) => false));
@@ -386,12 +393,14 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
           _labels[near!] = _ArLabel(label.title, label.status, label.score, label.color, old.method);
           _placeInfo = 'Label diperbarui';
         });
+        await _saveToHistory(near, h, ev, dets, frame);
         return;
       }
 
       final id = 'a${_nextId++}';
       final r = await ArChannel.place(id, u, v);
       if (!mounted) return;
+      final key = !r.ok ? '-' : (r.merged ?? id);
       setState(() {
         final m = r.merged;
         if (r.ok && m != null) {
@@ -410,6 +419,8 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
           };
         }
       });
+      // Diagnosis tetap sah walau label gagal menempel (AR hanya visualisasi), jadi tetap disimpan.
+      await _saveToHistory(key, h, ev, dets, frame);
     } catch (e) {
       if (mounted) setState(() => _placeInfo = 'Gagal menempel label: $e');
     } finally {
@@ -418,9 +429,59 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
     }
   }
 
+  /// Simpan hasil tervalidasi ke Riwayat, sama seperti Scan 2D (gambar frame + kotak deteksi + data sensor),
+  /// ditandai sumber 'ar'. Mengembalikan true bila tersimpan.
+  Future<bool> _saveToHistory(String key, PlantHealthResult h, ValidationEvent ev, List<Detection> dets, FrameInput frame) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final prev = _saved[key];
+    if (prev != null && prev.$1 == h.label && now - prev.$2 < _resaveMs) return false;
+    _saved[key] = (h.label, now);
+
+    ({Uint8List rgba, int width, int height})? p;
+    try {
+      p = frame.previewRgba(width: 240);
+    } catch (_) {}
+    var maturity = 50; // kematangan dari analisis warna, sama seperti Scan 2D (model ML tidak menilai kematangan)
+    if (p != null) {
+      try {
+        maturity = scanService.analyzeFrame(p.rgba).maturity;
+      } catch (_) {}
+    }
+    final d = describeHealth(h, cfg: _ml.config);
+    final r = ScanResult(
+      healthScoreOf(h),
+      maturity,
+      h.status == 'terindikasi',
+      [d.subtitle, ...d.notes].join('. '),
+      conf: (h.score * 100).round().clamp(0, 100),
+      spot: spotFreeOf(dets),
+      title: d.title,
+      label: h.label,
+      level: h.level,
+      advice: d.recommendations.join(' '),
+      phmStatus: h.status,
+      detections: dets,
+    );
+    final rec = app.addScan(r, DateTime.fromMillisecondsSinceEpoch(ev.startMs), source: 'ar');
+    if (p != null) {
+      try {
+        scanThumbs[rec.time.millisecondsSinceEpoch] = ScanThumb(await ScanSession.encodePng(p.rgba, p.width, p.height), p.width, p.height);
+        app.refresh();
+      } catch (_) {}
+    }
+    if (mounted) {
+      setState(() {
+        _savedCount++;
+        _placeInfo = '${_placeInfo ?? 'Hasil tervalidasi'} · tersimpan ke Riwayat';
+      });
+    }
+    return true;
+  }
+
   Future<void> _clear() async {
     await ArChannel.clear();
     setState(() {
+      _saved.clear();
       _labels.clear();
       _placeInfo = null;
     });
@@ -629,10 +690,7 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
             child: LinearProgressIndicator(value: _ml.validationProgress(), minHeight: 6, backgroundColor: Colors.black12),
           ),
           const SizedBox(height: 6),
-          Text(
-            _placeInfo ?? 'Tahan HP ±1,5 detik pada tanaman sampai label menempel.',
-            style: const TextStyle(fontSize: 12.5, color: Colors.black87),
-          ),
+          Text(_placeInfo ?? 'Tahan HP ±1,5 detik pada tanaman sampai label menempel.', style: const TextStyle(fontSize: 12.5, color: Colors.black87)),
           if (_error != null) Text('ARCore: $_error', style: const TextStyle(fontSize: 12, color: Colors.red)),
           const SizedBox(height: 4),
           Text(
@@ -648,9 +706,10 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
               '${_ml.delegateError == null ? '' : '\nGagal: ${_shorten(_ml.delegateError!)}'}',
               style: const TextStyle(fontSize: 11, color: Colors.black54),
             ),
-          const Text(
-            'AR hanya visualisasi; hasil belum disimpan ke Riwayat (uji coba).',
-            style: TextStyle(fontSize: 11, color: Colors.black54),
+          Text(
+            'AR hanya visualisasi; diagnosis dari Computer Vision. Hasil tervalidasi tersimpan ke Riwayat'
+            '${_savedCount == 0 ? '' : ' ($_savedCount di sesi ini)'}.',
+            style: const TextStyle(fontSize: 11, color: Colors.black54),
           ),
           Wrap(
             alignment: WrapAlignment.end,
@@ -857,9 +916,7 @@ class _AnchorLabel extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: glass
-              ? [Colors.white.withValues(alpha: 0.30), Colors.white.withValues(alpha: 0.10)]
-              : [Colors.white, const Color(0xFFF1F5EE)],
+          colors: glass ? [Colors.white.withValues(alpha: 0.30), Colors.white.withValues(alpha: 0.10)] : [Colors.white, const Color(0xFFF1F5EE)],
         ),
         border: Border.all(color: glass ? Colors.white.withValues(alpha: 0.85) : Colors.white, width: glass ? 1.6 : 1.2),
       ),

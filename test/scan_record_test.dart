@@ -27,6 +27,16 @@ void main() {
     expect(r.conf, isNull);
     expect(r.level, isNull);
     expect(r.model, modelVersion);
+    expect(r.fromAr, isFalse); // riwayat lama = Scan 2D
+  });
+
+  test('sumber Scan AR (FR-33) tersimpan dan terbaca kembali', () {
+    final r = ScanRecord(time: DateTime(2026, 11, 10, 8), title: 'Padi sehat', status: 'baik', note: '', score: 95, maturity: 50, pest: false, source: 'ar');
+    final j = r.toJson();
+    expect(j['src'], 'ar');
+    expect(ScanRecord.fromJson(j).fromAr, isTrue);
+    final plain = ScanRecord(time: DateTime(2026, 11, 10, 8), title: 'Padi sehat', status: 'baik', note: '', score: 95, maturity: 50, pest: false);
+    expect(plain.toJson().containsKey('src'), isFalse);
   });
 
   test('mode cadangan analisis warna dicatat terpisah dari model AI', () {

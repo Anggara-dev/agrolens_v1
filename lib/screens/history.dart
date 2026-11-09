@@ -44,7 +44,7 @@ class RecordTile extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(r.title, style: const TextStyle(fontWeight: FontWeight.w600)),
-            Text('${fmtDate(r.time)} • Skor ${r.score}%', style: const TextStyle(color: Colors.black54, fontSize: 12)),
+            Text('${fmtDate(r.time)} • Skor ${r.score}%${r.fromAr ? ' • Scan AR' : ''}', style: const TextStyle(color: Colors.black54, fontSize: 12)),
           ])),
           pill(st.label, bg: st.bg, fg: st.fg, size: 11),
         ]),
@@ -77,7 +77,7 @@ class RecordCard extends StatelessWidget {
         const SizedBox(width: 14),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(r.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-          Text('🕒 ${fmtTime(r.time)} · Skor ${r.score}%', style: const TextStyle(color: Colors.black54, fontSize: 12)),
+          Text('🕒 ${fmtTime(r.time)} · Skor ${r.score}%${r.fromAr ? ' · Scan AR' : ''}', style: const TextStyle(color: Colors.black54, fontSize: 12)),
         ])),
         pill(st.label, bg: st.bg, fg: st.fg, size: 11),
       ]),
@@ -102,7 +102,7 @@ class RecordCard extends StatelessWidget {
       if (r.sensorAt != null)
         Text('Data sensor dibaca ${fmtDate(r.sensorAt!)}, ${fmtTime(r.sensorAt!)}${r.time.difference(r.sensorAt!) > const PlantHealthConfig().sensorMaxAge ? ' · bukan data terkini' : ''}',
             style: const TextStyle(fontSize: 11, color: Colors.black54)),
-      Text('Diperiksa ${fmtDate(r.time)}, ${fmtTime(r.time)}${r.validSec == null ? "" : " · tervalidasi dalam ${r.validSec!.toStringAsFixed(1).replaceAll('.', ',')} detik"} · ${r.model}', style: const TextStyle(fontSize: 11, color: Colors.black45)),
+      Text('Diperiksa ${fmtDate(r.time)}, ${fmtTime(r.time)}${r.validSec == null ? "" : " · tervalidasi dalam ${r.validSec!.toStringAsFixed(1).replaceAll('.', ',')} detik"}${r.fromAr ? ' · Scan AR' : ''} · ${r.model}', style: const TextStyle(fontSize: 11, color: Colors.black45)),
       _cap('REKOMENDASI AI'),
       const SizedBox(height: 8),
       Container(
