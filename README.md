@@ -21,7 +21,7 @@ Alur sistem: **Kamera + Sensor → Analisis → Penilaian Kesehatan → Visualis
 | Cloud: Firebase Authentication dan Realtime Database | ✅ Terintegrasi |
 | Monitoring sensor IoT dari Firebase | ✅ Data ESP32 tampil di aplikasi (live/offline, grafik riwayat) |
 | Firmware ESP32 (`firmware/agrolens_esp32`) | ✅ Diuji pada alat: data terkirim ke `devices/agrolens-01`. Kalibrasi pH perlu dicek ulang |
-| Augmented Reality berbasis ARCore | ❌ Belum diimplementasikan. Saat ini berupa overlay 2D (kotak deteksi dan panel hasil) di atas tampilan kamera |
+| Augmented Reality berbasis ARCore | ✅ Mode **Scan AR**: label hasil menempel pada tanaman lewat Anchor ARCore (FR-33 – FR-36). HP tanpa ARCore memakai Scan 2D |
 | AI Assistant (Ask AgroLens) | ✅ NLP on-device (Naive Bayes + pipeline Bahasa Indonesia, [`docs/nlp.md`](docs/nlp.md)); berjalan tanpa internet |
 | Pemulihan kata sandi dengan kode 6 digit (FR-05 s.d. FR-08) | ✅ Cloud Functions [`functions/`](functions/) + halaman Verifikasi Kode & Kata Sandi Baru. Bila fungsi belum di-deploy, aplikasi menawarkan tautan pemulihan Firebase sebagai cadangan |
 | Data Lahan (ERD entitas Lahan) | ✅ Akun → Data Lahan; dipakai di Utama, Monitor, dan pengingat jadwal panen |
@@ -46,7 +46,7 @@ Nomor kebutuhan mengacu pada SRS versi terbaru.
 | **Monitoring Sensor IoT** | Indikator olahan (kesehatan tanaman, kadar air, kualitas tanah), progres menuju panen, grafik **Perubahan Kesehatan** (M/B/T), grafik **Kondisi Lingkungan** (tab Suhu, Lembap Udara, Lembap Tanah, pH), dan kartu gauge tiap sensor beserta rentang ideal. Menampilkan waktu pembacaan dan peringatan bila data tidak tersedia. | FR-13 – FR-18, NFR-09 |
 | **Scan Tanaman (real-time)** | Kamera belakang langsung aktif tanpa tombol ambil foto, preview, atau upload. Frame dianalisis otomatis di perangkat. Setelah tanaman terdeteksi, muncul penanda **MENGANALISIS** dan checklist tahapan. Hasil dinyatakan valid bila stabil sekitar 1,5 detik. | FR-19 – FR-24, NFR-04, NFR-06 |
 | **Computer Vision dan Plant Health Model** | YOLO26n mendeteksi lokasi gangguan, MobileNetV3 mengklasifikasi kondisi, lalu hasilnya digabung dengan data sensor menjadi status kesehatan dan rekomendasi. Seluruh proses berjalan **on-device** dan citra tidak dikirim ke server. Versi model dicatat pada setiap pemeriksaan. | FR-25 – FR-32, NFR-12, NFR-17 |
-| **Visualisasi hasil (AR)** | Pada tampilan kamera ditampilkan kotak deteksi, nama tanaman, panel Kesehatan, Kematangan, dan Penyakit, serta kartu ringkasan hasil, disertai keterangan bahwa AR bukan alat diagnosis. **ARCore belum diimplementasikan**, sehingga visualisasi masih berupa overlay 2D. | FR-34, FR-36, NFR-21 (FR-33 dan FR-35 belum) |
+| **Visualisasi hasil (AR)** | **Scan 2D:** kotak deteksi, nama tanaman, panel Kesehatan, Kematangan, dan Penyakit, serta kartu ringkasan hasil. **Scan AR** (tombol **AR** di halaman Scan): kamera dipegang ARCore; setelah hasil stabil ±1,5 detik, kartu label 3D (penyakit, status, keyakinan, jarak) ditempel pada **Anchor** di titik tanaman, sehingga tetap berada di tanaman saat HP digeser atau diputari. Titik dicari lewat Depth API, titik fitur, atau *Instant Placement*. Label yang berdekatan diringkas agar tidak bertumpuk. Hasil AR ikut tersimpan ke Riwayat dengan tanda Scan AR. HP tanpa ARCore diarahkan ke Scan 2D. Keduanya disertai keterangan bahwa AR bukan alat diagnosis. | FR-33 – FR-36, NFR-13, NFR-21 |
 | **AI Assistant (Ask AgroLens)** | Halaman percakapan dengan konteks hasil scan terbaru, chip pertanyaan cepat (panen, pengairan, risiko), dan tombol **Selesai**. Dapat dibuka dari hasil Scan, Home, dan tab Chat di Notifikasi. Hanya ringkasan teks hasil Scan dan data sensor yang menjadi konteks, bukan citra. Jawaban dihasilkan NLP di perangkat ([`docs/nlp.md`](docs/nlp.md)), tanpa internet. | FR-37 – FR-41 (FR-41 sebagian) |
 | **Riwayat Pemeriksaan** | Strip tanggal mingguan, skor kesehatan dengan ringkasan sensor, konsistensi periksa dan total bulan ini, serta kartu pemeriksaan: hasil Computer Vision, *health assessment*, data sensor saat pemeriksaan (suhu, kelembapan udara, pH, kelembapan tanah), waktu validasi, versi model, dan rekomendasi. Disimpan lokal lalu disinkronkan ke cloud. | FR-42 – FR-46 |
 | **Notifikasi** | Tab Notifikasi dan Chat. Pemberitahuan saat parameter sensor keluar atau kembali ke batas ideal, saat perangkat IoT terputus atau tersambung, dan saat kesehatan padi perlu perhatian. | FR-50, FR-51, FR-53 |
@@ -87,8 +87,9 @@ Kelas yang dikenali: **Blast, Blight (hawar daun bakteri), Brown Spot, Tungro, d
 **Cloud/Backend**
 - Firebase Realtime Database, Firebase Authentication, dan Firebase Security Rules (`database.rules.json`)
 
-**Augmented Reality (rencana)**
-- Google ARCore pada perangkat Android yang kompatibel. Belum diimplementasikan.
+**Augmented Reality**
+- Google ARCore 1.45 (mode *AR Optional*: aplikasi tetap bisa dipasang di HP tanpa ARCore).
+- Kode native Kotlin ([`android/.../ar/`](android/app/src/main/kotlin/com/kelompok404/agrolens/ar)) ditampilkan di Flutter sebagai *platform view*; gambar kamera ARCore dianalisis oleh model yang sama dengan Scan 2D.
 
 ---
 
@@ -105,7 +106,7 @@ Setiap sumber data dipisah lewat *interface* di [`lib/data.dart`](lib/data.dart)
 | `ChatService` | `NlpChatService`: NLP di perangkat (Naive Bayes + pipeline Bahasa Indonesia), konteks dari hasil scan dan data sensor | Berjalan tanpa internet; teks FR-41 di SRS perlu disesuaikan |
 | Autentikasi | Android: Firebase Authentication (email/kata sandi dan Google). Web: akun lokal dengan *hash* kata sandi | Login Google memerlukan SHA-1 terdaftar di Firebase |
 | Data pengguna | Android: profil, riwayat, notifikasi, dan chat disinkronkan ke `users/{uid}`, dengan cache lokal untuk offline | Citra frame hanya disimpan di memori selama aplikasi berjalan, tidak dikirim ke cloud |
-| Augmented Reality | Overlay 2D di atas `CameraPreview` | ARCore belum diimplementasikan |
+| Augmented Reality | Scan 2D: overlay di atas `CameraPreview`. Scan AR: `ArScanView` (Kotlin, ARCore) + `ArScanPage` ([`lib/features/ar`](lib/features/ar)); label digambar Flutter di posisi Anchor yang diproyeksikan ARCore ±30 kali/detik | Di mode AR model berjalan di CPU (XNNPack), karena delegate GPU macet saat GPU dipakai ARCore; mesin tercepat diukur lalu disimpan |
 
 Panduan struktur data, aturan keamanan, akun ESP32, dan cara uji tanpa ESP32 ada di [`docs/firebase.md`](docs/firebase.md).
 
@@ -113,7 +114,7 @@ Panduan struktur data, aturan keamanan, akun ESP32, dan cara uji tanpa ESP32 ada
 
 ## Batasan Saat Ini
 
-- **AR (ARCore)** belum diimplementasikan, sehingga FR-33 dan FR-35 (visualisasi terikat pada objek tanaman) belum terpenuhi.
+- **Scan AR** lebih lambat daripada Scan 2D (uji HP: ±1–2 frame/detik, karena model berbagi CPU dengan ARCore), sehingga label baru menempel setelah HP ditahan beberapa detik. Gambar yang dianalisis berukuran 640×480 (gambar CPU ARCore). Panduan uji ada di [`docs/UJI_COBA_AR.md`](docs/UJI_COBA_AR.md).
 - **AI Assistant** berjalan on-device (NLP) sehingga tidak membutuhkan internet dan tidak mengirim data apa pun; teks SRS FR-41/§2.4 E yang menyebut layanan internet perlu disesuaikan.
 - **Pemulihan kata sandi** dengan kode 6 digit membutuhkan Cloud Functions yang di-deploy (paket Blaze) dan akun email pengirim (lihat [`docs/REVISI_SRS.md`](docs/REVISI_SRS.md)). Tanpa itu aplikasi memakai tautan pemulihan Firebase.
 - **Plant Health Model** baru memakai pH dan kelembapan tanah; suhu dan kelembapan udara (DHT22) belum ikut dinilai.
@@ -145,6 +146,7 @@ agrolens_v1/
     ├── state.dart          # AppState: akun, riwayat, notifikasi, perangkat, persistensi lokal
     ├── ml/                 # Modul ML: deteksi, preprocessing, Plant Health Model, validator, worker isolate
     ├── features/
+    │   ├── ar/             # Scan AR: halaman AR, kanal ke ARCore (Kotlin di android/.../ar)
     │   └── scan_live/      # Sesi scan real-time, jembatan ML-aplikasi, riwayat scan,
     │                       # halaman uji model (self-test) dan benchmark runtime
     └── screens/
@@ -153,7 +155,7 @@ agrolens_v1/
         ├── shell.dart         # Navigasi bawah (Utama, Monitor, Deteksi, Riwayat, Akun)
         ├── home.dart          # Home / Dashboard
         ├── monitor.dart       # Monitoring sensor IoT
-        ├── scan.dart          # Scan real-time + overlay hasil
+        ├── scan.dart          # Scan real-time + overlay hasil (tombol AR -> Scan AR)
         ├── chat.dart          # Ask AgroLens (AI Assistant)
         ├── done.dart          # Pemeriksaan selesai
         ├── history.dart       # Riwayat pemeriksaan

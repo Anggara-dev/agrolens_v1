@@ -42,6 +42,7 @@ Branch: `feat/arcore-uji-coba` · Kebutuhan: FR-33, FR-34, FR-35, FR-36, NFR-13
 
 ## Batasan uji coba ini
 
-- Hasil di mode AR **belum disimpan ke Riwayat**. Ini dikerjakan di tahap berikutnya.
+- Model berjalan di CPU (XNNPack), bukan GPU: delegate GPU macet bila GPU sedang dipakai ARCore, dan dulu membuat aplikasi tertutup. Mesin tercepat diukur lalu disimpan (tombol **Ukur ulang** untuk mengulang).
+- Kecepatan di HP uji ±1–2 frame/detik, jadi label menempel setelah HP ditahan beberapa detik. HP yang panas atau sedang dicas lebih lambat.
 - Gambar CPU ARCore berukuran 640×480, lebih kecil dari Scan 2D. Akurasi model perlu dibandingkan.
 - Hasil AI datang ±200–300 ms setelah gambar diambil. Jika HP bergerak cepat, posisi label bisa sedikit meleset.
