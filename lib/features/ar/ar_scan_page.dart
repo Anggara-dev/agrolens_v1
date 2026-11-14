@@ -1,4 +1,4 @@
-// Scan AR (uji coba ARCore) — SRS FR-33..FR-36.
+// Scan AR (ARCore) — SRS FR-33..FR-36.
 // Kamera dipegang ARCore (Kotlin). Gambar kamera dianalisis model yang sama dengan Scan 2D
 // (YOLO + CNN + Plant Health Model). Setelah hasil stabil ±1,5 detik, label ditempel ke Anchor ARCore
 // di tanaman, sehingga tetap berada di tanaman walau HP digeser (FR-35).
@@ -261,7 +261,7 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
   }
 
   static (String, int?) _parseKey(String? k) {
-    if (k == null) return ('xnnpack', 4);
+    if (k == null) return ('cpu', 4);
     final i = k.lastIndexOf(':');
     if (i < 0) return (k, null);
     return (k.substring(0, i), int.tryParse(k.substring(i + 1)));
@@ -592,12 +592,6 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
         const Text(
           'Scan AR',
           style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(width: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(color: Colors.amber, borderRadius: BorderRadius.circular(10)),
-          child: const Text('Uji coba', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
         ),
         const Spacer(),
         TextButton.icon(

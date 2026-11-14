@@ -106,7 +106,7 @@ Setiap sumber data dipisah lewat *interface* di [`lib/data.dart`](lib/data.dart)
 | `ChatService` | `NlpChatService`: NLP di perangkat (Naive Bayes + pipeline Bahasa Indonesia), konteks dari hasil scan dan data sensor | Berjalan tanpa internet; teks FR-41 di SRS perlu disesuaikan |
 | Autentikasi | Android: Firebase Authentication (email/kata sandi dan Google). Web: akun lokal dengan *hash* kata sandi | Login Google memerlukan SHA-1 terdaftar di Firebase |
 | Data pengguna | Android: profil, riwayat, notifikasi, dan chat disinkronkan ke `users/{uid}`, dengan cache lokal untuk offline | Citra frame hanya disimpan di memori selama aplikasi berjalan, tidak dikirim ke cloud |
-| Augmented Reality | Scan 2D: overlay di atas `CameraPreview`. Scan AR: `ArScanView` (Kotlin, ARCore) + `ArScanPage` ([`lib/features/ar`](lib/features/ar)); label digambar Flutter di posisi Anchor yang diproyeksikan ARCore ±30 kali/detik | Di mode AR model berjalan di CPU (XNNPack), karena delegate GPU macet saat GPU dipakai ARCore; mesin tercepat diukur lalu disimpan |
+| Augmented Reality | Scan 2D: overlay di atas `CameraPreview`. Scan AR: `ArScanView` (Kotlin, ARCore) + `ArScanPage` ([`lib/features/ar`](lib/features/ar)); label digambar Flutter di posisi Anchor yang diproyeksikan ARCore ±30 kali/detik | Di mode AR model berjalan di CPU biasa (TFLite bawaan), karena delegate GPU macet saat GPU dipakai ARCore dan XNNPack membuat aplikasi tertutup di HP uji; jumlah thread tercepat (4, 2, atau 1) diukur lalu disimpan |
 
 Panduan struktur data, aturan keamanan, akun ESP32, dan cara uji tanpa ESP32 ada di [`docs/firebase.md`](docs/firebase.md).
 
@@ -114,7 +114,7 @@ Panduan struktur data, aturan keamanan, akun ESP32, dan cara uji tanpa ESP32 ada
 
 ## Batasan Saat Ini
 
-- **Scan AR** lebih lambat daripada Scan 2D (uji HP: ±1–2 frame/detik, karena model berbagi CPU dengan ARCore), sehingga label baru menempel setelah HP ditahan beberapa detik. Gambar yang dianalisis berukuran 640×480 (gambar CPU ARCore). Panduan uji ada di [`docs/UJI_COBA_AR.md`](docs/UJI_COBA_AR.md).
+- **Scan AR** lebih lambat daripada Scan 2D (uji HP: ±1–2 frame/detik, karena model berbagi CPU dengan ARCore), sehingga label baru menempel setelah HP ditahan beberapa detik. Gambar yang dianalisis berukuran 640×480 (gambar CPU ARCore). Cara kerja dan panduan uji ada di [`docs/SCAN_AR.md`](docs/SCAN_AR.md).
 - **AI Assistant** berjalan on-device (NLP) sehingga tidak membutuhkan internet dan tidak mengirim data apa pun; teks SRS FR-41/§2.4 E yang menyebut layanan internet perlu disesuaikan.
 - **Pemulihan kata sandi** dengan kode 6 digit membutuhkan Cloud Functions yang di-deploy (paket Blaze) dan akun email pengirim (lihat [`docs/REVISI_SRS.md`](docs/REVISI_SRS.md)). Tanpa itu aplikasi memakai tautan pemulihan Firebase.
 - **Plant Health Model** baru memakai pH dan kelembapan tanah; suhu dan kelembapan udara (DHT22) belum ikut dinilai.
