@@ -1,7 +1,9 @@
 // Jembatan pesan Flutter <-> Unity.
-// Flutter memanggil: unityWidgetController.postMessage('AgroBridge', 'OnFlutterMessage', json).
-// Unity mengirim lewat UnityMessageManager (paket flutter_unity_widget) yang dicari dengan reflection,
-// sehingga proyek tetap bisa dikompilasi dan dicoba (mode demo) sebelum paket itu diimpor.
+// Flutter memanggil: sendToUnity('AgroBridge', 'OnFlutterMessage', json)            (flutter_embed_unity)
+//               atau unityWidgetController.postMessage('AgroBridge', 'OnFlutterMessage', json) (flutter_unity_widget).
+// Unity mengirim lewat SendToFlutter.Send (flutter_embed_unity) atau UnityMessageManager (flutter_unity_widget).
+// Keduanya dicari dengan reflection, sehingga proyek tetap bisa dikompilasi dan dicoba (mode demo)
+// sebelum paket Flutter mana pun diimpor.
 using System;
 using System.Reflection;
 using UnityEngine;
@@ -20,7 +22,7 @@ namespace AgroLens.AR
         object _manager;
         MethodInfo _send;
 
-        /// <summary>true bila berjalan di dalam aplikasi Flutter (flutter_unity_widget tersedia).</summary>
+        /// <summary>true bila berjalan di dalam aplikasi Flutter (paket jembatan Flutter tersedia).</summary>
         public bool Embedded => _send != null;
 
         void Awake()
@@ -34,7 +36,28 @@ namespace AgroLens.AR
 
         void ResolveSender()
         {
-            foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+            var asms = AppDomain.CurrentDomain.GetAssemblies();
+            // flutter_embed_unity: static SendToFlutter.Send(string)
+            foreach (var asm in asms)
+            {
+                var t = asm.GetType("SendToFlutter");
+                if (t == null)
+                {
+                    try
+                    {
+                        foreach (var c in asm.GetTypes())
+                            if (c.Name == "SendToFlutter") { t = c; break; }
+                    }
+                    catch (ReflectionTypeLoadException) { }
+                }
+                var m = t?.GetMethod("Send", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(string) }, null);
+                if (m == null) continue;
+                _manager = null;
+                _send = m;
+                return;
+            }
+            // flutter_unity_widget: UnityMessageManager.Instance.SendMessageToFlutter(string)
+            foreach (var asm in asms)
             {
                 var t = asm.GetType("FlutterUnityIntegration.UnityMessageManager") ?? asm.GetType("UnityMessageManager");
                 if (t == null) continue;

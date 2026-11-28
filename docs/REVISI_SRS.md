@@ -2,6 +2,8 @@
 
 Revisi ini menindaklanjuti dokumen *Evaluasi Kesesuaian AgroLens terhadap SRS* (31 Okt 2026). Semua temuan di luar **sensor IoT** dan **Augmented Reality (AR)** sudah diperbaiki. Sensor dan AR **sengaja tidak diubah** karena keduanya belum dipasang dan belum menjadi bagian implementasi tahap ini.
 
+> **Pembaruan setelah revisi ini:** sensor IoT dan AR sudah dikembangkan pada tahap berikutnya, yaitu firmware ESP32 yang mengirim data ke Firebase, sensor IoT sebagai validator hasil Scan (`lib/ml/sensor_validation.dart`), Scan AR berbasis ARCore ([`SCAN_AR.md`](SCAN_AR.md)), dan tampilan Scan AR versi Unity ([`UNITY_SCAN_AR.md`](UNITY_SCAN_AR.md)). Bagian 2 di bawah hanya menjelaskan batas revisi v1.3.0. Kondisi terkini ada di [`README.md`](../README.md).
+
 ## 1. Ringkasan perubahan
 
 | Area | Sebelum | Sesudah | SRS |
@@ -19,9 +21,9 @@ Revisi ini menindaklanjuti dokumen *Evaluasi Kesesuaian AgroLens terhadap SRS* (
 | Tentang AgroLens | v1.2.0 | v1.3.0 beserta versi model yang dimuat | FR-49, NFR-17 |
 | Evaluasi model | Tidak ada di repositori | [`docs/evaluasi_model.md`](evaluasi_model.md): precision, recall, F1, dan mAP per kelas, serta kecepatan di HP | NFR-03, NFR-04 |
 
-## 2. Yang sengaja tidak diubah (sensor dan AR)
+## 2. Yang tidak diubah pada revisi v1.3.0 (sensor dan AR)
 
-Bagian-bagian berikut dibiarkan seperti semula sesuai arahan, dan tidak dianggap sebagai ketidaksesuaian revisi ini:
+Pada revisi v1.3.0, bagian-bagian berikut dibiarkan seperti semula sesuai arahan dan tidak dianggap sebagai ketidaksesuaian revisi ini. Sebagian sudah diperbarui pada tahap berikutnya (lihat catatan di atas):
 
 - **Sensor IoT:**
   - Snapshot sensor di Riwayat.
@@ -71,7 +73,7 @@ Bagian-bagian berikut dibiarkan seperti semula sesuai arahan, dan tidak dianggap
 |---|---|---|
 | Logika server pemulihan kata sandi (`cd functions && npm test`) | **10/10 lulus** | Dijalankan saat revisi (Node 22). Mencakup kode 6 digit tersimpan sebagai hash, jeda kirim ulang 60 detik, sekali pakai, 5 kali salah, kedaluwarsa, token, syarat sandi, dan pesan Bahasa Indonesia. |
 | Sintaks seluruh file Dart (64 file `lib/` dan `test/`) | **Lulus** | Kurung, string, dan interpolasi seimbang di semua file. |
-| Unit test Dart baru (19 test di 5 file) dan test lama (ML, NLP, Scan 60 detik) | **Harus dijalankan dengan `flutter test`** | Flutter SDK tidak tersedia di lingkungan revisi, jadi test Dart belum dijalankan di sini. Test lama tidak berubah. |
+| Seluruh unit dan widget test Dart (`flutter test`) | **473 test lulus** | Dijalankan ulang pada November 2026 (Flutter 3.47.4), sudah termasuk test validasi sensor, kemungkinan penyakit lain, dan lembar detail. Saat revisi v1.3.0 dibuat, Flutter SDK belum tersedia sehingga test baru dijalankan kemudian. |
 | Uji Model (golden) dan Benchmark di HP | 10/10 (sebelum revisi) | Revisi tidak mengubah `lib/ml/` maupun model. Jalankan ulang Uji Model untuk konfirmasi. |
 
 **Uji manual di HP setelah `flutter run --release`:**

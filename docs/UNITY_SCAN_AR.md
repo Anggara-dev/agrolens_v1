@@ -2,6 +2,8 @@
 
 Proyek Unity di [`unity/Agrolens_AR_PTC`](../unity/Agrolens_AR_PTC) adalah tampilan Scan AR yang lebih kaya untuk aplikasi AgroLens. Proyek ini memakai Unity 2022.3.62f3, AR Foundation 5.2, dan ARCore.
 
+> **Status:** tampilan sudah selesai dan berjalan dalam mode demo di Unity Editor, tetapi **belum disematkan ke APK**. Tombol **AR** di halaman Scan masih membuka Scan AR native ([`SCAN_AR.md`](SCAN_AR.md)). Langkah penyematan ada di bagian akhir dokumen ini.
+
 **Pembagian peran**
 - **Flutter** tetap membuat diagnosis: YOLO26n, MobileNetV3, Plant Health Model, dan validasi sensor IoT (`lib/ml/sensor_validation.dart`). Hasil ini juga yang disimpan ke Riwayat.
 - **Unity** hanya menampilkan hasilnya: kamera AR, HUD pindai, kotak deteksi, label 3D yang menempel pada Anchor ARCore, dan lembar detail. Ini sesuai FR-36: AR hanya media visualisasi.
@@ -35,7 +37,7 @@ Proyek Unity di [`unity/Agrolens_AR_PTC`](../unity/Agrolens_AR_PTC) adalah tampi
 
 **Flutter → Unity**
 ```dart
-unityWidgetController.postMessage('AgroBridge', 'OnFlutterMessage', jsonEncode(msg));
+sendToUnity('AgroBridge', 'OnFlutterMessage', jsonEncode(msg)); // flutter_embed_unity
 ```
 
 | `type` | Isi | Kapan dikirim |
@@ -45,7 +47,7 @@ unityWidgetController.postMessage('AgroBridge', 'OnFlutterMessage', jsonEncode(m
 | `validated` | `id`, `u`, `v` (titik tanaman 0..1), `label`, `title`, `status`, `level`, `color`, `score` 0..1, `advice[]`, `check` (= `SensorValidation.toJson()`, termasuk `o[]` = kemungkinan penyakit lain: `l`, `sc`, `v`, `h`, `s`), `saved` | Setelah hasil stabil dan tersimpan ke Riwayat |
 | `clear` / `pause` / `resume` | — | Perintah |
 
-**Unity → Flutter** (lewat `UnityMessageManager` milik flutter_unity_widget, `onUnityMessage`)
+**Unity → Flutter** (lewat `SendToFlutter.Send` milik flutter_embed_unity, diterima `EmbedUnity(onMessageFromUnity: ...)`)
 
 | `type` | Isi |
 |---|---|
@@ -57,12 +59,29 @@ unityWidgetController.postMessage('AgroBridge', 'OnFlutterMessage', jsonEncode(m
 
 Koordinat kotak deteksi dan `u`, `v` mengacu pada gambar tegak yang dikirim Unity. Unity memetakannya ke layar dengan aturan *aspect fill*, sama seperti latar kamera ARCore.
 
-## Langkah berikutnya: menyambungkan ke aplikasi Flutter
+## Langkah berikutnya: menyematkan ke aplikasi Flutter
 
-1. Impor paket Unity dari flutter_unity_widget (`fuw-2022.3.x.unitypackage`) ke proyek ini. `AgroBridge` otomatis memakai `UnityMessageManager` bila ada.
-2. Ekspor proyek lewat menu **Flutter → Export Android** ke `android/unityLibrary`, lalu tambahkan dependensi `flutter_unity_widget` di `pubspec.yaml`.
-3. Di Flutter, buat halaman yang menampilkan `UnityWidget`:
-   - pesan `frame` didekode menjadi gambar lalu dianalisis `ScanSession`;
-   - balas dengan `frame_result`;
-   - saat hasil tervalidasi, simpan ke Riwayat lalu kirim `validated` beserta `sensorCheckFor()` dan `combinedAdvice()`.
-4. Periksa bentrok ARCore: aplikasi Flutter sudah memakai ARCore lewat plugin Kotlin (Scan AR saat ini), sehingga versi `com.google.ar:core` di kedua sisi harus sama.
+Paket yang dipakai adalah [`flutter_embed_unity`](https://pub.dev/packages/flutter_embed_unity) 2.0.0, yang mendukung Flutter 3.35 ke atas dan Unity 2022.3 (untuk Android minimal 2022.3.62f2). `flutter_unity_widget` tidak dipakai karena versi stabil terakhirnya (2022.2.1, Januari 2024) belum mendukung Android Gradle Plugin 8 ke atas. `AgroBridge` mencari `SendToFlutter` (flutter_embed_unity) atau `UnityMessageManager` (flutter_unity_widget) dengan *reflection*, jadi skrip Unity tidak perlu diubah.
+
+**A. Di Unity**
+1. Pasang modul **Android Build Support** (beserta OpenJDK dan Android SDK & NDK Tools) untuk Unity 2022.3.62f3 lewat Unity Hub → Installs → ⚙ → Add modules.
+2. Impor paket Unity flutter_embed_unity: `flutter_embed_unity_2022_3.unitypackage` dari halaman *Releases* GitHub `learntoflutter/flutter_embed_unity`, atau lewat Package Manager → *Install package from Git URL*. Cukup folder `FlutterEmbed`; folder `Example` tidak perlu.
+3. File → Build Settings → Android → *Switch Platform*, lalu centang **Export project**. Pengaturan Player (IL2CPP, ARMv7 + ARM64, Portrait) sudah diisi menu **AgroLens → Buat Scene Scan AR**.
+4. Buat folder `android/unityLibrary` di proyek Flutter, lalu pilih **Flutter Embed → Export project to Flutter app** dan arahkan ke folder itu.
+
+**B. Di Flutter**
+1. Tambahkan `flutter_embed_unity: ^2.0.0` di `pubspec.yaml`.
+2. `android/settings.gradle.kts`: `include(":unityLibrary")` dan `include(":unityLibrary:xrmanifest.androidlib")` (karena memakai XR).
+3. `android/app/build.gradle.kts`: `implementation(project(":unityLibrary"))`, dan `ndkVersion` disamakan dengan NDK Unity 2022.3 (`23.1.7779620`).
+4. Repositori `flatDir` ke `unityLibrary/libs`, dan `unityStreamingAssets=` di `android/gradle.properties` (nilainya ditulis di log ekspor Unity).
+5. `MainActivity` memakai `FakeUnityPlayerActivity` dari flutter_embed_unity (dibutuhkan AR Foundation), dan `android:configChanges` di `AndroidManifest.xml` diisi lengkap.
+6. Buat halaman Scan AR Unity yang menampilkan `EmbedUnity`:
+   - pesan `frame` didekode (JPEG) lalu dianalisis `ScanSession`, kemudian dibalas `frame_result`;
+   - saat hasil tervalidasi, simpan ke Riwayat (tanda Scan AR), lalu kirim `validated` beserta `sensorCheckFor()` dan `combinedAdvice()`;
+   - bacaan sensor baru dikirim sebagai `sensor`; `ask` membuka Ask AgroLens, `open2d` dan `close` menutup halaman.
+7. Arahkan tombol **AR** ke halaman ini. Scan AR native tetap disimpan sebagai cadangan.
+
+**Hal yang perlu diperiksa saat build**
+- Aplikasi memakai Android Gradle Plugin 9.1 dan Gradle 9.3, sedangkan ekspor Unity 2022.3 diuji pada AGP 7.4. `unityLibrary/build.gradle` kemungkinan perlu disesuaikan (mis. `namespace`, blok `aaptOptions`/`lintOptions` yang sudah dihapus di AGP terbaru).
+- Aplikasi Flutter juga memakai ARCore (`com.google.ar:core:1.45.0`) untuk Scan AR native. Bila muncul *duplicate class*, samakan versinya atau keluarkan salah satu dari dependensi.
+- Hanya satu `EmbedUnity` yang dapat tampil sekaligus, dan Unity tetap berada di memori setelah halaman ditutup.

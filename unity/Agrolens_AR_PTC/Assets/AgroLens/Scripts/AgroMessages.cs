@@ -2,8 +2,8 @@
 // Diagnosis tetap dibuat di Flutter (YOLO26n + MobileNetV3 + Plant Health Model + validasi sensor);
 // Unity hanya menampilkan kamera AR, HUD scan, label 3D, dan lembar detail (FR-36: AR hanya visualisasi).
 //
-// Flutter -> Unity : UnityWidgetController.postMessage('AgroBridge', 'OnFlutterMessage', json)
-// Unity -> Flutter : UnityMessageManager.SendMessageToFlutter(json)   (paket flutter_unity_widget)
+// Flutter -> Unity : sendToUnity('AgroBridge', 'OnFlutterMessage', json)   (paket flutter_embed_unity)
+// Unity -> Flutter : SendToFlutter.Send(json), lewat AgroBridge.Send
 // Rincian lengkap ada di docs/UNITY_SCAN_AR.md.
 using System;
 

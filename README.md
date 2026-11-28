@@ -22,6 +22,7 @@ Alur sistem: **Kamera + Sensor → Analisis → Penilaian Kesehatan → Visualis
 | Monitoring sensor IoT dari Firebase | ✅ Data ESP32 tampil di aplikasi (live/offline, grafik riwayat) |
 | Firmware ESP32 (`firmware/agrolens_esp32`) | ✅ Diuji pada alat: data terkirim ke `devices/agrolens-01`. Kalibrasi pH perlu dicek ulang |
 | Augmented Reality berbasis ARCore | ✅ Mode **Scan AR**: label hasil menempel pada tanaman lewat Anchor ARCore (FR-33 – FR-36). HP tanpa ARCore memakai Scan 2D |
+| Tampilan Scan AR versi Unity | 🟡 Proyek Unity ([`unity/Agrolens_AR_PTC`](unity/Agrolens_AR_PTC), AR Foundation + ARCore) selesai dan berjalan dalam mode demo: HUD pindai, label 3D, lembar detail, kemungkinan penyakit lain ([`docs/UNITY_SCAN_AR.md`](docs/UNITY_SCAN_AR.md)). Belum disematkan ke APK; tombol **AR** masih membuka Scan AR native |
 | AI Assistant (Ask AgroLens) | ✅ NLP on-device (Naive Bayes + pipeline Bahasa Indonesia, [`docs/nlp.md`](docs/nlp.md)); berjalan tanpa internet |
 | Pemulihan kata sandi dengan kode 6 digit (FR-05 s.d. FR-08) | ✅ Cloud Functions [`functions/`](functions/) + halaman Verifikasi Kode & Kata Sandi Baru. Bila fungsi belum di-deploy, aplikasi menawarkan tautan pemulihan Firebase sebagai cadangan |
 | Data Lahan (ERD entitas Lahan) | ✅ Akun → Data Lahan; dipakai di Utama, Monitor, dan pengingat jadwal panen |
@@ -41,7 +42,7 @@ Nomor kebutuhan mengacu pada SRS versi terbaru.
 |---|---|---|
 | **Landing Page** | Logo, tagline "Lihat Kondisinya, Pahami Masalahnya, Jaga Padinya.", dan ilustrasi sawah. Tombol **"Mulai Sekarang »"** mengarahkan pengguna ke Login. | FR-03, NFR-07 |
 | **Registrasi dan Login** | Daftar dengan nama lengkap, email, nomor telepon (opsional), kata sandi, dan konfirmasi kata sandi. Login dengan email atau akun Google, serta logout. Kata sandi dikelola Firebase Authentication (hash), tidak disimpan sebagai teks biasa. | FR-01, FR-02, FR-04, NFR-11 |
-| **Lupa Kata Sandi** | Pengguna memasukkan email terdaftar. Android: tautan pemulihan dikirim via Firebase. Mode web: alur kode 6 digit (demo) dengan hitung mundur kirim ulang, lalu pembuatan kata sandi baru (minimal 8 karakter, kombinasi angka dan simbol). | FR-05 – FR-08 |
+| **Lupa Kata Sandi** | Pengguna memasukkan email terdaftar, lalu menerima **kode verifikasi 6 digit** lewat email (Cloud Functions). Kode diperiksa server, berlaku 10 menit, sekali pakai, maksimal 5 kali salah, dan dapat dikirim ulang setelah 60 detik. Setelah itu pengguna membuat kata sandi baru (minimal 8 karakter, kombinasi angka dan simbol). Bila fungsi server belum di-deploy, aplikasi menawarkan tautan pemulihan Firebase sebagai cadangan. Mode web memakai alur kode demo. | FR-05 – FR-08 |
 | **Home / Dashboard** | Sapaan, lokasi lahan, suhu dan waktu data terakhir, kartu **Ringkasan Kondisi Tanaman** (4 sensor: suhu udara, pH tanah, kelembapan tanah, kelembapan udara, masing-masing dengan bar dan status), kartu **Status Kesehatan Padi**, dan pintasan Ask AgroLens. Navigasi bawah: Utama, Monitor, Deteksi, Riwayat, Akun. | FR-09 – FR-12 |
 | **Monitoring Sensor IoT** | Indikator olahan (kesehatan tanaman, kadar air, kualitas tanah), progres menuju panen, grafik **Perubahan Kesehatan** (M/B/T), grafik **Kondisi Lingkungan** (tab Suhu, Lembap Udara, Lembap Tanah, pH), dan kartu gauge tiap sensor beserta rentang ideal. Menampilkan waktu pembacaan dan peringatan bila data tidak tersedia. | FR-13 – FR-18, NFR-09 |
 | **Scan Tanaman (real-time)** | Kamera belakang langsung aktif tanpa tombol ambil foto, preview, atau upload. Frame dianalisis otomatis di perangkat. Setelah tanaman terdeteksi, muncul penanda **MENGANALISIS** dan checklist tahapan. Hasil dinyatakan valid bila stabil sekitar 1,5 detik. | FR-19 – FR-24, NFR-04, NFR-06 |
@@ -90,6 +91,7 @@ Kelas yang dikenali: **Blast, Blight (hawar daun bakteri), Brown Spot, Tungro, d
 **Augmented Reality**
 - Google ARCore 1.45 (mode *AR Optional*: aplikasi tetap bisa dipasang di HP tanpa ARCore).
 - Kode native Kotlin ([`android/.../ar/`](android/app/src/main/kotlin/com/kelompok404/agrolens/ar)) ditampilkan di Flutter sebagai *platform view*; gambar kamera ARCore dianalisis oleh model yang sama dengan Scan 2D.
+- Tampilan Scan AR versi Unity 2022.3 (AR Foundation 5.2, ARCore, URP) di [`unity/Agrolens_AR_PTC`](unity/Agrolens_AR_PTC). Unity hanya menampilkan hasil; diagnosis tetap dibuat Flutter. Rencana penyematan ke aplikasi memakai paket [`flutter_embed_unity`](https://pub.dev/packages/flutter_embed_unity).
 
 ---
 
@@ -116,6 +118,7 @@ Panduan struktur data, aturan keamanan, akun ESP32, dan cara uji tanpa ESP32 ada
 ## Batasan Saat Ini
 
 - **Scan AR** lebih lambat daripada Scan 2D (uji HP: ±1–2 frame/detik, karena model berbagi CPU dengan ARCore), sehingga label baru menempel setelah HP ditahan beberapa detik. Gambar yang dianalisis berukuran 640×480 (gambar CPU ARCore). Cara kerja dan panduan uji ada di [`docs/SCAN_AR.md`](docs/SCAN_AR.md).
+- **Scan AR versi Unity** belum ikut APK. Untuk menyematkannya perlu modul *Android Build Support* di Unity Hub, paket Unity `flutter_embed_unity`, dan ekspor ke `android/unityLibrary` (langkahnya di [`docs/UNITY_SCAN_AR.md`](docs/UNITY_SCAN_AR.md)).
 - **AI Assistant** berjalan on-device (NLP) sehingga tidak membutuhkan internet dan tidak mengirim data apa pun; teks SRS FR-41/§2.4 E yang menyebut layanan internet perlu disesuaikan.
 - **Pemulihan kata sandi** dengan kode 6 digit membutuhkan Cloud Functions yang di-deploy (paket Blaze) dan akun email pengirim (lihat [`docs/REVISI_SRS.md`](docs/REVISI_SRS.md)). Tanpa itu aplikasi memakai tautan pemulihan Firebase.
 - **Validasi sensor** memakai aturan dari literatur (EPIRICE, IRRI), belum dikalibrasi dengan data lahan sendiri. Rata-rata 24 jam baru dipakai bila riwayat sensor ≥ 12 jam; bila kurang, dipakai bacaan saat ini.
@@ -137,8 +140,12 @@ agrolens_v1/
 ├── firmware/
 │   └── agrolens_esp32/     # Firmware ESP32: baca sensor, OLED, kirim ke Firebase (lihat README di dalamnya)
 ├── firebase.json
-├── docs/                   # firebase.md, panduan struktur proyek, screenshot
-├── test/                   # Unit test (ml/: deteksi, model_info, plant_health, preprocess, scan_validator)
+├── docs/                   # REVISI_SRS, SCAN_AR, UNITY_SCAN_AR, evaluasi_model, firebase, nlp, screenshot
+├── functions/              # Cloud Functions: kode 6 digit pemulihan kata sandi
+├── test/                   # Unit dan widget test (ML, validasi sensor, NLP, Scan, Riwayat, kata sandi, lahan)
+├── tools/                  # Skrip pendukung (pelatihan NLP, uji gerbang kotak deteksi)
+├── unity/
+│   └── Agrolens_AR_PTC/    # Proyek Unity tampilan Scan AR (Assets/AgroLens: skrip, editor, scene)
 └── lib/
     ├── main.dart           # Entry point, inisialisasi Firebase, routing awal
     ├── cloud.dart          # Firebase: sensor, data pengguna, pesan error Auth
