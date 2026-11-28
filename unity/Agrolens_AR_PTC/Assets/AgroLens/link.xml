@@ -1,0 +1,7 @@
+<!-- Dipertahankan saat Managed Stripping (Medium) pada build Android:
+     - FlutterEmbed.Runtime: SendToFlutter.Send dicari AgroBridge lewat reflection, jadi tidak terlihat dipakai;
+     - AgroLens.AR: kelas pesan JSON (JsonUtility) dan komponen yang dibuat lewat kode. -->
+<linker>
+  <assembly fullname="FlutterEmbed.Runtime" preserve="all" />
+  <assembly fullname="AgroLens.AR" preserve="all" />
+</linker>
