@@ -22,7 +22,7 @@ Alur sistem: **Kamera + Sensor → Analisis → Penilaian Kesehatan → Visualis
 | Monitoring sensor IoT dari Firebase | ✅ Data ESP32 tampil di aplikasi (live/offline, grafik riwayat) |
 | Firmware ESP32 (`firmware/agrolens_esp32`) | ✅ Diuji pada alat: data terkirim ke `devices/agrolens-01`. Kalibrasi pH perlu dicek ulang |
 | Augmented Reality berbasis ARCore | ✅ Mode **Scan AR**: label hasil menempel pada tanaman lewat Anchor ARCore (FR-33 – FR-36). HP tanpa ARCore memakai Scan 2D |
-| Tampilan Scan AR versi Unity | 🟡 Proyek Unity ([`unity/Agrolens_AR_PTC`](unity/Agrolens_AR_PTC), AR Foundation + ARCore) selesai dan berjalan dalam mode demo: HUD pindai, label 3D, lembar detail, kemungkinan penyakit lain ([`docs/UNITY_SCAN_AR.md`](docs/UNITY_SCAN_AR.md)). Belum disematkan ke APK; tombol **AR** masih membuka Scan AR native |
+| Tampilan Scan AR versi Unity | 🟡 Proyek Unity ([`unity/Agrolens_AR_PTC`](unity/Agrolens_AR_PTC), AR Foundation + ARCore) selesai dan berjalan dalam mode demo: HUD pindai, label 3D, lembar detail, kemungkinan penyakit lain ([`docs/UNITY_SCAN_AR.md`](docs/UNITY_SCAN_AR.md)). Disematkan ke aplikasi lewat `flutter_embed_unity`: tombol **AR** membuka tampilan Unity bila `android/unityLibrary` ikut dibuild, dan Scan AR native bila tidak |
 | AI Assistant (Ask AgroLens) | ✅ NLP on-device (Naive Bayes + pipeline Bahasa Indonesia, [`docs/nlp.md`](docs/nlp.md)); berjalan tanpa internet |
 | Pemulihan kata sandi dengan kode 6 digit (FR-05 s.d. FR-08) | ✅ Cloud Functions [`functions/`](functions/) + halaman Verifikasi Kode & Kata Sandi Baru. Bila fungsi belum di-deploy, aplikasi menawarkan tautan pemulihan Firebase sebagai cadangan |
 | Data Lahan (ERD entitas Lahan) | ✅ Akun → Data Lahan; dipakai di Utama, Monitor, dan pengingat jadwal panen |
@@ -91,7 +91,7 @@ Kelas yang dikenali: **Blast, Blight (hawar daun bakteri), Brown Spot, Tungro, d
 **Augmented Reality**
 - Google ARCore 1.45 (mode *AR Optional*: aplikasi tetap bisa dipasang di HP tanpa ARCore).
 - Kode native Kotlin ([`android/.../ar/`](android/app/src/main/kotlin/com/kelompok404/agrolens/ar)) ditampilkan di Flutter sebagai *platform view*; gambar kamera ARCore dianalisis oleh model yang sama dengan Scan 2D.
-- Tampilan Scan AR versi Unity 2022.3 (AR Foundation 5.2, ARCore, URP) di [`unity/Agrolens_AR_PTC`](unity/Agrolens_AR_PTC). Unity hanya menampilkan hasil; diagnosis tetap dibuat Flutter. Rencana penyematan ke aplikasi memakai paket [`flutter_embed_unity`](https://pub.dev/packages/flutter_embed_unity).
+- Tampilan Scan AR versi Unity 2022.3 (AR Foundation 5.2, ARCore, URP) di [`unity/Agrolens_AR_PTC`](unity/Agrolens_AR_PTC). Unity hanya menampilkan hasil; diagnosis tetap dibuat Flutter. Disematkan ke aplikasi dengan paket [`flutter_embed_unity`](https://pub.dev/packages/flutter_embed_unity) ([`lib/features/ar/unity_scan_page.dart`](lib/features/ar/unity_scan_page.dart)).
 
 ---
 
@@ -109,7 +109,7 @@ Setiap sumber data dipisah lewat *interface* di [`lib/data.dart`](lib/data.dart)
 | `ChatService` | `NlpChatService`: NLP di perangkat (Naive Bayes + pipeline Bahasa Indonesia), konteks dari hasil scan dan data sensor | Berjalan tanpa internet; teks FR-41 di SRS perlu disesuaikan |
 | Autentikasi | Android: Firebase Authentication (email/kata sandi dan Google). Web: akun lokal dengan *hash* kata sandi | Login Google memerlukan SHA-1 terdaftar di Firebase |
 | Data pengguna | Android: profil, riwayat, notifikasi, dan chat disinkronkan ke `users/{uid}`, dengan cache lokal untuk offline | Citra frame hanya disimpan di memori selama aplikasi berjalan, tidak dikirim ke cloud |
-| Augmented Reality | Scan 2D: overlay di atas `CameraPreview`. Scan AR: `ArScanView` (Kotlin, ARCore) + `ArScanPage` ([`lib/features/ar`](lib/features/ar)); label digambar Flutter di posisi Anchor yang diproyeksikan ARCore ±30 kali/detik | Di mode AR model berjalan di CPU biasa (TFLite bawaan), karena delegate GPU macet saat GPU dipakai ARCore dan XNNPack membuat aplikasi tertutup di HP uji; jumlah thread tercepat (4, 2, atau 1) diukur lalu disimpan |
+| Augmented Reality | Scan 2D: overlay di atas `CameraPreview`. Scan AR: tampilan Unity (`UnityScanPage` + `unity/Agrolens_AR_PTC`, label 3D digambar Unity) bila `android/unityLibrary` ikut dibuild; bila tidak, `ArScanView` (Kotlin, ARCore) + `ArScanPage` ([`lib/features/ar`](lib/features/ar)) dengan label digambar Flutter di posisi Anchor yang diproyeksikan ARCore ±30 kali/detik | Di mode AR model berjalan di CPU biasa (TFLite bawaan), karena delegate GPU macet saat GPU dipakai ARCore dan XNNPack membuat aplikasi tertutup di HP uji; jumlah thread tercepat (4, 2, atau 1) diukur lalu disimpan |
 
 Panduan struktur data, aturan keamanan, akun ESP32, dan cara uji tanpa ESP32 ada di [`docs/firebase.md`](docs/firebase.md).
 
@@ -118,7 +118,7 @@ Panduan struktur data, aturan keamanan, akun ESP32, dan cara uji tanpa ESP32 ada
 ## Batasan Saat Ini
 
 - **Scan AR** lebih lambat daripada Scan 2D (uji HP: ±1–2 frame/detik, karena model berbagi CPU dengan ARCore), sehingga label baru menempel setelah HP ditahan beberapa detik. Gambar yang dianalisis berukuran 640×480 (gambar CPU ARCore). Cara kerja dan panduan uji ada di [`docs/SCAN_AR.md`](docs/SCAN_AR.md).
-- **Scan AR versi Unity** belum ikut APK. Untuk menyematkannya perlu modul *Android Build Support* di Unity Hub, paket Unity `flutter_embed_unity`, dan ekspor ke `android/unityLibrary` (langkahnya di [`docs/UNITY_SCAN_AR.md`](docs/UNITY_SCAN_AR.md)).
+- **Scan AR versi Unity** membutuhkan folder `android/unityLibrary` (hasil ekspor Unity, ±565 MB) yang tidak disimpan di git. Setelah clone, ekspor ulang dari Unity (menu **AgroLens → Ekspor ke Flutter (Android)**, langkahnya di [`docs/UNITY_SCAN_AR.md`](docs/UNITY_SCAN_AR.md)); tanpa folder itu tombol AR memakai Scan AR native. Build pertama lebih lama karena kode IL2CPP Unity dikompilasi.
 - **AI Assistant** berjalan on-device (NLP) sehingga tidak membutuhkan internet dan tidak mengirim data apa pun; teks SRS FR-41/§2.4 E yang menyebut layanan internet perlu disesuaikan.
 - **Pemulihan kata sandi** dengan kode 6 digit membutuhkan Cloud Functions yang di-deploy (paket Blaze) dan akun email pengirim (lihat [`docs/REVISI_SRS.md`](docs/REVISI_SRS.md)). Tanpa itu aplikasi memakai tautan pemulihan Firebase.
 - **Validasi sensor** memakai aturan dari literatur (EPIRICE, IRRI), belum dikalibrasi dengan data lahan sendiri. Rata-rata 24 jam baru dipakai bila riwayat sensor ≥ 12 jam; bila kurang, dipakai bacaan saat ini.
@@ -154,7 +154,8 @@ agrolens_v1/
     ├── state.dart          # AppState: akun, riwayat, notifikasi, perangkat, persistensi lokal
     ├── ml/                 # Modul ML: deteksi, preprocessing, Plant Health Model, validator, worker isolate
     ├── features/
-    │   ├── ar/             # Scan AR: halaman AR, kanal ke ARCore (Kotlin di android/.../ar)
+    │   ├── ar/             # Scan AR: halaman Unity (unity_scan_page), protokol pesan Unity,
+    │   │                   # Scan AR native + kanal ke ARCore (Kotlin di android/.../ar)
     │   └── scan_live/      # Sesi scan real-time, jembatan ML-aplikasi, riwayat scan,
     │                       # halaman uji model (self-test) dan benchmark runtime
     └── screens/
