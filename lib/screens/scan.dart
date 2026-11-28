@@ -7,11 +7,13 @@ import '../features/ar/ar_scan_page.dart';
 import '../features/scan_live/app_bridge.dart';
 import '../features/scan_live/camera_frame.dart';
 import '../features/scan_live/detection_painter.dart';
+import '../features/scan_live/scan_detail_sheet.dart';
 import '../features/scan_live/scan_attempt.dart';
 import '../features/scan_live/scan_session.dart';
 import '../ml/detection.dart';
 import '../ml/plant_health_model.dart';
 import '../ml/scan_validator.dart';
+import '../ml/sensor_validation.dart';
 import '../ml/frame_input.dart';
 import '../state.dart';
 import 'chat.dart';
@@ -118,6 +120,7 @@ class _ScanPageState extends State<ScanPage> {
 
   Future<void> _start() async {
     _ml.resetValidation();
+    _advice = const [];
     _cancelTimers();
     setState(() {
       stage = _Stage.scanning;
@@ -316,10 +319,15 @@ class _ScanPageState extends State<ScanPage> {
     return out;
   }
 
+  /// Saran tindakan hasil tervalidasi: dari Plant Health Model lalu dari validasi sensor.
+  List<String> _advice = const [];
+
   /// Hasil ML per frame -> ScanResult untuk tampilan (judul, skor, catatan, kotak deteksi).
-  ScanResult? _fromHealth(PlantHealthResult? h, List<Detection> dets) {
+  /// [check] = validasi sensor IoT (hanya untuk hasil tervalidasi).
+  ScanResult? _fromHealth(PlantHealthResult? h, List<Detection> dets, {SensorValidation? check}) {
     if (h == null) return null;
     final d = describeHealth(h, cfg: _ml.config);
+    if (check != null) _advice = combinedAdvice(d.recommendations, check);
     final note = [d.subtitle, ...d.notes].join('. ');
     return ScanResult(healthScoreOf(h), _maturity, h.status == 'terindikasi', note,
         conf: (h.score * 100).round().clamp(0, 100),
@@ -327,9 +335,10 @@ class _ScanPageState extends State<ScanPage> {
         title: d.title,
         label: h.label,
         level: h.level,
-        advice: d.recommendations.join(' '),
+        advice: (check == null ? d.recommendations : _advice).join(' '),
         phmStatus: h.status,
-        detections: dets);
+        detections: dets,
+        check: check);
   }
 
   void _onMlUpdate() {
@@ -356,7 +365,8 @@ class _ScanPageState extends State<ScanPage> {
       return;
     }
     _cancelTimers();
-    final r = _fromHealth(h, dets)!;
+    // Kamera (Plant Health Model) mendiagnosis, sensor IoT memvalidasi dan mencari penyebab daun menguning.
+    final r = _fromHealth(h, dets, check: sensorCheckFor(h, _maturity))!;
     setState(() {
       result = r;
       stage = _Stage.result;
@@ -421,6 +431,17 @@ class _ScanPageState extends State<ScanPage> {
 
   /// Ask AgroLens: halaman percakapan penuh dengan konteks hasil scan (SRS 4.6 no. 6); satu percakapan per sesi scan.
   void _ask(ScanResult r) => Navigator.push(context, MaterialPageRoute(builder: (_) => ChatPage(ctx: r, thread: thread, onThread: (t) => thread = t)));
+
+  void _detail(ScanResult r) => showScanDetail(
+        context,
+        title: r.label == 'Healthy' ? 'Padi Sehat' : (kNamaPenyakit[r.label] ?? r.headline),
+        status: r.phmStatus ?? 'tidak_pasti',
+        conf: r.conf,
+        level: r.level,
+        advice: _advice.isNotEmpty ? _advice : [if (r.advice != null) r.advice!],
+        check: r.check,
+        color: kWarnaKelas[r.label] ?? kGreen,
+      );
 
   void _rescan() {
     if (stage == _Stage.result && camChecked) _start();
@@ -699,10 +720,25 @@ class _ScanPageState extends State<ScanPage> {
                 Text('Objek padi tervalidasi dalam ${(_attempt!.detectionTime!.inMilliseconds / 1000).toStringAsFixed(1).replaceAll('.', ',')} detik (batas ${_attempt!.limit.inSeconds} detik)',
                     style: const TextStyle(color: kGreen, fontSize: 12, fontWeight: FontWeight.w700)),
               ],
+              if (r.check case final c?) ...[
+                const SizedBox(height: 8),
+                VerdictPill(c),
+                const SizedBox(height: 4),
+                Text(c.summary, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5)),
+              ],
               if (r.advice != null && r.advice!.isNotEmpty) ...[
                 const SizedBox(height: 6),
-                Text('Saran: ${r.advice}', maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
-                const SizedBox(height: 4),
+                Text('Saran: ${_advice.isNotEmpty ? _advice.first : r.advice}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+                if (r.phmStatus != null)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () => _detail(r),
+                      style: TextButton.styleFrom(padding: EdgeInsets.zero, foregroundColor: kGreen),
+                      icon: const Icon(Icons.fact_check_outlined, size: 18),
+                      label: const Text('Lihat validasi sensor & semua saran', style: TextStyle(fontWeight: FontWeight.w800)),
+                    ),
+                  ),
                 const Text('Tersimpan otomatis ke Riwayat', style: TextStyle(color: kGreen, fontSize: 12, fontWeight: FontWeight.w700)),
               ],
               const SizedBox(height: 12),

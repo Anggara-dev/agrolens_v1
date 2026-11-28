@@ -7,6 +7,7 @@ import 'cloud.dart';
 import 'data.dart';
 import 'land.dart';
 import 'ml/detection.dart';
+import 'ml/sensor_validation.dart' show SensorValidation;
 import 'sync_diff.dart';
 
 const _mon = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -36,12 +37,13 @@ class ScanRecord {
   final List<Detection> dets; // kotak deteksi YOLO (0..1), untuk digambar di atas gambar riwayat
   final DateTime? sensorAt; // waktu pembacaan data sensor yang dipakai (FR-32, NFR-19)
   final String? source; // 'ar' = dari Scan AR (FR-33); null = Scan 2D
+  final SensorValidation? check; // validasi sensor IoT terhadap hasil kamera
   bool get fromAr => source == 'ar';
   const ScanRecord({
     required this.time, required this.title, required this.status, required this.note,
     required this.score, required this.maturity, required this.pest,
     this.spot = 88, this.temp = 28, this.hum = 74, this.ph = 6.4, this.soil = 62, this.started, this.model = modelVersion,
-    this.label, this.advice, this.conf, this.level, this.dets = const [], this.sensorAt, this.source,
+    this.label, this.advice, this.conf, this.level, this.dets = const [], this.sensorAt, this.source, this.check,
   });
   double? get validSec => started == null ? null : time.difference(started!).inMilliseconds / 1000;
   Map<String, dynamic> toJson() => {
@@ -52,6 +54,7 @@ class ScanRecord {
         if (level != null) 'level': level,
         if (sensorAt != null) 'st': sensorAt!.toIso8601String(),
         if (source != null) 'src': source,
+        if (check != null) 'chk': check!.toJson(),
         if (dets.isNotEmpty) 'dets': [for (final d in dets) {'l': d.label, 'c': d.conf, 'b': [d.x1, d.y1, d.x2, d.y2]}],
       };
   factory ScanRecord.fromJson(Map<String, dynamic> j) => ScanRecord(
@@ -61,7 +64,8 @@ class ScanRecord {
         label: j['label'] as String?, advice: j['advice'] as String?,
         conf: (j['conf'] as num?)?.toInt(), level: j['level'] as String?, dets: _decDets(j['dets']),
         sensorAt: j['st'] is String ? DateTime.tryParse(j['st'] as String) : null,
-        source: j['src'] as String?);
+        source: j['src'] as String?,
+        check: SensorValidation.fromJson(j['chk']));
 
   static List<Detection> _decDets(Object? raw) {
     if (raw is! List) return const [];
@@ -598,7 +602,7 @@ class AppState extends ChangeNotifier {
       'sehat' => r.health >= 90 ? 'baik' : 'normal',
       _ => r.pest ? 'gangguan' : (r.health >= 90 ? 'baik' : (r.health >= 80 ? 'normal' : 'pantau')),
     };
-    final rec = ScanRecord(time: DateTime.now(), started: started, title: r.title ?? 'Scan padi – ${r.phase.toLowerCase()}', status: status, note: r.note, score: r.health, maturity: r.maturity, spot: r.spot, pest: r.pest, temp: s.temp, hum: s.hum, ph: s.ph, soil: s.soil, label: r.label, advice: r.advice, conf: r.conf, level: r.level, dets: r.detections, model: model ?? activeModelVersion, sensorAt: sensorTime.value, source: source);
+    final rec = ScanRecord(time: DateTime.now(), started: started, title: r.title ?? 'Scan padi – ${r.phase.toLowerCase()}', status: status, note: r.note, score: r.health, maturity: r.maturity, spot: r.spot, pest: r.pest, temp: s.temp, hum: s.hum, ph: s.ph, soil: s.soil, label: r.label, advice: r.advice, conf: r.conf, level: r.level, dets: r.detections, model: model ?? activeModelVersion, sensorAt: sensorTime.value, source: source, check: r.check);
     update(() => records.insert(0, rec));
     if ((status == 'gangguan' || status == 'pantau') && notif['Peringatan hama'] != false) {
       notify('Kesehatan padi: Perlu Perhatian.', r.title ?? 'Lakukan Scan untuk cek visual', status == 'gangguan' ? 'alert' : 'warn', 'plant', action: 'scan');
@@ -701,6 +705,7 @@ void startSensors() {
       sensorTime.value = t;
       sensorLog.add(r);
       if (sensorLog.length > 40) sensorLog.removeAt(0);
+      addEnvReadings([r]);
       app.checkSensors(d);
       app.refresh();
     }, onError: _onSensorError))
@@ -716,7 +721,10 @@ void startSensors() {
     }, onError: (_) {}));
   // Riwayat digabung dengan data live (bukan hanya saat log kosong): data `latest` biasanya
   // sudah tiba lebih dulu, sehingga grafik dulu tertahan di satu titik.
-  sensorService.history().then((h) {
+  // Riwayat 24 jam (±1.440 bacaan) untuk validasi sensor; 40 terakhir untuk grafik Monitor.
+  sensorService.history(limit: kEnvHistoryLimit).then((all) {
+    addEnvReadings(all);
+    final h = all.length > 40 ? all.sublist(all.length - 40) : all;
     final known = {for (final r in sensorLog) r.$2};
     final add = h.where((r) => !known.contains(r.$2)).toList();
     if (add.isEmpty) return;

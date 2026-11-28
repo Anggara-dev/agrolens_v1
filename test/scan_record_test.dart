@@ -1,5 +1,6 @@
 // Riwayat pemeriksaan (FR-46, ERD Pemeriksaan): skor keyakinan, level, dan versi model ikut tersimpan.
 import 'package:agrolens_v1/data.dart';
+import 'package:agrolens_v1/ml/sensor_validation.dart';
 import 'package:agrolens_v1/state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -37,6 +38,22 @@ void main() {
     expect(ScanRecord.fromJson(j).fromAr, isTrue);
     final plain = ScanRecord(time: DateTime(2026, 11, 10, 8), title: 'Padi sehat', status: 'baik', note: '', score: 95, maturity: 50, pest: false);
     expect(plain.toJson().containsKey('src'), isFalse);
+  });
+
+  test('validasi sensor IoT tersimpan di riwayat dan terbaca kembali', () {
+    final v = validateWithSensors(
+      label: 'Blight',
+      status: 'terindikasi',
+      yellowPct: 10,
+      env: EnvSnapshot(temp: 27, hum: 92, soil: 60, ph: 6.2, time: DateTime(2026, 11, 25, 9)),
+    );
+    final r = ScanRecord(time: DateTime(2026, 11, 25, 9), title: 'Terindikasi Hawar', status: 'gangguan', note: '', score: 30, maturity: 40, pest: true, check: v);
+    final back = ScanRecord.fromJson(r.toJson());
+    expect(back.check?.verdict, 'didukung');
+    expect(back.check?.checks.length, v.checks.length);
+    final plain = ScanRecord(time: DateTime(2026, 11, 25, 9), title: 'Padi sehat', status: 'baik', note: '', score: 95, maturity: 50, pest: false);
+    expect(plain.toJson().containsKey('chk'), isFalse);
+    expect(ScanRecord.fromJson(plain.toJson()).check, isNull);
   });
 
   test('mode cadangan analisis warna dicatat terpisah dari model AI', () {

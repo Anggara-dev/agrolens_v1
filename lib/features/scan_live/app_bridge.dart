@@ -1,11 +1,39 @@
 // Jembatan antara modul ML (lib/ml, lib/features/scan_live) dan aplikasi AgroLens (data.dart, state.dart).
 import 'dart:typed_data';
 
-import '../../data.dart' show sensorNotifier, sensorTime;
+import '../../data.dart' show envLog, sensorNotifier, sensorTime;
 import '../../ml/detection.dart';
 import '../../ml/plant_health_model.dart';
 import '../../ml/sensor_reading.dart';
+import '../../ml/sensor_validation.dart';
 import '../../state.dart' show app;
+
+/// Data sensor saat ini + riwayat 24 jam untuk validasi sensor. null bila belum ada data sensor aktif.
+EnvSnapshot? currentEnv({DateTime? now}) {
+  final t = sensorTime.value;
+  final av = app.availableSensors;
+  if (t == null || av.isEmpty) return null;
+  final d = sensorNotifier.value;
+  final temp = av.contains('temp'), hum = av.contains('hum');
+  return EnvSnapshot(
+    temp: temp ? d.temp : null,
+    hum: hum ? d.hum : null,
+    ph: av.contains('ph') ? d.ph : null,
+    soil: av.contains('soil') ? d.soil : null,
+    time: t,
+    stale: (now ?? DateTime.now()).difference(t) > const PlantHealthConfig().sensorMaxAge,
+    history: [for (final (x, at) in envLog) EnvReading(at, temp ? x.temp : null, hum ? x.hum : null)],
+  );
+}
+
+/// Validasi sensor untuk hasil Plant Health Model. [yellowPct] = % piksel kuning dari analisis warna.
+SensorValidation sensorCheckFor(PlantHealthResult h, int yellowPct) => validateWithSensors(
+      label: h.label,
+      status: h.status,
+      yellowPct: yellowPct,
+      env: currentEnv(),
+      dap: app.land?.daysSincePlanting(DateTime.now()),
+    );
 
 /// Data sensor IoT milik aplikasi (Firebase) -> format input Plant Health Model.
 /// Hanya sensor yang aktif & pernah mengirim data yang ikut dinilai (app.availableSensors).

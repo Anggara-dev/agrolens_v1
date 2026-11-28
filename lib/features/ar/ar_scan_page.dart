@@ -3,6 +3,7 @@
 // (YOLO + CNN + Plant Health Model). Setelah hasil stabil ±1,5 detik, label ditempel ke Anchor ARCore
 // di tanaman, sehingga tetap berada di tanaman walau HP digeser (FR-35).
 // AR hanya media visualisasi; diagnosis tetap dari Computer Vision (FR-36).
+// Label menampilkan saran tindakan pertama dan hasil validasi sensor IoT; diketuk -> lembar detail lengkap.
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -19,10 +20,12 @@ import '../../ml/frame_input.dart';
 import '../../ml/frame_preprocess.dart';
 import '../../ml/plant_health_model.dart';
 import '../../ml/scan_validator.dart';
+import '../../ml/sensor_validation.dart';
 import '../../screens/scan.dart';
 import '../../state.dart' show app;
 import '../scan_live/app_bridge.dart';
 import '../scan_live/detection_painter.dart';
+import '../scan_live/scan_detail_sheet.dart';
 import '../scan_live/scan_session.dart';
 import 'ar_channel.dart';
 
@@ -34,7 +37,11 @@ class _ArLabel {
   final double score;
   final Color color;
   final String method; // cara Anchor dipasang: depth | plane | point | instant
-  const _ArLabel(this.title, this.status, this.score, this.color, this.method);
+  final String? level; // keyakinan: tinggi | sedang | rendah
+  final List<String> advice; // saran tindakan (Plant Health Model + validasi sensor)
+  final SensorValidation? check; // validasi sensor IoT
+  const _ArLabel(this.title, this.status, this.score, this.color, this.method, {this.level, this.advice = const [], this.check});
+  _ArLabel withMethod(String m) => _ArLabel(title, status, score, color, m, level: level, advice: advice, check: check);
 }
 
 class ArScanPage extends StatefulWidget {
@@ -334,7 +341,8 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
     final (d, th) = _parseKey(best.key);
     if (best.key != _key(_ml.backend, _ml.backendThreads)) unawaited(_ml.switchDelegate(d, threads: th));
     final all = [
-      for (final e in _measured.entries) '${_engineLabel(_parseKey(e.key).$1, _parseKey(e.key).$2)} ${e.value.isFinite ? '${e.value.round()} ms' : 'gagal'}',
+      for (final e in _measured.entries)
+        '${_engineLabel(_parseKey(e.key).$1, _parseKey(e.key).$2)} ${e.value.isFinite ? '${e.value.round()} ms' : 'gagal'}',
     ];
     _engineNote = 'Tercepat: ${_engineLabel(d, th)}${all.length > 1 ? ' (YOLO: ${all.join(', ')})' : ' (YOLO ±${best.value.round()} ms)'}';
     unawaited(SharedPreferences.getInstance().then((p) => p.setString(_prefKey, best.key)).catchError((_) => false));
@@ -367,13 +375,32 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
       final objs = dets.where((d) => !isSceneBox(d)).toList()..sort((a, b) => b.conf.compareTo(a.conf));
       final u = objs.isEmpty ? 0.5 : (objs.first.x1 + objs.first.x2) / 2;
       final v = objs.isEmpty ? 0.5 : (objs.first.y1 + objs.first.y2) / 2;
+
+      // Gambar frame + kematangan dari analisis warna (persentase daun menguning), sama seperti Scan 2D.
+      ({Uint8List rgba, int width, int height})? p;
+      try {
+        p = frame.previewRgba(width: 240);
+      } catch (_) {}
+      var maturity = 50;
+      if (p != null) {
+        try {
+          maturity = scanService.analyzeFrame(p.rgba).maturity;
+        } catch (_) {}
+      }
+      // Kamera mendiagnosis, sensor IoT memvalidasi dan mencari penyebab daun menguning.
+      final check = sensorCheckFor(h, maturity);
+      final advice = combinedAdvice(describeHealth(h, cfg: _ml.config).recommendations, check);
       final label = _ArLabel(
         h.label == 'Healthy' ? 'Padi Sehat' : (kNamaPenyakit[h.label] ?? describeHealth(h).title),
         h.status,
         h.score,
         kWarnaKelas[h.label] ?? Colors.white,
         '',
+        level: h.level,
+        advice: advice,
+        check: check,
       );
+      Future<void> save(String key) => _saveToHistory(key, h, ev, dets, p, maturity, check, advice);
 
       // Label yang sudah ada di dekat titik target (di layar)?
       final target = (await ArChannel.mapBoxes([
@@ -390,10 +417,10 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
       if (near != null) {
         final old = _labels[near]!;
         setState(() {
-          _labels[near!] = _ArLabel(label.title, label.status, label.score, label.color, old.method);
+          _labels[near!] = label.withMethod(old.method);
           _placeInfo = 'Label diperbarui';
         });
-        await _saveToHistory(near, h, ev, dets, frame);
+        await save(near);
         return;
       }
 
@@ -406,10 +433,10 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
         if (r.ok && m != null) {
           // Titik 3D sama dengan label yang sudah ada (tanaman yang sama): perbarui label itu saja.
           final old = _labels[m];
-          _labels[m] = _ArLabel(label.title, label.status, label.score, label.color, old?.method ?? r.method ?? '');
+          _labels[m] = label.withMethod(old?.method ?? r.method ?? '');
           _placeInfo = 'Label diperbarui';
         } else if (r.ok) {
-          _labels[id] = _ArLabel(label.title, label.status, label.score, label.color, r.method ?? '');
+          _labels[id] = label.withMethod(r.method ?? '');
           if (_labels.length > 6) _labels.remove(_labels.keys.first);
           _placeInfo = 'Label ditempel (${_methodText(r.method)}, ±${(r.distance ?? 0).toStringAsFixed(2)} m)';
         } else {
@@ -420,7 +447,7 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
         }
       });
       // Diagnosis tetap sah walau label gagal menempel (AR hanya visualisasi), jadi tetap disimpan.
-      await _saveToHistory(key, h, ev, dets, frame);
+      await save(key);
     } catch (e) {
       if (mounted) setState(() => _placeInfo = 'Gagal menempel label: $e');
     } finally {
@@ -431,22 +458,21 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
 
   /// Simpan hasil tervalidasi ke Riwayat, sama seperti Scan 2D (gambar frame + kotak deteksi + data sensor),
   /// ditandai sumber 'ar'. Mengembalikan true bila tersimpan.
-  Future<bool> _saveToHistory(String key, PlantHealthResult h, ValidationEvent ev, List<Detection> dets, FrameInput frame) async {
+  Future<bool> _saveToHistory(
+    String key,
+    PlantHealthResult h,
+    ValidationEvent ev,
+    List<Detection> dets,
+    ({Uint8List rgba, int width, int height})? p,
+    int maturity,
+    SensorValidation check,
+    List<String> advice,
+  ) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     final prev = _saved[key];
     if (prev != null && prev.$1 == h.label && now - prev.$2 < _resaveMs) return false;
     _saved[key] = (h.label, now);
 
-    ({Uint8List rgba, int width, int height})? p;
-    try {
-      p = frame.previewRgba(width: 240);
-    } catch (_) {}
-    var maturity = 50; // kematangan dari analisis warna, sama seperti Scan 2D (model ML tidak menilai kematangan)
-    if (p != null) {
-      try {
-        maturity = scanService.analyzeFrame(p.rgba).maturity;
-      } catch (_) {}
-    }
     final d = describeHealth(h, cfg: _ml.config);
     final r = ScanResult(
       healthScoreOf(h),
@@ -458,9 +484,10 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
       title: d.title,
       label: h.label,
       level: h.level,
-      advice: d.recommendations.join(' '),
+      advice: advice.join(' '),
       phmStatus: h.status,
       detections: dets,
+      check: check,
     );
     final rec = app.addScan(r, DateTime.fromMillisecondsSinceEpoch(ev.startMs), source: 'ar');
     if (p != null) {
@@ -552,13 +579,29 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
                 // Titik Anchor = pusat cincin di dasar label (setengah tinggi cincin di bawah dasar widget).
                 child: Transform.translate(
                   offset: const Offset(0, _AnchorLabel.ringH / 2),
-                  child: _AnchorLabel(_labels[a.id]!, a, scale: _scaleFor(a), glass: _glass, compact: compact),
+                  // Diketuk -> lembar detail: validasi sensor, penyebab daun menguning, dan semua saran.
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _openDetail(_labels[a.id]!),
+                    child: _AnchorLabel(_labels[a.id]!, a, scale: _scaleFor(a), glass: _glass, compact: compact),
+                  ),
                 ),
               ),
             ),
         ],
       );
     },
+  );
+
+  void _openDetail(_ArLabel l) => showScanDetail(
+    context,
+    title: l.title,
+    status: l.status,
+    conf: (l.score * 100).round().clamp(0, 100),
+    level: l.level,
+    advice: l.advice,
+    check: l.check,
+    color: l.color,
   );
 
   static double _scaleFor(ArAnchorPos a) => (0.7 / math.max(a.distance, 0.1)).clamp(0.7, 1.15);
@@ -572,8 +615,8 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
     final out = <(ArAnchorPos, bool)>[];
     for (final a in cand) {
       final s = _scaleFor(a), p = Offset(a.x * sx, a.y * sy);
-      // perkiraan area kartu penuh di atas titik Anchor (lebar ±224, tinggi ±90)
-      final r = Rect.fromLTRB(p.dx - 112 * s, p.dy - 125 * s, p.dx + 112 * s, p.dy - 35 * s);
+      // perkiraan area kartu penuh di atas titik Anchor (lebar ±232, tinggi ±130 dengan saran + validasi sensor)
+      final r = Rect.fromLTRB(p.dx - 116 * s, p.dy - 170 * s, p.dx + 116 * s, p.dy - 35 * s);
       final clash = full.any((f) => f.overlaps(r));
       if (!clash) full.add(r);
       out.add((a, clash));
@@ -684,7 +727,10 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
             child: LinearProgressIndicator(value: _ml.validationProgress(), minHeight: 6, backgroundColor: Colors.black12),
           ),
           const SizedBox(height: 6),
-          Text(_placeInfo ?? 'Tahan HP ±1,5 detik pada tanaman sampai label menempel.', style: const TextStyle(fontSize: 12.5, color: Colors.black87)),
+          Text(
+            _placeInfo ?? 'Tahan HP ±1,5 detik pada tanaman sampai label menempel.',
+            style: const TextStyle(fontSize: 12.5, color: Colors.black87),
+          ),
           if (_error != null) Text('ARCore: $_error', style: const TextStyle(fontSize: 12, color: Colors.red)),
           const SizedBox(height: 4),
           Text(
@@ -902,8 +948,10 @@ class _AnchorLabel extends StatelessWidget {
     final shadow = glass ? const [Shadow(color: Colors.black54, blurRadius: 6)] : null;
     final onChip = label.color.computeLuminance() > 0.5 ? Colors.black : Colors.white;
     final pct = (label.score * 100).round();
+    final tip = label.advice.isEmpty ? null : label.advice.first;
+    final chk = label.check;
     return Container(
-      width: 212,
+      width: 224,
       padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(r),
@@ -914,76 +962,126 @@ class _AnchorLabel extends StatelessWidget {
         ),
         border: Border.all(color: glass ? Colors.white.withValues(alpha: 0.85) : Colors.white, width: glass ? 1.6 : 1.2),
       ),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Cincin keyakinan model (skor Plant Health Model)
-          SizedBox(
-            width: 44,
-            height: 44,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                CircularProgressIndicator(
-                  value: label.score.clamp(0, 1),
-                  strokeWidth: 4.5,
-                  color: label.color,
-                  backgroundColor: (glass ? Colors.white : label.color).withValues(alpha: 0.22),
-                  strokeCap: StrokeCap.round,
-                ),
-                Center(
-                  child: Text(
-                    '$pct%',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: fg, shadows: shadow),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5, color: fg, shadows: shadow),
-                ),
-                const SizedBox(height: 4),
-                Row(
+          Row(
+            children: [
+              // Cincin keyakinan model (skor Plant Health Model)
+              SizedBox(
+                width: 44,
+                height: 44,
+                child: Stack(
+                  fit: StackFit.expand,
                   children: [
-                    Flexible(
-                      child: Container(
-                        padding: const EdgeInsets.fromLTRB(5, 2, 7, 2),
-                        decoration: BoxDecoration(color: label.color, borderRadius: BorderRadius.circular(8)),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(status.$2, size: 12, color: onChip),
-                            const SizedBox(width: 3),
-                            Flexible(
-                              child: Text(
-                                status.$1,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: onChip),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                    CircularProgressIndicator(
+                      value: label.score.clamp(0, 1),
+                      strokeWidth: 4.5,
+                      color: label.color,
+                      backgroundColor: (glass ? Colors.white : label.color).withValues(alpha: 0.22),
+                      strokeCap: StrokeCap.round,
                     ),
-                    const SizedBox(width: 6),
-                    Text(
-                      '${pos.distance.toStringAsFixed(1)} m',
-                      style: TextStyle(fontSize: 11, color: sub, shadows: shadow),
+                    Center(
+                      child: Text(
+                        '$pct%',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: fg, shadows: shadow),
+                      ),
                     ),
                   ],
                 ),
-              ],
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5, color: fg, shadows: shadow),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.fromLTRB(5, 2, 7, 2),
+                            decoration: BoxDecoration(color: label.color, borderRadius: BorderRadius.circular(8)),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(status.$2, size: 12, color: onChip),
+                                const SizedBox(width: 3),
+                                Flexible(
+                                  child: Text(
+                                    status.$1,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: onChip),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          '${pos.distance.toStringAsFixed(1)} m',
+                          style: TextStyle(fontSize: 11, color: sub, shadows: shadow),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (tip != null) ...[
+            const SizedBox(height: 7),
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: 'Saran: ',
+                    style: TextStyle(fontWeight: FontWeight.w800, color: fg),
+                  ),
+                  TextSpan(text: tip),
+                ],
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11.5, height: 1.25, color: fg, shadows: shadow),
             ),
+          ],
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              if (chk != null) ...[
+                Icon(verdictStyle(chk.verdict).$3, size: 13, color: glass ? Colors.white : verdictStyle(chk.verdict).$2, shadows: shadow),
+                const SizedBox(width: 3),
+                Expanded(
+                  child: Text(
+                    chk.headline,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: glass ? Colors.white : verdictStyle(chk.verdict).$2,
+                      shadows: shadow,
+                    ),
+                  ),
+                ),
+              ] else
+                const Spacer(),
+              Text(
+                'Ketuk detail ›',
+                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: sub, shadows: shadow),
+              ),
+            ],
           ),
         ],
       ),
@@ -1058,8 +1156,10 @@ Widget arLabelPreview({
   double yaw = 0,
   bool glass = false,
   bool compact = false,
+  List<String> advice = const [],
+  SensorValidation? check,
 }) => _AnchorLabel(
-  _ArLabel(title, status, score, color, 'depth'),
+  _ArLabel(title, status, score, color, 'depth', advice: advice, check: check),
   ArAnchorPos('p', 0, 0, true, distance, 'TRACKING', yaw: yaw),
   scale: 1,
   glass: glass,

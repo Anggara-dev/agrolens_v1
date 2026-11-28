@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../data.dart';
 import '../features/scan_live/app_bridge.dart';
 import '../features/scan_live/detection_painter.dart';
+import '../features/scan_live/scan_detail_sheet.dart';
 import '../ml/plant_health_model.dart' show PlantHealthConfig;
 import '../state.dart';
 import 'common.dart';
@@ -102,6 +103,12 @@ class RecordCard extends StatelessWidget {
       if (r.sensorAt != null)
         Text('Data sensor dibaca ${fmtDate(r.sensorAt!)}, ${fmtTime(r.sensorAt!)}${r.time.difference(r.sensorAt!) > const PlantHealthConfig().sensorMaxAge ? ' · bukan data terkini' : ''}',
             style: const TextStyle(fontSize: 11, color: Colors.black54)),
+      if (r.check case final c?) ...[
+        _cap('VALIDASI SENSOR IoT'),
+        const SizedBox(height: 8),
+        SensorCheckView(c),
+        const SizedBox(height: 8),
+      ],
       Text('Diperiksa ${fmtDate(r.time)}, ${fmtTime(r.time)}${r.validSec == null ? "" : " · tervalidasi dalam ${r.validSec!.toStringAsFixed(1).replaceAll('.', ',')} detik"}${r.fromAr ? ' · Scan AR' : ''} · ${r.model}', style: const TextStyle(fontSize: 11, color: Colors.black45)),
       _cap('REKOMENDASI AI'),
       const SizedBox(height: 8),

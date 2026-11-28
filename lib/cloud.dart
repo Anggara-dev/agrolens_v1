@@ -95,9 +95,9 @@ class FirebaseSensorService extends SensorService {
   }
 
   @override
-  Future<List<SensorReading>> history() async {
+  Future<List<SensorReading>> history({int limit = 40}) async {
     try {
-      final snap = await _dev.child('history').orderByChild('ts').limitToLast(40).get().timeout(const Duration(seconds: 8));
+      final snap = await _dev.child('history').orderByChild('ts').limitToLast(limit).get().timeout(const Duration(seconds: 15));
       final m = plain(snap.value);
       final list = (m is Map ? m.values : (m is List ? m : const [])).map(parseReading).whereType<SensorReading>().toList();
       list.sort((a, b) => a.$2.compareTo(b.$2));

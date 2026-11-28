@@ -2,6 +2,7 @@
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'ml/detection.dart';
+import 'ml/sensor_validation.dart' show SensorValidation;
 
 int cl(num v, int lo, int hi) => v < lo ? lo : (v > hi ? hi : v.toInt());
 
@@ -65,8 +66,9 @@ class ScanResult {
   final String? phmStatus; // terindikasi | sehat | waspada | tidak_pasti
   final int? conf; // skor keyakinan Plant Health Model 0..100 (ERD Skor_Keyakinan)
   final List<Detection> detections; // kotak deteksi YOLO (koordinat 0..1)
+  final SensorValidation? check; // validasi sensor IoT terhadap hasil kamera (lib/ml/sensor_validation.dart)
   const ScanResult(this.health, this.maturity, this.pest, this.note,
-      {this.spot = 90, this.title, this.label, this.level, this.advice, this.phmStatus, this.conf, this.detections = const []});
+      {this.spot = 90, this.title, this.label, this.level, this.advice, this.phmStatus, this.conf, this.detections = const [], this.check});
   String get phase => maturity >= 85 ? 'Pemasakan' : (maturity >= 50 ? 'Pengisian bulir' : 'Vegetatif');
   String get harvest => maturity >= 85 ? 'Panen ±7-10 hari' : (maturity >= 50 ? 'Panen ±3-4 minggu' : 'Panen >1 bulan');
   String get headline => title ?? (maturity >= 85 ? 'Menjelang panen' : (maturity >= 50 ? 'Pengisian bulir' : 'Masa pertumbuhan'));
@@ -81,13 +83,13 @@ abstract class SensorService {
   /// Status koneksi perangkat IoT (FR-42).
   Stream<bool> online();
 
-  /// Riwayat pembacaan terakhir untuk grafik Monitoring (FR-11).
-  Future<List<SensorReading>> history() async => [];
+  /// Riwayat pembacaan terakhir (FR-11): grafik Monitoring dan rata-rata 24 jam untuk validasi sensor.
+  Future<List<SensorReading>> history({int limit = 40}) async => [];
 }
 
 abstract class ScanService {
   /// [rgba] = sampel piksel frame kamera (4 byte/piksel). null = tanpa kamera (simulasi).
-  ScanResult analyzeFrame(Uint8List? rgba); // TODO: ganti dengan model CNN/YOLO (TFLite)
+  ScanResult analyzeFrame(Uint8List? rgba); // mode cadangan (analisis warna); hasil model AI lewat ScanSession
 }
 
 abstract class ChatService {
@@ -238,3 +240,19 @@ final ValueNotifier<DateTime?> sensorTime = ValueNotifier(null);
 
 /// Riwayat pembacaan sensor sesi ini untuk grafik Monitoring (FR-11).
 final List<SensorReading> sensorLog = [];
+
+/// Riwayat sensor 24 jam terakhir untuk validasi sensor (rata-rata suhu & kelembapan, jam basah).
+/// ESP32 menyimpan riwayat tiap 60 detik, jadi 24 jam ±1.440 bacaan.
+final List<SensorReading> envLog = [];
+const kEnvLogWindow = Duration(hours: 24);
+const kEnvHistoryLimit = 1500;
+
+/// Menambah bacaan ke [envLog] (tanpa duplikat waktu), urut waktu, dan membuang yang lebih tua dari 24 jam.
+void addEnvReadings(Iterable<SensorReading> rs) {
+  final known = {for (final r in envLog) r.$2};
+  envLog.addAll(rs.where((r) => known.add(r.$2)));
+  if (envLog.isEmpty) return;
+  envLog.sort((a, b) => a.$2.compareTo(b.$2));
+  final from = envLog.last.$2.subtract(kEnvLogWindow);
+  envLog.removeWhere((r) => r.$2.isBefore(from));
+}
