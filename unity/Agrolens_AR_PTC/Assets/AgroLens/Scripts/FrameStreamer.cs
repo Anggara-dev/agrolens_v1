@@ -1,7 +1,10 @@
 // Mengirim gambar kamera ARCore ke Flutter untuk dianalisis model AgroLens (YOLO + MobileNetV3 + PHM).
-// Gambar CPU ARCore diperkecil (sisi terpanjang ±640 px), diputar tegak sesuai orientasi layar, lalu dikirim
-// sebagai JPEG base64. Frame berikutnya baru dikirim setelah Flutter membalas frame_result (tidak menumpuk).
+// Gambar CPU ARCore diperkecil (sisi terpanjang 416 px = ukuran input YOLO, lebih besar tidak menambah
+// ketelitian), diputar tegak sesuai orientasi layar, lalu dikirim sebagai JPEG base64. Frame berikutnya baru
+// dikirim setelah Flutter membalas frame_result (tidak menumpuk). Posisi kamera tiap frame dicatat agar
+// label ditempel memakai posisi kamera saat gambar itu diambil, bukan saat hasilnya tiba.
 using System;
+using System.Collections.Generic;
 using Unity.Collections;
 using UnityEngine;
 using UnityEngine.XR.ARFoundation;
@@ -13,10 +16,21 @@ namespace AgroLens.AR
     {
         public ARCameraManager cameraManager;
         [Tooltip("Jeda minimal antar-frame (detik)")] public float interval = 0.3f;
-        [Tooltip("Sisi terpanjang gambar yang dikirim (px)")] public int maxSide = 640;
+        [Tooltip("Jeda minimal antar-frame pada mode hemat (HP panas / memori menipis)")] public float ecoInterval = 0.75f;
+        [Tooltip("Sisi terpanjang gambar yang dikirim (px)")] public int maxSide = 416;
         [Range(40, 95)] public int jpegQuality = 80;
 
         public bool Streaming { get; set; } = true;
+
+        /// <summary>Mode hemat: frame dikirim lebih jarang.</summary>
+        public bool Eco { get; set; }
+
+        const int PoseHistory = 48;
+        readonly Dictionary<int, Pose> _poses = new Dictionary<int, Pose>();
+        readonly Queue<int> _poseOrder = new Queue<int>();
+
+        /// <summary>Posisi kamera saat frame [seq] diambil.</summary>
+        public bool TryGetPose(int seq, out Pose pose) => _poses.TryGetValue(seq, out pose);
 
         /// <summary>Rasio lebar/tinggi gambar tegak terakhir (untuk memetakan kotak deteksi ke layar).</summary>
         public float ImageAspect { get; private set; } = 3f / 4f;
@@ -54,7 +68,7 @@ namespace AgroLens.AR
             var bridge = AgroBridge.Instance;
             if (!Streaming || bridge == null || !bridge.Embedded) return;
             var now = Time.unscaledTime;
-            if (now - _lastSent < interval) return;
+            if (now - _lastSent < (Eco ? ecoInterval : interval)) return;
             if (_awaiting && now - _lastSent < 2f) return; // Flutter belum membalas; batas tunggu 2 detik
             if (!cameraManager.TryAcquireLatestCpuImage(out var image)) return;
 
@@ -90,6 +104,10 @@ namespace AgroLens.AR
 
                 var jpg = _tex.EncodeToJPG(jpegQuality);
                 _seq++;
+                var cam = cameraManager.transform;
+                _poses[_seq] = new Pose(cam.position, cam.rotation);
+                _poseOrder.Enqueue(_seq);
+                while (_poseOrder.Count > PoseHistory) _poses.Remove(_poseOrder.Dequeue());
                 _awaiting = true;
                 _lastSent = now;
                 bridge.Send(new FrameOutMsg

@@ -55,6 +55,7 @@ namespace AgroLens.AR.EditorTools
             var raycaster = originGo.AddComponent<ARRaycastManager>();
             originGo.AddComponent<ARAnchorManager>();
             originGo.AddComponent<ARPlaneManager>(); // bidang untuk raycast (tanpa visual)
+            var points = originGo.AddComponent<ARPointCloudManager>(); // titik fitur: kedalaman tanaman untuk label (tanpa visual)
 
             var light = new GameObject("Directional Light").AddComponent<Light>();
             light.type = LightType.Directional;
@@ -72,6 +73,8 @@ namespace AgroLens.AR.EditorTools
             var ctl = app.AddComponent<ScanController>();
             ctl.arCamera = cam;
             ctl.raycaster = raycaster;
+            ctl.pointClouds = points;
+            ctl.anchors = originGo.GetComponent<ARAnchorManager>();
             ctl.streamer = streamer;
 
             System.IO.Directory.CreateDirectory("Assets/AgroLens/Scenes");

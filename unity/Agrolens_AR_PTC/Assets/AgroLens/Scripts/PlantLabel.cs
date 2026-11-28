@@ -5,6 +5,7 @@ using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.XR.ARFoundation;
 
 namespace AgroLens.AR
 {
@@ -17,6 +18,9 @@ namespace AgroLens.AR
         public ResultMsg Result { get; private set; }
         public string Method { get; set; } = "";
         public float Distance { get; private set; }
+
+        /// <summary>Anchor ARCore tempat label diikat (null pada mode demo).</summary>
+        public ARAnchor Anchor { get; set; }
 
         /// <summary>Area kartu di layar (piksel), untuk mengatur label yang saling menutupi.</summary>
         public Rect ScreenRect { get; private set; }
@@ -33,7 +37,19 @@ namespace AgroLens.AR
         RectTransform _groundPulse, _groundRing;
         Image _groundPulseImg, _groundRingImg, _groundDot;
         float _born, _lastDistText, _compactT;
-        bool _compact;
+        bool _compact, _hidden;
+
+        /// <summary>Kartu disembunyikan (tertutup label lain); cincin di tanaman tetap tampil.</summary>
+        public bool Hidden
+        {
+            get => _hidden;
+            set
+            {
+                if (_hidden == value) return;
+                _hidden = value;
+                _canvas.enabled = !value;
+            }
+        }
 
         public bool Compact
         {

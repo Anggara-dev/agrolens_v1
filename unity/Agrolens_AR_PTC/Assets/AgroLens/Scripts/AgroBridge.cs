@@ -17,7 +17,7 @@ namespace AgroLens.AR
         public event Action<SensorMsg> SensorReceived;
         public event Action<FrameResultMsg> FrameResultReceived;
         public event Action<ResultMsg> ResultReceived;
-        public event Action<string> CommandReceived; // clear | pause | resume | demo
+        public event Action<string> CommandReceived; // clear | pause | resume | demo | eco | normal
 
         object _manager;
         MethodInfo _send;

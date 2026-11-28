@@ -83,6 +83,10 @@ namespace AgroLens.AR
         public string type = "validated";
         public string id; // id pemeriksaan (sama dengan Riwayat)
         public float u = 0.5f, v = 0.5f; // titik tanaman (0..1) pada gambar tegak
+        public int seq; // nomor frame yang menghasilkan validasi (posisi kamera saat frame itu diambil)
+        public float bx1 = -1, by1 = -1, bx2 = -1, by2 = -1; // kotak objek (0..1); -1 = tidak ada
+
+        public bool HasBox => bx1 >= 0 && by1 >= 0 && bx2 > bx1 && by2 > by1;
         public string label; // Blast | Blight | Brown Spot | Healthy | Tungro
         public string title; // mis. "Hawar Daun Bakteri"
         public string status; // terindikasi | sehat | waspada | tidak_pasti

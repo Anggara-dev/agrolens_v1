@@ -15,6 +15,26 @@ namespace AgroLens.AR
         public Canvas Canvas { get; private set; }
         public RectTransform Root { get; private set; }
 
+        /// <summary>Ada kartu label di area bidik: bidik memudar agar tidak menimpa kartu.</summary>
+        public bool LabelOverReticle { get; set; }
+
+        /// <summary>Area bidik pindai di layar (piksel, y dari bawah).</summary>
+        public Rect ReticleScreenRect
+        {
+            get
+            {
+                if (_reticle == null) return Rect.zero;
+                _reticle.GetWorldCorners(ReticleCorners); // kanvas overlay: koordinat dunia = piksel layar
+                return Rect.MinMaxRect(ReticleCorners[0].x, ReticleCorners[0].y, ReticleCorners[2].x, ReticleCorners[2].y);
+            }
+        }
+
+        static readonly Vector3[] ReticleCorners = new Vector3[4];
+
+        // Batas area kamera untuk kotak deteksi (unit kanvas dari tepi area aman): di bawah bilah atas +
+        // strip sensor, di atas bilah bawah. Kotak dan labelnya tidak keluar layar atau menimpa panel.
+        const float BoxTopInset = 136f, BoxBottomInset = 80f, BoxSideInset = 4f, TagHeight = 20f;
+
         // bilah atas
         Image _trackDot;
         TextMeshProUGUI _trackText;
@@ -393,23 +413,44 @@ namespace AgroLens.AR
         void UpdateBoxes(IList<(Rect rect, BoxMsg box)> list)
         {
             var scale = Canvas.scaleFactor <= 0 ? 1f : Canvas.scaleFactor; // piksel layar -> unit kanvas
+            var safe = Screen.safeArea;
+            float left = safe.xMin / scale + BoxSideInset, right = safe.xMax / scale - BoxSideInset;
+            float bottom = safe.yMin / scale + BoxBottomInset, top = safe.yMax / scale - BoxTopInset;
             while (_boxes.Count < list.Count) _boxes.Add(MakeBox());
             for (var i = 0; i < _boxes.Count; i++)
             {
                 var b = _boxes[i];
                 var on = i < list.Count;
+                Rect r = default;
+                BoxMsg box = null;
+                if (on)
+                {
+                    var (rect, bm) = list[i];
+                    box = bm;
+                    // potong ke area kamera; kotak yang hampir seluruhnya di luar tidak digambar
+                    r = Rect.MinMaxRect(Mathf.Max(left, rect.xMin / scale), Mathf.Max(bottom, rect.yMin / scale),
+                        Mathf.Min(right, rect.xMax / scale), Mathf.Min(top, rect.yMax / scale));
+                    on = r.width >= 16 && r.height >= 16;
+                }
                 b.root.gameObject.SetActive(on);
                 if (!on) continue;
-                var (rect, box) = list[i];
                 var c = Theme.ForLabel(box.label);
-                b.root.anchoredPosition = new Vector2(rect.xMin / scale, rect.yMin / scale);
-                b.root.sizeDelta = new Vector2(Mathf.Max(24, rect.width / scale), Mathf.Max(24, rect.height / scale));
+                b.root.anchoredPosition = r.min;
+                b.root.sizeDelta = new Vector2(Mathf.Max(24, r.width), Mathf.Max(24, r.height));
                 b.fill.color = new Color(c.r, c.g, c.b, 0.10f);
                 foreach (var bar in b.bars) bar.color = c;
                 b.tag.color = c;
                 b.tagText.color = Theme.OnColor(c);
                 b.tagText.text = $"{Theme.NameOf(box.label)}  {Mathf.RoundToInt(box.conf * 100)}%";
-                b.tag.rectTransform.sizeDelta = new Vector2(b.tagText.GetPreferredValues(b.tagText.text, 400, 20).x + 18, 20);
+                var tw = Mathf.Min(b.tagText.GetPreferredValues(b.tagText.text, 400, TagHeight).x + 18, right - left);
+                var tr = b.tag.rectTransform;
+                tr.sizeDelta = new Vector2(tw, TagHeight);
+                // label di atas kotak; bila tidak muat (kotak menempel batas atas) di dalam kotak.
+                // Digeser ke kiri bila melewati tepi kanan layar.
+                var dx = Mathf.Min(0, right - (r.xMin + tw));
+                var inside = r.yMax + 4 + TagHeight > top;
+                tr.pivot = inside ? new Vector2(0, 1) : Vector2.zero;
+                tr.anchoredPosition = inside ? new Vector2(dx + 4, -4) : new Vector2(dx, 4);
             }
         }
 
@@ -469,7 +510,7 @@ namespace AgroLens.AR
             foreach (var b in _boxes) hasBoxes |= b.root.gameObject.activeSelf;
 
             // bidik: sudut "bernapas", garis pindai naik-turun; memudar saat kotak deteksi tampil
-            _reticleGroup.alpha = Mathf.MoveTowards(_reticleGroup.alpha, hasBoxes || _stage == "placed" ? 0f : 1f, dt * 4f);
+            _reticleGroup.alpha = Mathf.MoveTowards(_reticleGroup.alpha, hasBoxes || LabelOverReticle || _stage == "placed" ? 0f : 1f, dt * 4f);
             var breathe = 1f + Mathf.Sin(now * 2.4f) * 0.035f;
             _reticle.localScale = new Vector3(breathe, breathe, 1);
             var phase = Mathf.PingPong(now * 0.55f, 1f);
