@@ -1,0 +1,250 @@
+// Lembar detail yang muncul saat label AR diketuk: diagnosis kamera, validasi sensor IoT (tiap sensor),
+// penyebab daun menguning, dan semua saran tindakan bernomor. Isi sama dengan lembar detail di Flutter.
+using System;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace AgroLens.AR
+{
+    public class DetailSheet : MonoBehaviour
+    {
+        public const string Disclaimer = "Hasil ini adalah informasi pendukung, bukan pengganti pemeriksaan oleh ahli/penyuluh pertanian.";
+
+        public event Action<ResultMsg> AskPressed;
+        public event Action Closed;
+
+        public bool IsOpen { get; private set; }
+
+        RectTransform _sheet, _content;
+        CanvasGroup _backdrop;
+        ScrollRect _scroll;
+        ResultMsg _result;
+        float _t; // 0 = tertutup, 1 = terbuka
+
+        public void Build(RectTransform canvasRoot)
+        {
+            var root = Ui.Node("DetailSheet", canvasRoot).Fill();
+            root.SetAsLastSibling();
+
+            var back = Ui.Image(root, "Backdrop", null, new Color(0, 0, 0, 0.45f));
+            back.rectTransform.Fill();
+            back.raycastTarget = true;
+            back.gameObject.AddComponent<Button>().onClick.AddListener(Hide);
+            _backdrop = back.gameObject.AddComponent<CanvasGroup>();
+
+            var sheet = Ui.Panel(root, "Sheet", Theme.Paper, 26);
+            sheet.raycastTarget = true;
+            _sheet = sheet.rectTransform;
+            _sheet.anchorMin = new Vector2(0, 0);
+            _sheet.anchorMax = new Vector2(1, 0.8f);
+            _sheet.pivot = new Vector2(0.5f, 1);
+            _sheet.offsetMin = new Vector2(0, -30); // sudut bawah tersembunyi di luar layar
+            _sheet.offsetMax = Vector2.zero;
+
+            var handle = Ui.Panel(_sheet, "Handle", new Color(0, 0, 0, 0.18f), 2);
+            handle.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -10), new Vector2(42, 4));
+
+            var view = Ui.Node("Viewport", _sheet).Fill(0, 22, 0, 30);
+            view.gameObject.AddComponent<RectMask2D>();
+            var hit = view.gameObject.AddComponent<Image>();
+            hit.color = Color.clear; // area seret untuk ScrollRect
+            _content = Ui.Node("Content", view);
+            _content.anchorMin = new Vector2(0, 1);
+            _content.anchorMax = new Vector2(1, 1);
+            _content.pivot = new Vector2(0.5f, 1);
+            _content.sizeDelta = Vector2.zero;
+            Ui.Column(_content.gameObject, 8, new RectOffset(22, 22, 8, 28));
+            Ui.FitHeight(_content.gameObject);
+
+            _scroll = view.gameObject.AddComponent<ScrollRect>();
+            _scroll.viewport = view;
+            _scroll.content = _content;
+            _scroll.horizontal = false;
+            _scroll.movementType = ScrollRect.MovementType.Elastic;
+            _scroll.scrollSensitivity = 30;
+
+            _t = 0;
+            Apply();
+            root.gameObject.SetActive(false);
+        }
+
+        public void Show(ResultMsg r)
+        {
+            _result = r;
+            Fill(r);
+            IsOpen = true;
+            _sheet.parent.gameObject.SetActive(true);
+            _scroll.verticalNormalizedPosition = 1;
+        }
+
+        public void Hide()
+        {
+            if (!IsOpen) return;
+            IsOpen = false;
+            Closed?.Invoke();
+        }
+
+        void Update()
+        {
+            if (_sheet == null) return;
+            var target = IsOpen ? 1f : 0f;
+            if (Mathf.Approximately(_t, target))
+            {
+                if (!IsOpen && _sheet.parent.gameObject.activeSelf) _sheet.parent.gameObject.SetActive(false);
+                return;
+            }
+            _t = Mathf.MoveTowards(_t, target, Time.unscaledDeltaTime * 4.5f);
+            Apply();
+        }
+
+        void Apply()
+        {
+            var e = IsOpen ? Ui.EaseOutCubic(_t) : _t * _t;
+            var h = ((RectTransform)_sheet.parent).rect.height * 0.8f + 30;
+            _sheet.anchoredPosition = new Vector2(0, -(1f - e) * h);
+            _backdrop.alpha = e;
+            _backdrop.blocksRaycasts = IsOpen;
+        }
+
+        /// <summary>Untuk pratinjau: buka langsung tanpa animasi.</summary>
+        public void ShowImmediate(ResultMsg r)
+        {
+            Show(r);
+            _t = 1;
+            Apply();
+        }
+
+        // ------------------------------------------------------------------ isi
+
+        void Fill(ResultMsg r)
+        {
+            Ui.Clear(_content);
+            var color = !string.IsNullOrEmpty(r.color) ? Theme.Hex(r.color) : Theme.ForLabel(r.label);
+            var title = !string.IsNullOrEmpty(r.title) ? r.title : r.label == "Healthy" ? "Padi Sehat" : Theme.NameOf(r.label);
+
+            // judul
+            var head = Ui.Node("Head", _content);
+            Ui.Row(head.gameObject, 10);
+            var dot = Ui.Image(head, "Dot", Sprites.Circle, color);
+            Ui.Size(dot, 14, 14);
+            var t = Ui.Text(head, "Title", title, 23, Theme.Ink, FontStyles.Bold);
+            Ui.Size(t, flexW: 1);
+
+            var pct = Mathf.RoundToInt(Mathf.Clamp01(r.score) * 100);
+            Text($"{Theme.StatusText(r.status)} · keyakinan {pct}%{(string.IsNullOrEmpty(r.level) ? "" : $" ({r.level})")}", 14, Theme.Ink, FontStyles.Bold);
+            Text("Diagnosis dari kamera: YOLO dan MobileNetV3 mencocokkan gambar dengan dataset gambar penyakit padi. " +
+                 "AR hanya menampilkan hasilnya.", 12, Theme.Sub);
+
+            // validasi sensor
+            Cap("VALIDASI SENSOR IoT");
+            var c = r.check;
+            if (c == null || string.IsNullOrEmpty(c.h))
+            {
+                Text("Belum ada validasi sensor untuk hasil ini.", 13.5f, Theme.Ink);
+            }
+            else
+            {
+                VerdictPill(c);
+                if (!string.IsNullOrEmpty(c.s)) Text(c.s, 13.5f, Theme.Ink);
+                if (c.c != null)
+                {
+                    foreach (var k in c.c) CheckRow(k);
+                }
+                if (c.Yellowing)
+                {
+                    Spacer(6);
+                    Text(c.y > 0 ? $"Daun menguning (±{c.y}% area kuning): kemungkinan penyebab" : "Daun menguning: kemungkinan penyebab",
+                        13.5f, Theme.Ink, FontStyles.Bold);
+                    foreach (var p in c.p) Bullet(p);
+                }
+            }
+
+            // saran
+            Cap("SARAN TINDAKAN");
+            var advice = r.advice ?? Array.Empty<string>();
+            if (advice.Length == 0) Text("Tidak ada saran khusus. Lanjutkan pemantauan rutin.", 13.5f, Theme.Ink);
+            for (var i = 0; i < advice.Length; i++) Numbered(i + 1, advice[i], color);
+
+            Spacer(10);
+            var buttons = Ui.Node("Buttons", _content);
+            Ui.Row(buttons.gameObject, 10);
+            var ask = Ui.Button(buttons, "Ask", "Tanya AgroLens", Theme.Leaf, Color.white, 22, 14, () => AskPressed?.Invoke(_result));
+            Ui.Size(ask, h: 46, flexW: 1);
+            var close = Ui.Button(buttons, "Close", "Tutup", Theme.PaperTint, Theme.Ink, 22, 14, Hide);
+            Ui.Size(close, 110, 46);
+
+            Spacer(6);
+            Text(Disclaimer, 11, new Color(0, 0, 0, 0.45f));
+            LayoutRebuilder.ForceRebuildLayoutImmediate(_content);
+        }
+
+        TextMeshProUGUI Text(string s, float size, Color color, FontStyles style = FontStyles.Normal)
+        {
+            var t = Ui.Text(_content, "Text", s, size, color, style);
+            t.overflowMode = TextOverflowModes.Overflow;
+            return t;
+        }
+
+        void Cap(string s)
+        {
+            Spacer(10);
+            var t = Text(s, 11, new Color(0, 0, 0, 0.5f), FontStyles.Bold);
+            t.characterSpacing = 8;
+        }
+
+        void Spacer(float h) => Ui.Size(Ui.Node("Space", _content), h: h);
+
+        void VerdictPill(ValidationMsg c)
+        {
+            var (bg, fg) = Theme.Verdict(c.v);
+            var wrap = Ui.Node("PillRow", _content);
+            Ui.Row(wrap.gameObject, 0);
+            var (pill, _) = Ui.Pill(wrap, "Pill", bg, 15);
+            Ui.Row(pill.gameObject, 7, new RectOffset(10, 12, 6, 6));
+            var d = Ui.Image(pill, "Dot", Sprites.Circle, fg);
+            Ui.Size(d, 9, 9);
+            var t = Ui.Text(pill, "Text", c.h, 13.5f, fg, FontStyles.Bold);
+            t.enableWordWrapping = false;
+        }
+
+        void CheckRow(CheckMsg k)
+        {
+            var row = Ui.Node("Check", _content);
+            Ui.Row(row.gameObject, 10, new RectOffset(0, 0, 4, 0), TextAnchor.UpperLeft);
+            var badge = Ui.Image(row, "Badge", Sprites.Circle, Theme.CheckColor(k.k));
+            Ui.Size(badge, 12, 12);
+            var col = Ui.Node("Col", row);
+            Ui.Column(col.gameObject, 2);
+            Ui.Size(col, flexW: 1);
+            var a = Ui.Text(col, "Name", $"{k.s}: {k.v}", 13.5f, Theme.Ink, FontStyles.Bold);
+            a.overflowMode = TextOverflowModes.Overflow;
+            var b = Ui.Text(col, "Text", k.t, 12.5f, Theme.Sub);
+            b.overflowMode = TextOverflowModes.Overflow;
+        }
+
+        void Bullet(string s)
+        {
+            var row = Ui.Node("Bullet", _content);
+            Ui.Row(row.gameObject, 8, new RectOffset(4, 0, 0, 0), TextAnchor.UpperLeft);
+            var d = Ui.Image(row, "Dot", Sprites.Circle, Theme.Hex("#C28A00"));
+            Ui.Size(d, 6, 6);
+            var t = Ui.Text(row, "Text", s, 13, Theme.Ink);
+            t.overflowMode = TextOverflowModes.Overflow;
+            Ui.Size(t, flexW: 1);
+        }
+
+        void Numbered(int n, string s, Color accent)
+        {
+            var row = Ui.Node("Advice", _content);
+            Ui.Row(row.gameObject, 10, new RectOffset(0, 0, 2, 2), TextAnchor.UpperLeft);
+            var badge = Ui.Image(row, "Num", Sprites.Circle, new Color(accent.r, accent.g, accent.b, 0.18f));
+            Ui.Size(badge, 24, 24);
+            var num = Ui.Text(badge.transform, "N", n.ToString(), 12, Theme.Ink, FontStyles.Bold, TextAlignmentOptions.Center);
+            num.rectTransform.Fill();
+            var t = Ui.Text(row, "Text", s, 14, Theme.Ink);
+            t.overflowMode = TextOverflowModes.Overflow;
+            Ui.Size(t, flexW: 1);
+        }
+    }
+}
