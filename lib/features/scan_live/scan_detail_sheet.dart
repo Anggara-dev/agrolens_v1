@@ -2,8 +2,13 @@
 // Dipakai oleh label Scan AR (diketuk), hasil Scan 2D, dan detail Riwayat.
 import 'package:flutter/material.dart';
 
-import '../../ml/plant_health_model.dart' show kDisclaimer;
+import '../../ml/plant_health_model.dart' show kDisclaimer, kNamaPenyakit;
 import '../../ml/sensor_validation.dart';
+import 'detection_painter.dart' show kWarnaKelas;
+
+/// Ringkasan satu baris kemungkinan penyakit lain, mis. "Bercak Cokelat 41% · Blas 37%".
+String othersText(SensorValidation v) =>
+    [for (final o in v.others) '${kNamaPenyakit[o.label] ?? o.label} ${(o.score * 100).round()}%'].join(' · ');
 
 /// Warna latar, warna teks, dan ikon untuk tiap hasil validasi sensor.
 (Color, Color, IconData) verdictStyle(String verdict) => switch (verdict) {
@@ -79,7 +84,57 @@ class SensorCheckView extends StatelessWidget {
               ]),
             ),
         ],
+        if (v.others.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          const Text('Kemungkinan penyakit lain', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 2),
+          const Text('Juga terdeteksi kamera dengan keyakinan lebih rendah. Diagnosis utama tetap hasil di atas.',
+              style: TextStyle(fontSize: 12, color: Colors.black54)),
+          for (final o in v.others) _AltRow(o),
+        ],
       ]);
+}
+
+class _AltRow extends StatelessWidget {
+  final AltDiagnosis o;
+  const _AltRow(this.o);
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, fg, icon) = verdictStyle(o.verdict);
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.black12)),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Container(width: 10, height: 10, decoration: BoxDecoration(color: kWarnaKelas[o.label] ?? Colors.grey, shape: BoxShape.circle)),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${kNamaPenyakit[o.label] ?? o.label} · ${(o.score * 100).round()}%',
+                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Container(
+              padding: const EdgeInsets.fromLTRB(6, 2, 8, 2),
+              decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(icon, size: 13, color: fg),
+                const SizedBox(width: 4),
+                Flexible(child: Text(o.headline, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: fg))),
+              ]),
+            ),
+            if (o.summary.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(o.summary, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+            ],
+          ]),
+        ),
+      ]),
+    );
+  }
 }
 
 /// Lembar detail hasil Scan (bottom sheet).

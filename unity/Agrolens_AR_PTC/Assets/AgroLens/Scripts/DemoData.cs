@@ -28,6 +28,10 @@ namespace AgroLens.AR
                         new CheckMsg { s = "Kelembapan tanah", v = "68 %", k = "normal", t = "Kelembapan tanah tidak menjadi faktor pendukung Hawar Daun Bakteri." },
                         new CheckMsg { s = "pH tanah", v = "6,1", k = "normal", t = "pH dalam rentang acuan 5,5–7,0." },
                     },
+                    o = new[]
+                    {
+                        new AltMsg { l = "Brown Spot", sc = 0.39f, v = "didukung", h = "Didukung sensor", s = "Kondisi lahan mendukung Bercak Cokelat, sesuai hasil kamera." },
+                    },
                 },
             },
             new ResultMsg

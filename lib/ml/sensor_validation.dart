@@ -4,6 +4,8 @@
 // gambar). Sensor TIDAK mengubah diagnosis. Sensor dipakai sebagai validator:
 //   1. Apakah kondisi lahan (suhu, kelembapan udara, tanah, pH) mendukung penyakit yang dideteksi kamera?
 //   2. Bila daun tampak menguning: penyebab lingkungan apa yang paling mungkin?
+//   3. Penyakit lain yang juga terdeteksi kamera (keyakinan lebih rendah) ikut divalidasi, sebagai
+//      "kemungkinan penyakit lain". Diagnosis utama tetap pilihan Plant Health Model.
 //
 // Acuan:
 // - Faktor suhu per penyakit dan ambang basah RH >= 90 %: model EPIRICE, Savary dkk. (2012),
@@ -32,6 +34,8 @@ class SensorValidationConfig {
   final int yellowMin; // % piksel tanaman berwarna kuning (analisis warna) untuk dianggap menguning
   final int ripeDap; // HST: menguning wajar karena pemasakan
   final int youngDap; // HST: tanaman muda paling rentan tungro (faktor umur EPIRICE)
+  final double altMin; // skor kamera minimal (0..1) agar penyakit lain ditampilkan sebagai kemungkinan
+  final int altMax; // jumlah maksimal kemungkinan penyakit lain
 
   const SensorValidationConfig({
     this.rhWet = 90,
@@ -48,6 +52,8 @@ class SensorValidationConfig {
     this.yellowMin = 40,
     this.ripeDap = 90,
     this.youngDap = 45,
+    this.altMin = 0.35,
+    this.altMax = 2,
   });
 }
 
@@ -140,6 +146,29 @@ class SensorCheck {
   }
 }
 
+/// Penyakit lain yang juga terdeteksi kamera, beserta hasil validasi sensornya.
+class AltDiagnosis {
+  final String label; // Blast | Blight | Brown Spot | Tungro
+  final double score; // skor kamera 0..1 (YOLO untuk close-up, CNN untuk kanopi)
+  final String verdict, headline, summary;
+  const AltDiagnosis({required this.label, required this.score, required this.verdict, required this.headline, required this.summary});
+
+  bool get supports => verdict == 'didukung';
+
+  Map<String, dynamic> toJson() => {'l': label, 'sc': double.parse(score.toStringAsFixed(3)), 'v': verdict, 'h': headline, 's': summary};
+
+  static AltDiagnosis? fromJson(Object? j) {
+    if (j is! Map || j['l'] == null) return null;
+    return AltDiagnosis(
+      label: '${j['l']}',
+      score: (j['sc'] as num?)?.toDouble() ?? 0,
+      verdict: '${j['v'] ?? 'tidak_dicek'}',
+      headline: '${j['h'] ?? ''}',
+      summary: '${j['s'] ?? ''}',
+    );
+  }
+}
+
 class SensorValidation {
   /// didukung | sebagian | tidak_didukung | tidak_dicek | sesuai | waspada
   final String verdict;
@@ -150,6 +179,7 @@ class SensorValidation {
   final int yellowPct;
   final List<String> causes; // kemungkinan penyebab daun menguning
   final List<String> actions; // saran tindakan dari data sensor
+  final List<AltDiagnosis> others; // kemungkinan penyakit lain dari kamera, urut skor tertinggi
   const SensorValidation({
     required this.verdict,
     required this.headline,
@@ -159,7 +189,20 @@ class SensorValidation {
     this.yellowPct = 0,
     this.causes = const [],
     this.actions = const [],
+    this.others = const [],
   });
+
+  SensorValidation withOthers(List<AltDiagnosis> o) => SensorValidation(
+        verdict: verdict,
+        headline: headline,
+        summary: summary,
+        checks: checks,
+        yellowing: yellowing,
+        yellowPct: yellowPct,
+        causes: causes,
+        actions: actions,
+        others: o,
+      );
 
   /// true = sensor menguatkan hasil kamera.
   bool get supports => verdict == 'didukung' || verdict == 'sesuai';
@@ -172,6 +215,7 @@ class SensorValidation {
         if (yellowing) 'y': yellowPct,
         if (causes.isNotEmpty) 'p': causes,
         if (actions.isNotEmpty) 'a': actions,
+        if (others.isNotEmpty) 'o': [for (final o in others) o.toJson()],
       };
 
   static SensorValidation? fromJson(Object? j) {
@@ -186,6 +230,7 @@ class SensorValidation {
       yellowPct: (j['y'] as num?)?.toInt() ?? 0,
       causes: strs(j['p']),
       actions: strs(j['a']),
+      others: [for (final o in (j['o'] is List ? j['o'] as List : const [])) ?AltDiagnosis.fromJson(o)],
     );
   }
 }
@@ -408,3 +453,38 @@ SensorValidation validateWithSensors({
 
 /// Saran tindakan gabungan: dari Plant Health Model (penyakit), lalu dari sensor. Tanpa duplikat.
 List<String> combinedAdvice(List<String> fromModel, SensorValidation? v) => [...{...fromModel, ...?v?.actions}];
+
+/// Penyakit lain dari bukti kamera per kelas ([evidence] = PlantHealthResult.fused): selain diagnosis utama
+/// dan selain Healthy, skor >= [SensorValidationConfig.altMin], urut skor tertinggi, maks. altMax.
+/// Hasil tidak pasti (label null) tidak diberi kemungkinan lain.
+List<(String, double)> otherCandidates(String? label, Map<String, double> evidence,
+    [SensorValidationConfig cfg = const SensorValidationConfig()]) {
+  if (label == null) return const [];
+  final out = [
+    for (final e in evidence.entries)
+      if (e.key != label && e.key != 'Healthy' && kTempFactor.containsKey(e.key) && e.value >= cfg.altMin) (e.key, e.value),
+  ]..sort((a, b) => b.$2.compareTo(a.$2));
+  return out.take(cfg.altMax).toList();
+}
+
+/// Validasi diagnosis utama + kemungkinan penyakit lain yang juga terdeteksi kamera.
+/// Saran tindakan tetap hanya untuk diagnosis utama; penyakit lain hanya diberi hasil validasi.
+SensorValidation validateWithAlternatives({
+  required String? label,
+  required String status,
+  required int yellowPct,
+  required EnvSnapshot? env,
+  required Map<String, double> evidence,
+  int? dap,
+  SensorValidationConfig cfg = const SensorValidationConfig(),
+}) {
+  final main = validateWithSensors(label: label, status: status, yellowPct: yellowPct, env: env, dap: dap, cfg: cfg);
+  final others = [
+    for (final (l, sc) in otherCandidates(label, evidence, cfg))
+      () {
+        final v = validateWithSensors(label: l, status: 'terindikasi', yellowPct: 0, env: env, dap: dap, cfg: cfg);
+        return AltDiagnosis(label: l, score: sc, verdict: v.verdict, headline: v.headline, summary: v.summary);
+      }(),
+  ];
+  return others.isEmpty ? main : main.withOthers(others);
+}

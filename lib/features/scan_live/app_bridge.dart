@@ -27,11 +27,13 @@ EnvSnapshot? currentEnv({DateTime? now}) {
 }
 
 /// Validasi sensor untuk hasil Plant Health Model. [yellowPct] = % piksel kuning dari analisis warna.
-SensorValidation sensorCheckFor(PlantHealthResult h, int yellowPct) => validateWithSensors(
+/// Penyakit lain yang juga terdeteksi kamera (bukti per kelas h.fused) ikut divalidasi.
+SensorValidation sensorCheckFor(PlantHealthResult h, int yellowPct) => validateWithAlternatives(
       label: h.label,
       status: h.status,
       yellowPct: yellowPct,
       env: currentEnv(),
+      evidence: h.fused,
       dap: app.land?.daysSincePlanting(DateTime.now()),
     );
 

@@ -53,6 +53,15 @@ namespace AgroLens.AR
         public string s, v, k, t; // sensor, nilai, keadaan (mendukung | tidakMendukung | normal | catatan | tidakAda), teks
     }
 
+    /// <summary>Kemungkinan penyakit lain dari kamera beserta hasil validasi sensornya (AltDiagnosis.toJson()).</summary>
+    [Serializable]
+    public class AltMsg
+    {
+        public string l; // label: Blast | Blight | Brown Spot | Tungro
+        public float sc; // skor kamera 0..1
+        public string v, h, s; // verdict, headline, summary
+    }
+
     /// <summary>Sama dengan SensorValidation.toJson() di lib/ml/sensor_validation.dart.</summary>
     [Serializable]
     public class ValidationMsg
@@ -62,6 +71,7 @@ namespace AgroLens.AR
         public int y; // % area kuning (0 = tidak menguning)
         public string[] p = new string[0]; // kemungkinan penyebab daun menguning
         public string[] a = new string[0]; // saran dari sensor
+        public AltMsg[] o = new AltMsg[0]; // kemungkinan penyakit lain
 
         public bool Yellowing => p != null && p.Length > 0;
     }

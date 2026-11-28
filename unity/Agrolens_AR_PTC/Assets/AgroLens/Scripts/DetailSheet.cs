@@ -107,12 +107,15 @@ namespace AgroLens.AR
             _backdrop.blocksRaycasts = IsOpen;
         }
 
-        /// <summary>Untuk pratinjau: buka langsung tanpa animasi.</summary>
-        public void ShowImmediate(ResultMsg r)
+        /// <summary>Untuk pratinjau: buka langsung tanpa animasi, lalu gulir ke posisi [scroll] (1 = atas, 0 = bawah).</summary>
+        public void ShowImmediate(ResultMsg r, float scroll = 1f)
         {
             Show(r);
             _t = 1;
             Apply();
+            Canvas.ForceUpdateCanvases();
+            LayoutRebuilder.ForceRebuildLayoutImmediate(_content);
+            _scroll.verticalNormalizedPosition = scroll;
         }
 
         // ------------------------------------------------------------------ isi
@@ -157,6 +160,13 @@ namespace AgroLens.AR
                     Text(c.y > 0 ? $"Daun menguning (±{c.y}% area kuning): kemungkinan penyebab" : "Daun menguning: kemungkinan penyebab",
                         13.5f, Theme.Ink, FontStyles.Bold);
                     foreach (var p in c.p) Bullet(p);
+                }
+                if (c.o != null && c.o.Length > 0)
+                {
+                    Spacer(6);
+                    Text("Kemungkinan penyakit lain", 13.5f, Theme.Ink, FontStyles.Bold);
+                    Text("Juga terdeteksi kamera dengan keyakinan lebih rendah. Diagnosis utama tetap hasil di atas.", 12, Theme.Sub);
+                    foreach (var o in c.o) AltRow(o);
                 }
             }
 
@@ -206,6 +216,33 @@ namespace AgroLens.AR
             Ui.Size(d, 9, 9);
             var t = Ui.Text(pill, "Text", c.h, 13.5f, fg, FontStyles.Bold);
             t.enableWordWrapping = false;
+        }
+
+        void AltRow(AltMsg o)
+        {
+            var (card, _) = Ui.Pill(_content, "Alt", Theme.PaperTint, 14);
+            Ui.Row(card.gameObject, 10, new RectOffset(12, 12, 10, 10), TextAnchor.UpperLeft);
+            var dot = Ui.Image(card, "Dot", Sprites.Circle, Theme.ForLabel(o.l));
+            Ui.Size(dot, 11, 11);
+            var col = Ui.Node("Col", card);
+            Ui.Column(col.gameObject, 4);
+            Ui.Size(col, flexW: 1);
+            var name = Ui.Text(col, "Name", $"{Theme.NameOf(o.l)} · {Mathf.RoundToInt(o.sc * 100)}%", 14, Theme.Ink, FontStyles.Bold);
+            name.overflowMode = TextOverflowModes.Overflow;
+            var (bg, fg) = Theme.Verdict(o.v);
+            var wrap = Ui.Node("PillRow", col);
+            Ui.Row(wrap.gameObject, 0);
+            var (pill, _) = Ui.Pill(wrap, "Pill", bg, 10);
+            Ui.Row(pill.gameObject, 5, new RectOffset(8, 10, 3, 3));
+            var d = Ui.Image(pill, "Dot", Sprites.Circle, fg);
+            Ui.Size(d, 7, 7);
+            var h = Ui.Text(pill, "Text", o.h, 12, fg, FontStyles.Bold);
+            h.enableWordWrapping = false;
+            if (!string.IsNullOrEmpty(o.s))
+            {
+                var s = Ui.Text(col, "Summary", o.s, 12.5f, Theme.Sub);
+                s.overflowMode = TextOverflowModes.Overflow;
+            }
         }
 
         void CheckRow(CheckMsg k)

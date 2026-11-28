@@ -725,6 +725,12 @@ class _ScanPageState extends State<ScanPage> {
                 VerdictPill(c),
                 const SizedBox(height: 4),
                 Text(c.summary, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5)),
+                if (c.others.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('Kemungkinan lain: ${othersText(c)}',
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.black54)),
+                  ),
               ],
               if (r.advice != null && r.advice!.isNotEmpty) ...[
                 const SizedBox(height: 6),

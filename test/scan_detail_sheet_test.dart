@@ -41,6 +41,26 @@ void main() {
     expect(find.text('Airi lahan sampai tergenang dangkal (±3–5 cm).'), findsOneWidget);
   });
 
+  testWidgets('kemungkinan penyakit lain tampil beserta validasi sensornya', (t) async {
+    final v = validateWithAlternatives(
+      label: 'Blight',
+      status: 'terindikasi',
+      yellowPct: 10,
+      env: EnvSnapshot(temp: 22, hum: 93, soil: 30, time: DateTime(2026, 11, 25, 12)),
+      evidence: const {'Blight': 0.8, 'Blast': 0.45},
+    );
+    t.view.physicalSize = const Size(1080, 4000);
+    t.view.devicePixelRatio = 2.5;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(body: ScanDetailBody(title: 'Hawar Daun Bakteri', status: 'terindikasi', advice: const ['Kurangi pupuk N.'], check: v)),
+    ));
+    expect(t.takeException(), isNull);
+    expect(find.text('Kemungkinan penyakit lain'), findsOneWidget);
+    expect(find.text('Blas · 45%'), findsOneWidget);
+    expect(othersText(v), 'Blas 45%');
+  });
+
   testWidgets('tanpa data sensor tetap tampil', (t) async {
     await t.pumpWidget(const MaterialApp(
       home: Scaffold(body: ScanDetailBody(title: 'Blas Daun', status: 'terindikasi', advice: ['Semprot fungisida.'])),

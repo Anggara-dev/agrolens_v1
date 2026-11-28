@@ -156,6 +156,51 @@ void main() {
     expect(back.yellowPct, 55);
   });
 
+  group('kemungkinan penyakit lain', () {
+    test('kandidat: selain diagnosis utama dan Healthy, skor >= 0,35, urut skor, maks. 2', () {
+      final c = otherCandidates('Blight', {'Blight': 0.82, 'Blast': 0.41, 'Brown Spot': 0.37, 'Tungro': 0.36, 'Healthy': 0.6});
+      expect(c.map((e) => e.$1), ['Blast', 'Brown Spot']);
+      expect(c.first.$2, 0.41);
+      expect(otherCandidates('Blight', {'Blight': 0.9, 'Blast': 0.2}), isEmpty);
+      expect(otherCandidates(null, {'Blast': 0.8}), isEmpty); // hasil tidak pasti
+    });
+
+    test('tanaman sehat dengan bercak penyakit lemah -> penyakit itu jadi kemungkinan lain', () {
+      expect(otherCandidates('Healthy', {'Healthy': 0.7, 'Blast': 0.45}).single.$1, 'Blast');
+    });
+
+    test('tiap kemungkinan divalidasi sensor; saran hanya untuk diagnosis utama', () {
+      final v = validateWithAlternatives(
+        label: 'Blight',
+        status: 'terindikasi',
+        yellowPct: 10,
+        env: env(temp: 22, hum: 93, soil: 30),
+        evidence: {'Blight': 0.8, 'Blast': 0.45},
+      );
+      expect(v.headline, isNotEmpty);
+      final o = v.others.single;
+      expect(o.label, 'Blast');
+      expect(o.verdict, 'didukung'); // 22 °C cocok untuk blas, udara basah, tanah kering
+      expect(o.supports, isTrue);
+      expect(v.actions.join(), isNot(contains('Airi lahan'))); // saran tanah kering untuk blas tidak ikut
+    });
+
+    test('tanpa kandidat, hasil sama dengan validasi biasa', () {
+      final a = validateWithAlternatives(label: 'Blight', status: 'terindikasi', yellowPct: 10, env: env(temp: 27, hum: 92), evidence: {'Blight': 0.9});
+      expect(a.others, isEmpty);
+      expect(a.toJson().containsKey('o'), isFalse);
+    });
+
+    test('JSON bolak-balik menyimpan kemungkinan lain', () {
+      final v = validateWithAlternatives(
+          label: 'Blight', status: 'terindikasi', yellowPct: 10, env: env(temp: 27, hum: 92), evidence: {'Blight': 0.8, 'Brown Spot': 0.4});
+      final back = SensorValidation.fromJson(v.toJson())!;
+      expect(back.others.single.label, 'Brown Spot');
+      expect(back.others.single.score, closeTo(0.4, 1e-9));
+      expect(back.others.single.headline, v.others.single.headline);
+    });
+  });
+
   test('saran gabungan tanpa duplikat', () {
     final v = validateWithSensors(label: 'Blast', status: 'terindikasi', yellowPct: 0, env: env(temp: 22, hum: 70, soil: 30));
     final a = combinedAdvice(['Airi lahan sampai tergenang dangkal (±3–5 cm).', 'Musnahkan sisa tanaman.'], v);

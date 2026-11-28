@@ -23,13 +23,14 @@ namespace AgroLens.AR.EditorTools
             Capture(Path.Combine(dir, "scan_ar_1_menganalisis.png"), Mode.Scanning);
             Capture(Path.Combine(dir, "scan_ar_2_label.png"), Mode.Labels);
             Capture(Path.Combine(dir, "scan_ar_3_detail.png"), Mode.Detail);
+            Capture(Path.Combine(dir, "scan_ar_4_kemungkinan_lain.png"), Mode.DetailOthers);
             Debug.Log("[AgroLens] pratinjau disimpan di " + dir);
             if (!Application.isBatchMode && !string.IsNullOrEmpty(reopen)) EditorSceneManager.OpenScene(reopen);
         }
 
         public static void CaptureFromCommandLine() => CaptureAll();
 
-        enum Mode { Scanning, Labels, Detail }
+        enum Mode { Scanning, Labels, Detail, DetailOthers }
 
         static void Capture(string path, Mode mode)
         {
@@ -81,12 +82,13 @@ namespace AgroLens.AR.EditorTools
                     a.Tick(1.15f);
                     b.Tick(1.15f);
                 }
-                if (mode == Mode.Detail)
+                if (mode == Mode.Detail || mode == Mode.DetailOthers)
                 {
                     var sheet = root.AddComponent<DetailSheet>();
                     sheet.Build((RectTransform)hud.Canvas.transform);
                     Canvas.ForceUpdateCanvases();
-                    sheet.ShowImmediate(results[1]);
+                    if (mode == Mode.Detail) sheet.ShowImmediate(results[1]);
+                    else sheet.ShowImmediate(results[0], 0f); // hawar daun bakteri, digulir ke bawah
                 }
             }
 
