@@ -1,0 +1,60 @@
+# Proyek Unity (Scan AR) di dalam repo AgroLens.
+# Berlaku untuk setiap proyek Unity di folder ini, mis. unity/Agrolens_AR_PTC/.
+# Yang disimpan di git: Assets/, Packages/, ProjectSettings/ (beserta file .meta).
+
+# Dibuat ulang otomatis oleh Unity, jangan di-commit
+/*/[Ll]ibrary/
+/*/[Tt]emp/
+/*/[Oo]bj/
+/*/[Bb]uild/
+/*/[Bb]uilds/
+/*/[Ll]ogs/
+/*/[Uu]ser[Ss]ettings/
+/*/[Mm]emoryCaptures/
+/*/[Rr]ecordings/
+
+# Aset hasil impor yang bisa diunduh ulang
+/*/[Aa]ssets/AssetStoreTools*
+/*/[Aa]ssets/Plugins/Editor/JetBrains*
+
+# File proyek IDE (dibuat ulang oleh Unity)
+.vs/
+.gradle/
+ExportedObj/
+.consulo/
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+# Meta file untuk file yang di-ignore
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+
+# Laporan crash
+sysinfo.txt
+
+# Hasil build Android
+*.apk
+*.aab
+*.unitypackage
+*.app
+
+# Crashlytics
+crashlytics-build.properties
+
+# Addressables / Burst
+/*/[Aa]ssets/[Ss]treamingAssets/aa.meta
+/*/[Aa]ssets/[Ss]treamingAssets/aa/*
+**/*_BurstDebugInformation_DoNotShip/
