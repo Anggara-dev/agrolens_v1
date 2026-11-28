@@ -27,3 +27,10 @@ plugins {
 }
 
 include(":app")
+
+// Tampilan Scan AR Unity: hasil ekspor unity/Agrolens_AR_PTC (menu AgroLens -> Ekspor ke Flutter (Android)).
+// Bila folder ini belum ada, aplikasi tetap bisa dibuild dan tombol AR memakai Scan AR native.
+if (file("unityLibrary/build.gradle").exists()) {
+    include(":unityLibrary")
+    include(":unityLibrary:xrmanifest.androidlib")
+}

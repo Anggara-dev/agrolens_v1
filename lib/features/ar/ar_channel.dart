@@ -66,6 +66,29 @@ class ArChannel {
     }
   }
 
+  /// true bila tampilan Scan AR Unity (android/unityLibrary) ikut di dalam APK.
+  static Future<bool> hasUnity() async {
+    try {
+      return await _m.invokeMethod<bool>('hasUnity') ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  /// Kondisi HP untuk Scan AR: suhu (thermal status Android 0..6, -1 = tidak diketahui) dan memori.
+  static Future<({int thermal, bool lowMemory})> deviceState() async {
+    try {
+      final m = await _m.invokeMapMethod<String, dynamic>('deviceState');
+      return (thermal: (m?['thermal'] as num?)?.toInt() ?? -1, lowMemory: m?['lowMemory'] == true);
+    } on MissingPluginException {
+      return (thermal: -1, lowMemory: false);
+    } on PlatformException {
+      return (thermal: -1, lowMemory: false);
+    }
+  }
+
   static Future<bool> requestInstall() async {
     try {
       return await _m.invokeMethod<bool>('requestInstall') ?? false;

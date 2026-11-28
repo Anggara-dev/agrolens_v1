@@ -2,8 +2,10 @@ package com.kelompok404.agrolens.ar
 
 import android.Manifest
 import android.app.Activity
+import android.app.ActivityManager
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import com.google.ar.core.ArCoreApk
@@ -63,6 +65,27 @@ class ArBridge(private val activity: Activity, messenger: BinaryMessenger) :
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "availability" -> result.success(availability())
+            // Tampilan Scan AR Unity ikut APK bila android/unityLibrary ada saat build. HP dengan RAM kecil
+            // (< 3 GB atau ditandai low-RAM oleh Android) memakai Scan AR native yang jauh lebih ringan,
+            // agar tidak macet/tertutup paksa karena memori habis.
+            "hasUnity" -> result.success(
+                try {
+                    Class.forName("com.unity3d.player.UnityPlayer")
+                    !lowMemoryDevice()
+                } catch (e: Throwable) {
+                    false
+                }
+            )
+            // Kondisi HP untuk Scan AR: suhu (PowerManager thermal status 0..6, -1 = tidak diketahui)
+            // dan memori yang hampir habis. Dipakai untuk mode hemat agar HP tidak macet.
+            "deviceState" -> {
+                val am = activity.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                val mi = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+                val thermal = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    (activity.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).currentThermalStatus
+                } else -1
+                result.success(mapOf("thermal" to thermal, "lowMemory" to mi.lowMemory, "availMb" to (mi.availMem / (1024 * 1024)).toInt()))
+            }
             "requestInstall" -> try {
                 val s = ArCoreApk.getInstance().requestInstall(activity, true)
                 result.success(s == ArCoreApk.InstallStatus.INSTALLED)
@@ -110,6 +133,12 @@ class ArBridge(private val activity: Activity, messenger: BinaryMessenger) :
             }
             else -> result.notImplemented()
         }
+    }
+
+    private fun lowMemoryDevice(): Boolean {
+        val am = activity.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val mi = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+        return am.isLowRamDevice || mi.totalMem < 3L * 1024 * 1024 * 1024
     }
 
     private fun availability(): String {

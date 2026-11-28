@@ -2,10 +2,12 @@ package com.kelompok404.agrolens
 
 import com.kelompok404.agrolens.ar.ArBridge
 import com.kelompok404.agrolens.ar.ArViewFactory
-import io.flutter.embedding.android.FlutterActivity
+import com.learntoflutter.flutter_embed_unity_android.unity.FakeUnityPlayerActivity
 import io.flutter.embedding.engine.FlutterEngine
 
-class MainActivity : FlutterActivity() {
+// FakeUnityPlayerActivity (flutter_embed_unity) = FlutterActivity + field mUnityPlayer yang dicari Unity saat
+// memakai XR/ARCore. Dibutuhkan tampilan Scan AR Unity (lib/features/ar/unity_scan_page.dart).
+class MainActivity : FakeUnityPlayerActivity() {
     private var ar: ArBridge? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {

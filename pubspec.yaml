@@ -16,6 +16,8 @@ dependencies:
   firebase_auth: ^7.0.1
   firebase_database: ^13.0.1
   google_sign_in: ^7.2.0
+  flutter_embed_unity: 2.0.0
+  flutter_embed_unity_2022_3_android: 2.0.0
 
 dev_dependencies:
   flutter_test:

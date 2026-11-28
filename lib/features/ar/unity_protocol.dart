@@ -1,0 +1,223 @@
+// Format pesan JSON antara aplikasi Flutter dan tampilan Scan AR Unity (unity/Agrolens_AR_PTC).
+// Kembaran Assets/AgroLens/Scripts/AgroMessages.cs; rincian di docs/UNITY_SCAN_AR.md.
+// Dart murni (tanpa plugin), sehingga bisa diuji dengan `flutter test`.
+import 'dart:convert';
+import 'dart:typed_data';
+import 'dart:ui' show Color;
+
+import '../../data.dart' show SensorData;
+import '../../ml/detection.dart';
+import '../../ml/rice_gate.dart';
+import '../../ml/sensor_validation.dart';
+
+/// Nama GameObject dan method penerima di Unity (AgroBridge.OnFlutterMessage).
+const String kUnityBridgeObject = 'AgroBridge';
+const String kUnityBridgeMethod = 'OnFlutterMessage';
+
+/// Pesan dari Unity ke Flutter.
+class UnityEvent {
+  final String type; // ready | frame | placed | detail | ask | clear | open2d | close | tracking
+  final Map<String, dynamic> data;
+  const UnityEvent(this.type, this.data);
+
+  /// null bila bukan JSON yang dikenali.
+  static UnityEvent? parse(String raw) {
+    try {
+      final m = jsonDecode(raw);
+      if (m is! Map<String, dynamic>) return null;
+      final t = m['type'];
+      if (t is! String || t.isEmpty) return null;
+      return UnityEvent(t, m);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String? get id => _str('id');
+  String? get text => _str('text');
+  String? get method => _str('method');
+  double get distance => (data['distance'] as num?)?.toDouble() ?? 0;
+
+  String? _str(String k) {
+    final v = data[k];
+    return v is String && v.isNotEmpty ? v : null;
+  }
+}
+
+/// Gambar kamera dari Unity (pesan `frame`): JPEG yang sudah tegak.
+class UnityFrame {
+  final int seq, width, height, timeMs;
+  final Uint8List jpg;
+  const UnityFrame(this.seq, this.width, this.height, this.timeMs, this.jpg);
+
+  static UnityFrame? fromEvent(UnityEvent e) {
+    if (e.type != 'frame') return null;
+    final b64 = e.data['jpg'];
+    if (b64 is! String || b64.isEmpty) return null;
+    try {
+      return UnityFrame(
+        (e.data['seq'] as num?)?.toInt() ?? 0,
+        (e.data['w'] as num?)?.toInt() ?? 0,
+        (e.data['h'] as num?)?.toInt() ?? 0,
+        (e.data['t'] as num?)?.toInt() ?? 0,
+        base64Decode(b64),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+/// Tahap analisis untuk panel HUD Unity.
+enum UnityStage { idle, detect, classify, validate }
+
+/// Menentukan tahap dari keadaan sesi: belum ada objek padi -> detect;
+/// ada deteksi tapi validasi belum berjalan -> classify; validasi berjalan -> validate.
+UnityStage stageFor({required bool riceInView, required double progress}) {
+  if (!riceInView) return UnityStage.detect;
+  if (progress <= 0.02) return UnityStage.classify;
+  return UnityStage.validate;
+}
+
+double _r3(double v) => double.parse(v.toStringAsFixed(3));
+
+/// Flutter -> Unity: hasil analisis satu frame (balasan untuk `frame` dengan [seq] yang sama).
+Map<String, dynamic> frameResultMsg({
+  required int seq,
+  List<Detection> boxes = const [],
+  double progress = 0,
+  UnityStage stage = UnityStage.idle,
+  String? hint,
+}) =>
+    {
+      'type': 'frame_result',
+      'seq': seq,
+      'boxes': [
+        for (final d in boxes)
+          {
+            'x1': _r3(d.x1.clamp(0.0, 1.0)),
+            'y1': _r3(d.y1.clamp(0.0, 1.0)),
+            'x2': _r3(d.x2.clamp(0.0, 1.0)),
+            'y2': _r3(d.y2.clamp(0.0, 1.0)),
+            'label': d.label,
+            'conf': _r3(d.conf),
+          },
+      ],
+      'progress': _r3(progress.clamp(0.0, 1.0)),
+      'stage': stage.name,
+      if (hint != null && hint.isNotEmpty) 'hint': hint,
+    };
+
+/// Flutter -> Unity: bacaan sensor IoT. Sensor yang tidak tersedia dihilangkan
+/// (Unity mengisinya -999 = tidak ada).
+Map<String, dynamic> sensorMsg(SensorData d, {required Set<String> available, required bool live, DateTime? time}) => {
+      'type': 'sensor',
+      if (available.contains('temp')) 'temp': _r1(d.temp),
+      if (available.contains('hum')) 'hum': _r1(d.hum),
+      if (available.contains('soil')) 'soil': _r1(d.soil),
+      if (available.contains('ph')) 'ph': _r1(d.ph),
+      'live': live,
+      if (time != null) 'time': '${_two(time.hour)}.${_two(time.minute)}',
+    };
+
+double _r1(double v) => double.parse(v.toStringAsFixed(1));
+String _two(int v) => v.toString().padLeft(2, '0');
+
+/// Warna Flutter -> "#RRGGBB" untuk Unity.
+String colorHex(Color c) {
+  final argb = c.toARGB32();
+  return '#${(argb & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+}
+
+/// Keyakinan minimal kotak deteksi yang digambar di HUD AR (kotak lemah sering muncul di objek bukan padi).
+const double kMinArBoxConf = 0.45;
+
+/// Porsi minimal warna tanaman di dalam kotak yang digambar di HUD AR. Lebih ketat daripada gerbang
+/// analisis (10 %), karena kotak HUD tampil di atas kamera yang terus bergerak: kotak yang hanya
+/// menyerempet tanaman (tepi layar, toolbar, meja) tidak digambar.
+const double kMinArBoxPlant = 0.25;
+
+/// Kotak yang digambar di HUD AR: objek padi (bukan kotak kanopi) dengan keyakinan cukup dan
+/// isi kotak yang cukup berwarna tanaman ([grid] = grid warna tanaman frame itu; null = tanpa cek warna).
+List<Detection> arDisplayBoxes(List<Detection> dets, {Uint8List? grid}) => [
+      for (final d in dets)
+        if (!isSceneBox(d) &&
+            d.conf >= kMinArBoxConf &&
+            (grid == null || grid.length != kPlantGrid * kPlantGrid || plantRatioAround(grid, d, expand: 1.0, minFrac: 0.0) >= kMinArBoxPlant))
+          d
+    ];
+
+/// Flutter -> Unity: hasil tervalidasi yang ditempel sebagai label AR.
+/// [seq] = nomor frame Unity yang menghasilkan validasi ini; Unity memakai posisi kamera saat frame itu
+/// diambil, sehingga label tetap jatuh di tanaman yang sama walau HP sudah bergeser. [box] = kotak objek
+/// (0..1) untuk mencari kedalaman tanaman dari titik fitur ARCore di dalamnya.
+Map<String, dynamic> validatedMsg({
+  required String id,
+  required double u,
+  required double v,
+  int seq = 0,
+  Detection? box,
+  required String? label,
+  required String title,
+  required String status,
+  required String level,
+  required Color color,
+  required double score,
+  required List<String> advice,
+  SensorValidation? check,
+  bool saved = false,
+}) =>
+    {
+      'type': 'validated',
+      'id': id,
+      'u': _r3(u.clamp(0.0, 1.0)),
+      'v': _r3(v.clamp(0.0, 1.0)),
+      'seq': seq,
+      if (box != null) ...{
+        'bx1': _r3(box.x1.clamp(0.0, 1.0)),
+        'by1': _r3(box.y1.clamp(0.0, 1.0)),
+        'bx2': _r3(box.x2.clamp(0.0, 1.0)),
+        'by2': _r3(box.y2.clamp(0.0, 1.0)),
+      },
+      'label': label ?? '',
+      'title': title,
+      'status': status,
+      'level': level,
+      'color': colorHex(color),
+      'score': _r3(score.clamp(0.0, 1.0)),
+      'advice': advice,
+      if (check != null) 'check': check.toJson(),
+      'saved': saved,
+    };
+
+/// Perintah sederhana Flutter -> Unity: clear | pause | resume | demo | eco (mode hemat) | normal.
+Map<String, dynamic> commandMsg(String type) => {'type': type};
+
+/// Kotak objek untuk label: keyakinan tertinggi (selain kotak kanopi). null bila tidak ada.
+Detection? anchorBox(List<Detection> dets) {
+  Detection? best;
+  for (final d in dets) {
+    if (isSceneBox(d)) continue;
+    if (best == null || d.conf > best.conf) best = d;
+  }
+  return best;
+}
+
+/// Titik tanaman (u, v) untuk label: tengah kotak objek dengan keyakinan tertinggi (selain kotak kanopi).
+(double, double) anchorPoint(List<Detection> dets) {
+  final d = anchorBox(dets);
+  if (d == null) return (0.5, 0.5);
+  return ((d.x1 + d.x2) / 2, (d.y1 + d.y2) / 2);
+}
+
+/// RGBA 8-bit (hasil dekode JPEG) -> RGB 8-bit untuk FrameInput.fromRgb.
+Uint8List rgbaToRgb(Uint8List rgba, int width, int height) {
+  final n = width * height;
+  final out = Uint8List(n * 3);
+  for (var p = 0, i = 0, o = 0; p < n; p++, i += 4, o += 3) {
+    out[o] = rgba[i];
+    out[o + 1] = rgba[i + 1];
+    out[o + 2] = rgba[i + 2];
+  }
+  return out;
+}

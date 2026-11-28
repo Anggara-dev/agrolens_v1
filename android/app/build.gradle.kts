@@ -58,4 +58,6 @@ flutter {
 dependencies {
     // Scan AR (FR-33..FR-35). AR bersifat opsional: HP tanpa ARCore tetap memakai Scan 2D.
     implementation("com.google.ar:core:1.45.0")
+    // Tampilan Scan AR Unity (flutter_embed_unity), bila android/unityLibrary sudah diekspor dari Unity.
+    if (rootProject.file("unityLibrary/build.gradle").exists()) implementation(project(":unityLibrary"))
 }

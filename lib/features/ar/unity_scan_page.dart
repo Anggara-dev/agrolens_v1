@@ -1,0 +1,440 @@
+// Scan AR versi Unity (unity/Agrolens_AR_PTC) — SRS FR-33..FR-36.
+// Unity (AR Foundation + ARCore) menampilkan kamera AR, HUD pindai, label 3D, dan lembar detail.
+// Diagnosis tetap dibuat di sini: gambar kamera dari Unity dianalisis model yang sama dengan Scan 2D
+// (YOLO26n + MobileNetV3 + Plant Health Model), divalidasi sensor IoT, disimpan ke Riwayat, lalu
+// hasilnya dikirim ke Unity untuk ditempel sebagai label (FR-36: AR hanya media visualisasi).
+// Format pesan: lib/features/ar/unity_protocol.dart dan docs/UNITY_SCAN_AR.md.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_embed_unity/flutter_embed_unity.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../data.dart' show ScanResult, scanService, sensorNotifier, sensorTime;
+import '../../ml/detection.dart';
+import '../../ml/frame_input.dart';
+import '../../ml/frame_preprocess.dart';
+import '../../ml/plant_health_model.dart';
+import '../../ml/scan_validator.dart';
+import '../../ml/sensor_validation.dart';
+import '../../screens/chat.dart';
+import '../../screens/scan.dart';
+import '../../state.dart' show app;
+import '../scan_live/app_bridge.dart';
+import '../scan_live/detection_painter.dart';
+import '../scan_live/scan_session.dart';
+import 'ar_channel.dart';
+import 'unity_protocol.dart';
+
+enum _Phase { checking, needsInstall, unsupported, noPermission, running }
+
+class UnityScanPage extends StatefulWidget {
+  const UnityScanPage({super.key});
+  @override
+  State<UnityScanPage> createState() => _UnityScanPageState();
+}
+
+class _UnityScanPageState extends State<UnityScanPage> {
+  // CPU biasa (GPU dipakai Unity/ARCore untuk kamera dan tampilan), CNN tiap 3 frame, paling banyak
+  // [_maxThreads] thread: inti CPU lain dibiarkan untuk Unity dan ARCore agar tampilan tidak tersendat.
+  static const _maxThreads = 2;
+  final ScanSession _ml = ScanSession(sensors: const AppSensorSource(), delegateOverride: 'cpu', threadsOverride: _maxThreads, cnnEveryOverride: 3);
+  _Phase _phase = _Phase.checking;
+  bool _unityReady = false;
+  bool _slow = false; // Unity belum mengirim 'ready' setelah beberapa detik
+  bool _leaving = false;
+  bool _placing = false; // hasil tervalidasi sedang diproses (validasi sensor, simpan, kirim ke Unity)
+  Timer? _readyTimer;
+
+  // Pengaman HP: mode hemat saat HP panas / memori menipis, analisis dijeda saat HP sangat panas.
+  Timer? _deviceTimer;
+  bool _eco = false, _hot = false;
+  int _submitSeq = 0; // nomor frame Unity yang sedang dianalisis (untuk posisi kamera saat label ditempel)
+
+  // Simpan ke Riwayat: hasil yang sama tidak disimpan lagi dalam [_resaveMs].
+  static const _resaveMs = 60000;
+  final Map<String, int> _saved = {}; // kelas -> waktu simpan (ms)
+  int _nextId = 1;
+  final Map<String, ScanResult> _results = {}; // id label -> hasil (untuk Tanya AgroLens)
+  ScanResult? _lastResult;
+
+  @override
+  void initState() {
+    super.initState();
+    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+    _ml.onValidated = _onValidated;
+    sensorNotifier.addListener(_sendSensor);
+    sensorTime.addListener(_sendSensor);
+    unawaited(_startModel());
+    _check();
+    _deviceTimer = Timer.periodic(const Duration(seconds: 5), (_) => _checkDevice());
+  }
+
+  /// Suhu HP (thermal status Android): 2 = sedang -> mode hemat (frame lebih jarang, 24 fps);
+  /// 3 = berat ke atas -> analisis dijeda sampai HP dingin. Memori menipis juga memicu mode hemat.
+  Future<void> _checkDevice() async {
+    final s = await ArChannel.deviceState();
+    if (!mounted) return;
+    final eco = s.thermal >= 2 || s.lowMemory;
+    _hot = s.thermal >= 3;
+    if (eco != _eco) {
+      _eco = eco;
+      _send(commandMsg(eco ? 'eco' : 'normal'));
+    }
+  }
+
+  @override
+  void dispose() {
+    _readyTimer?.cancel();
+    _deviceTimer?.cancel();
+    sensorNotifier.removeListener(_sendSensor);
+    sensorTime.removeListener(_sendSensor);
+    _ml.dispose();
+    SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+    super.dispose();
+  }
+
+  // ------------------------------------------------------------------ persiapan ARCore & model
+
+  Future<void> _check() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      setState(() => _phase = _Phase.unsupported);
+      return;
+    }
+    var a = await ArChannel.availability();
+    for (var i = 0; a == 'checking' && i < 15; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      a = await ArChannel.availability();
+    }
+    if (!mounted) return;
+    switch (a) {
+      case 'installed':
+        await _ensurePermission();
+      case 'needs_install':
+        setState(() => _phase = _Phase.needsInstall);
+      default:
+        setState(() => _phase = _Phase.unsupported);
+    }
+  }
+
+  Future<void> _install() async {
+    if (await ArChannel.requestInstall()) await _check();
+  }
+
+  Future<void> _ensurePermission() async {
+    final ok = await ArChannel.cameraPermission();
+    if (!mounted) return;
+    if (!ok) {
+      setState(() => _phase = _Phase.noPermission);
+      return;
+    }
+    setState(() => _phase = _Phase.running);
+    _readyTimer = Timer(const Duration(seconds: 12), () {
+      if (mounted && !_unityReady) setState(() => _slow = true);
+    });
+  }
+
+  Future<void> _startModel() async {
+    int? threads;
+    try {
+      final saved = (await SharedPreferences.getInstance()).getString('ar_engine_cpu'); // dari Scan AR native
+      if (saved != null && saved.startsWith('cpu:')) threads = int.tryParse(saved.substring(4));
+    } catch (_) {}
+    if (threads == null || threads > _maxThreads) threads = _maxThreads;
+    await _ml.init(delegate: 'cpu', threads: threads);
+    if (mounted) setState(() {});
+  }
+
+  // ------------------------------------------------------------------ pesan Unity <-> Flutter
+
+  void _markReady() {
+    _readyTimer?.cancel();
+    setState(() {
+      _unityReady = true;
+      _slow = false;
+    });
+    _send(commandMsg('resume'));
+    if (_eco) _send(commandMsg('eco'));
+    _sendSensor();
+  }
+
+  void _send(Map<String, dynamic> msg) {
+    if (!_unityReady) return;
+    try {
+      sendToUnity(kUnityBridgeObject, kUnityBridgeMethod, jsonEncode(msg));
+    } catch (_) {}
+  }
+
+  void _sendSensor() {
+    final t = sensorTime.value;
+    final av = app.availableSensors;
+    if (t == null || av.isEmpty) return;
+    _send(sensorMsg(sensorNotifier.value, available: av, live: app.sensorFresh, time: t));
+  }
+
+  void _onUnity(String raw) {
+    final e = UnityEvent.parse(raw);
+    if (e == null || !mounted) return;
+    // 'ready' hanya dikirim sekali (Start). Saat halaman dibuka lagi, Unity sekadar dilanjutkan dari jeda,
+    // jadi pesan pertama apa pun (biasanya 'frame') juga menandakan Unity sudah siap.
+    if (!_unityReady) _markReady();
+    switch (e.type) {
+      case 'frame':
+        final f = UnityFrame.fromEvent(e);
+        if (f != null) unawaited(_onFrame(f));
+      case 'ask':
+        final r = (e.id == null ? null : _results[e.id]) ?? _lastResult;
+        if (r != null) unawaited(_openOver(ChatPage(ctx: r)));
+      case 'clear':
+        _saved.clear();
+      case 'open2d':
+        _leave(const ScanPage());
+      case 'close':
+        _leave();
+    }
+  }
+
+  /// Gambar kamera dari Unity (JPEG tegak) -> model yang sama dengan Scan 2D -> balasan frame_result.
+  Future<void> _onFrame(UnityFrame f) async {
+    if (!_ml.ready) {
+      _send(frameResultMsg(seq: f.seq, hint: _ml.error ?? 'Menyiapkan model AI…'));
+      return;
+    }
+    if (_hot) {
+      // tahap 'detect' agar panel analisis tetap tampil dan pesannya terbaca
+      _send(frameResultMsg(seq: f.seq, stage: UnityStage.detect, hint: 'HP panas · analisis dijeda sampai dingin'));
+      return;
+    }
+    if (!_ml.busy) {
+      try {
+        final rgb = await decodeJpegRgb(f.jpg);
+        _submitSeq = f.seq;
+        await _ml.submit(FrameInput.fromRgb(rgb));
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    final boxes = arDisplayBoxes(_ml.detections, grid: _ml.lastOutput?.plantGrid);
+    final progress = _ml.validator.progress(DateTime.now().millisecondsSinceEpoch);
+    _send(frameResultMsg(
+      seq: f.seq,
+      boxes: boxes,
+      progress: progress,
+      stage: stageFor(riceInView: _ml.riceInView, progress: progress),
+      hint: _ml.riceInView ? null : 'Arahkan kamera ke daun padi',
+    ));
+  }
+
+  /// Hasil stabil ±1,5 detik: validasi sensor, simpan ke Riwayat, lalu kirim ke Unity sebagai label.
+  void _onValidated(PlantHealthResult h, ValidationEvent ev, List<Detection> dets, FrameInput frame) {
+    if (_placing) return;
+    if (dets.isEmpty) {
+      _ml.resetValidation();
+      return;
+    }
+    _placing = true;
+    final seq = _submitSeq;
+    unawaited(_place(h, ev, dets, frame, seq).whenComplete(() {
+      _placing = false;
+      _ml.resetValidation(); // siap memvalidasi tanaman berikutnya
+    }));
+  }
+
+  Future<void> _place(PlantHealthResult h, ValidationEvent ev, List<Detection> dets, FrameInput frame, int seq) async {
+    final (u, v) = anchorPoint(dets);
+    ({Uint8List rgba, int width, int height})? p;
+    try {
+      p = frame.previewRgba(width: 240);
+    } catch (_) {}
+    var maturity = 50;
+    if (p != null) {
+      try {
+        maturity = scanService.analyzeFrame(p.rgba).maturity;
+      } catch (_) {}
+    }
+    // Kamera mendiagnosis, sensor IoT memvalidasi dan mencari penyebab daun menguning.
+    final check = sensorCheckFor(h, maturity);
+    final d = describeHealth(h, cfg: _ml.config);
+    final advice = combinedAdvice(d.recommendations, check);
+    final r = ScanResult(
+      healthScoreOf(h),
+      maturity,
+      h.status == 'terindikasi',
+      [d.subtitle, ...d.notes].join('. '),
+      conf: (h.score * 100).round().clamp(0, 100),
+      spot: spotFreeOf(dets),
+      title: d.title,
+      label: h.label,
+      level: h.level,
+      advice: advice.join(' '),
+      phmStatus: h.status,
+      detections: dets,
+      check: check,
+    );
+    final saved = await _saveToHistory(r, h, ev, p);
+    final id = 'u${_nextId++}';
+    _results[id] = r;
+    _lastResult = r;
+    _send(validatedMsg(
+      id: id,
+      u: u,
+      v: v,
+      seq: seq,
+      box: anchorBox(dets),
+      label: h.label,
+      title: h.label == 'Healthy' ? 'Padi Sehat' : (kNamaPenyakit[h.label] ?? d.title),
+      status: h.status,
+      level: h.level,
+      color: kWarnaKelas[h.label] ?? Colors.white,
+      score: h.score,
+      advice: advice,
+      check: check,
+      saved: saved,
+    ));
+  }
+
+  /// Simpan hasil tervalidasi ke Riwayat (sumber 'ar'), sama seperti Scan AR native.
+  Future<bool> _saveToHistory(ScanResult r, PlantHealthResult h, ValidationEvent ev, ({Uint8List rgba, int width, int height})? p) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final key = h.label ?? '-';
+    final prev = _saved[key];
+    if (prev != null && now - prev < _resaveMs) return false;
+    _saved[key] = now;
+    final rec = app.addScan(r, DateTime.fromMillisecondsSinceEpoch(ev.startMs), source: 'ar');
+    if (p != null) {
+      try {
+        scanThumbs[rec.time.millisecondsSinceEpoch] = ScanThumb(await ScanSession.encodePng(p.rgba, p.width, p.height), p.width, p.height);
+        app.refresh();
+      } catch (_) {}
+    }
+    return true;
+  }
+
+  /// Halaman lain di atas Scan AR (mis. Tanya AgroLens): Unity dijeda selama halaman itu terbuka agar
+  /// kamera, ARCore, dan analisis tidak terus berjalan di belakang (panas dan boros baterai).
+  Future<void> _openOver(Widget page) async {
+    _send(commandMsg('pause'));
+    try {
+      pauseUnity();
+    } catch (_) {}
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+    if (!mounted || _leaving) return;
+    try {
+      resumeUnity();
+    } catch (_) {}
+    _send(commandMsg('resume'));
+  }
+
+  /// Keluar: Unity dijeda dulu agar kamera ARCore dilepas sebelum halaman lain membuka kamera.
+  Future<void> _leave([Widget? next]) async {
+    if (_leaving) return;
+    setState(() => _leaving = true);
+    _send(commandMsg('pause'));
+    try {
+      pauseUnity();
+    } catch (_) {}
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    if (!mounted) return;
+    if (next != null) {
+      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => next));
+    } else {
+      Navigator.pop(context);
+    }
+  }
+
+  // ------------------------------------------------------------------ tampilan
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _leave();
+        },
+        child: Scaffold(
+          backgroundColor: Colors.black,
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (_phase == _Phase.running && !_leaving) EmbedUnity(onMessageFromUnity: _onUnity),
+              if (_phase != _Phase.running)
+                Center(child: _setupCard())
+              else if (!_unityReady)
+                Center(child: _loadingCard()),
+            ],
+          ),
+        ),
+      );
+
+  Widget _loadingCard() => _card(
+        _slow ? Icons.warning_amber_rounded : Icons.view_in_ar,
+        _slow ? 'Tampilan AR belum siap' : 'Memuat tampilan AR…',
+        _slow ? 'Tampilan AR Unity belum merespons. Coba tunggu sebentar lagi, atau gunakan Scan 2D.' : 'Menyiapkan kamera AR dan model AI.',
+        _slow
+            ? Wrap(spacing: 8, children: [
+                OutlinedButton(onPressed: _leave, child: const Text('Kembali')),
+                FilledButton(onPressed: () => _leave(const ScanPage()), child: const Text('Buka Scan 2D')),
+              ])
+            : const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3)),
+      );
+
+  Widget _setupCard() {
+    final (IconData icon, String title, String body, Widget? action) = switch (_phase) {
+      _Phase.checking => (Icons.hourglass_top, 'Memeriksa dukungan AR…', 'Sebentar, memeriksa ARCore di HP ini.', null),
+      _Phase.needsInstall => (
+          Icons.download,
+          'Perlu Google Play Services for AR',
+          'Mode AR memakai ARCore dari Google. Pasang atau perbarui dari Play Store, lalu kembali ke aplikasi.',
+          FilledButton(onPressed: _install, child: const Text('Pasang sekarang')),
+        ),
+      _Phase.noPermission => (
+          Icons.no_photography,
+          'Izin kamera diperlukan',
+          'Mode AR membutuhkan kamera untuk menampilkan label pada tanaman.',
+          FilledButton(onPressed: _ensurePermission, child: const Text('Izinkan kamera')),
+        ),
+      _ => (
+          Icons.view_in_ar,
+          'HP ini belum mendukung AR',
+          'ARCore tidak tersedia di perangkat ini. Gunakan Scan 2D; hasil analisisnya sama.',
+          FilledButton(onPressed: () => _leave(const ScanPage()), child: const Text('Buka Scan 2D')),
+        ),
+    };
+    return _card(icon, title, body, action);
+  }
+
+  Widget _card(IconData icon, String title, String body, Widget? action) => Container(
+        margin: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 40),
+            const SizedBox(height: 10),
+            Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 6),
+            Text(body, textAlign: TextAlign.center),
+            if (action != null) ...[const SizedBox(height: 14), action],
+          ],
+        ),
+      );
+}
+
+/// JPEG -> RGB 8-bit (memakai dart:ui, tanpa package tambahan).
+Future<RgbImage> decodeJpegRgb(Uint8List jpg) async {
+  final codec = await ui.instantiateImageCodec(jpg);
+  final frame = await codec.getNextFrame();
+  final img = frame.image;
+  try {
+    final bd = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
+    if (bd == null) throw StateError('dekode JPEG gagal');
+    final rgba = bd.buffer.asUint8List(bd.offsetInBytes, bd.lengthInBytes);
+    return RgbImage(img.width, img.height, rgbaToRgb(rgba, img.width, img.height));
+  } finally {
+    img.dispose();
+    codec.dispose();
+  }
+}

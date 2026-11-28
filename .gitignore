@@ -51,3 +51,6 @@ app.*.map.json
 log_error.txt
 *.log
 
+
+# Hasil ekspor Unity (±565 MB). Buat ulang dari unity/Agrolens_AR_PTC: AgroLens -> Ekspor ke Flutter (Android)
+/android/unityLibrary/

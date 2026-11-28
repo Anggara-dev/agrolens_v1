@@ -2,6 +2,8 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // .aar milik Unity (ARPresto, UnityARCore, unityandroidpermissions) di android/unityLibrary/libs
+        flatDir { dirs(rootProject.file("unityLibrary/libs")) }
     }
 }
 
