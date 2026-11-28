@@ -21,6 +21,11 @@ const int kPlantGrid = 52;
 /// Porsi minimal sel berwarna tanaman di sekitar kotak agar kotak dianggap objek padi.
 const double kMinRicePlantRatio = 0.015;
 
+/// Porsi minimal sel berwarna tanaman DI DALAM kotak itu sendiri. Kotak pada daun padi (sehat maupun
+/// berbercak, menguning, atau coklat kering) hampir selalu memuat warna tanaman; kotak yang hanya berada
+/// di sebelah tanaman (bingkai layar, meja, bayangan gelap, langit) tidak, sehingga ditolak.
+const double kMinRiceInBoxRatio = 0.10;
+
 /// Warna rata-rata sel termasuk warna tanaman? (sama dengan plantPixelRatio di scan_attempt.dart)
 bool isPlantRgb(double r, double g, double b) {
   final mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
@@ -96,8 +101,13 @@ double plantRatioAround(Uint8List grid, Detection d, {int g = kPlantGrid, double
   return s / ((j2 - j1) * (i2 - i1));
 }
 
-/// Hanya kotak yang berada pada objek berwarna tanaman. [grid] null (mis. Uji Model) = tanpa penyaringan.
-List<Detection> riceDetections(List<Detection> dets, Uint8List? grid, {double minRatio = kMinRicePlantRatio}) {
+/// Hanya kotak yang berada pada objek berwarna tanaman: sekitar kotak DAN isi kotak itu sendiri.
+/// [grid] null (mis. Uji Model) = tanpa penyaringan.
+List<Detection> riceDetections(List<Detection> dets, Uint8List? grid,
+    {double minRatio = kMinRicePlantRatio, double minInBox = kMinRiceInBoxRatio}) {
   if (grid == null || grid.length != kPlantGrid * kPlantGrid) return dets;
-  return [for (final d in dets) if (plantRatioAround(grid, d) >= minRatio) d];
+  return [
+    for (final d in dets)
+      if (plantRatioAround(grid, d) >= minRatio && plantRatioAround(grid, d, expand: 1.0, minFrac: 0.0) >= minInBox) d
+  ];
 }

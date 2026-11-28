@@ -3,7 +3,9 @@ import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../data.dart';
+import '../features/ar/ar_channel.dart';
 import '../features/ar/ar_scan_page.dart';
+import '../features/ar/unity_scan_page.dart';
 import '../features/scan_live/app_bridge.dart';
 import '../features/scan_live/camera_frame.dart';
 import '../features/scan_live/detection_painter.dart';
@@ -232,7 +234,13 @@ class _ScanPageState extends State<ScanPage> {
       await c?.dispose();
     } catch (_) {}
     if (!mounted) return;
-    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const ArScanPage()));
+    // Tampilan Unity bila ikut APK; bila tidak (mis. build tanpa android/unityLibrary), Scan AR native.
+    final unity = await ArChannel.hasUnity();
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => unity ? const UnityScanPage() : const ArScanPage()),
+    );
   }
 
   void _onFrame(CameraImage img) {
@@ -465,11 +473,16 @@ class _ScanPageState extends State<ScanPage> {
       var scale = size.aspectRatio * c.value.aspectRatio;
       if (scale < 1) scale = 1 / scale;
       final dets = stage == _Stage.scanning ? _ml.detections : (result?.detections ?? const <Detection>[]);
-      return SizedBox.expand(
-          child: ClipRect(
-              child: Transform.scale(
-                  scale: scale,
-                  child: Center(child: CameraPreview(c, child: CustomPaint(painter: DetectionPainter(dets, frameAspect: _frameAspect)))))));
+      // Pratinjau diperbesar sampai menutupi layar (tepinya terpotong). Kotak deteksi digambar di lapisan
+      // seukuran layar, bukan di dalam pratinjau, agar kotak dan label tidak ikut terpotong di luar layar.
+      final portrait = MediaQuery.orientationOf(context) == Orientation.portrait;
+      final previewAspect = portrait ? 1 / c.value.aspectRatio : c.value.aspectRatio;
+      return Stack(fit: StackFit.expand, children: [
+        ClipRect(child: Transform.scale(scale: scale, child: Center(child: CameraPreview(c)))),
+        CustomPaint(
+          painter: DetectionPainter(dets, frameAspect: _frameAspect, previewAspect: previewAspect, insets: MediaQuery.paddingOf(context)),
+        ),
+      ]);
     }
     return AppImage('rice_close', fallback: gradientBox(const [Color(0xFFB8C93A), Color(0xFFD9A441), Color(0xFF8A6A2A)]));
   }

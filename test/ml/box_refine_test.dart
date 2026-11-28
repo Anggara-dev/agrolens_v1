@@ -94,6 +94,26 @@ void main() {
     expect(riceDetections([d], null), [d]); // tanpa grid (Uji Model) = tidak disaring
   });
 
+  test('bukan padi: kotak di area gelap di sebelah tanaman ditolak (isi kotak harus berwarna tanaman)', () {
+    // Separuh kanan gambar daun hijau, separuh kiri gelap (bingkai layar / bayangan).
+    final img = Float64List(416 * 416 * 3);
+    for (var y = 0; y < 416; y++) {
+      for (var x = 0; x < 416; x++) {
+        final i = (y * 416 + x) * 3;
+        final leaf = x >= 208;
+        img[i] = leaf ? 60 : 20;
+        img[i + 1] = leaf ? 140 : 22;
+        img[i + 2] = leaf ? 40 : 25;
+      }
+    }
+    final grid = plantGrid(img, 416);
+    const gelap = Detection('Blast', 0.34, 0.15, 0.05, 0.45, 0.25); // seluruhnya di area gelap, dekat daun
+    const daun = Detection('Healthy', 0.88, 0.55, 0.2, 0.95, 0.8); // di atas daun
+    const tepi = Detection('Brown Spot', 0.6, 0.35, 0.3, 0.65, 0.6); // separuh di daun
+    expect(plantRatioAround(grid, gelap), greaterThan(kMinRicePlantRatio)); // aturan lama saja: lolos
+    expect(riceDetections([gelap, daun, tepi], grid), [daun, tepi]);
+  });
+
   test('pemetaan kotak ke pratinjau saat rasio frame berbeda (4:3 frame, 3:2 pratinjau)', () {
     // frame potret 480x640 (0,75), pratinjau 480x720 (0,667): pratinjau = tengah lebar frame.
     const view = Size(300, 450);
@@ -107,5 +127,23 @@ void main() {
     expect(r.right, closeTo((0.75 - o) / k * 300, 1e-9));
     expect(r.top, closeTo(0.25 * 450, 1e-9)); // tinggi tidak berubah
     expect(mapBoxToView(const Detection('Blast', 0.9, 0.0, 0.1, 0.04, 0.2), view, 0.75), isNull); // di luar tampilan
+  });
+
+  test('kotak tetap di dalam layar saat pratinjau diperbesar menutupi layar (Scan 2D)', () {
+    // Frame & pratinjau potret 3:4 (0,75), layar HP 1080x2460 (±0,44): hanya bagian tengah lebar yang terlihat.
+    const screen = Size(1080, 2460);
+    const lebar = Detection('Tungro', 0.34, 0.02, 0.2, 0.98, 0.7); // hampir selebar frame
+    final r = mapBoxToView(lebar, screen, 0.75, previewAspect: 0.75)!;
+    expect(r.left, 0);
+    expect(r.right, screen.width);
+    expect(r.top, closeTo(0.2 * 2460, 1e-6)); // tinggi pratinjau = tinggi layar
+    // Kotak di tengah frame ikut membesar sesuai potongan.
+    const tengah = Detection('Blast', 0.9, 0.4, 0.4, 0.6, 0.6);
+    final m = mapBoxToView(tengah, screen, 0.75, previewAspect: 0.75)!;
+    final k = (1080 / 2460) / 0.75, o = (1 - k) / 2;
+    expect(m.left, closeTo((0.4 - o) / k * 1080, 1e-6));
+    expect(m.right, closeTo((0.6 - o) / k * 1080, 1e-6));
+    // Kotak di tepi kiri frame tidak terlihat di layar.
+    expect(mapBoxToView(const Detection('Blast', 0.9, 0.0, 0.3, 0.1, 0.5), screen, 0.75, previewAspect: 0.75), isNull);
   });
 }
