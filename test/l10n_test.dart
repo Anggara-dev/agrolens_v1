@@ -2,6 +2,7 @@
 // dan penyimpanan pilihan bahasa. Semua impor lewat package: agar memakai appLang yang sama dengan lib.
 import 'package:agrolens_v1/features/ar/unity_protocol.dart';
 import 'package:agrolens_v1/l10n.dart';
+import 'package:agrolens_v1/ml/crop_context.dart';
 import 'package:agrolens_v1/ml/detection.dart';
 import 'package:agrolens_v1/ml/plant_health_model.dart';
 import 'package:agrolens_v1/ml/sensor_reading.dart';
@@ -58,14 +59,51 @@ void main() {
     });
 
     test('describeHealth berbahasa Inggris saat English dipilih', () {
-      final r = evaluatePlantHealth([Detection('Brown Spot', 0.9, 0.2, 0.2, 0.3, 0.3)], null, null, DateTime(2026, 11, 2));
-      final id = describeHealth(r);
+      PlantHealthResult eval() => evaluatePlantHealth([Detection('Brown Spot', 0.9, 0.2, 0.2, 0.3, 0.3)], null, null, DateTime(2026, 11, 2));
+      final id = describeHealth(eval());
       appLang.value = AppLang.en;
-      final en = describeHealth(r);
+      final en = describeHealth(eval());
       expect(en.title, isNot(id.title));
       expect(en.title, contains('Brown Spot'));
       expect(en.recommendations, isNotEmpty);
-      expect(en.recommendations.join(' '), isNot(contains('pupuk')));
+      expect(en.recommendations.join(' '), isNot(contains('upuk')));
+    });
+
+    test('PHM v5 (narasi, faktor lingkungan, saran, catatan, kartu) berbahasa Inggris saat English dipilih', () {
+      final t = DateTime(2026, 11, 25, 12);
+      final sensor = SensorReading(
+        temperatureC: 25,
+        airHumidityPct: 93,
+        soilPh: 5.0,
+        soilMoisturePct: 60,
+        timestamp: t,
+        history: EnvSummary(until: t, coverageHours: 24, rhHours90: 8, rhHours85: 10, tempMean: 25, soilMin: 60),
+      );
+      final crop = CropContext.fromPlanting(DateTime(2026, 10, 6), t, variety: 'Inpari 32', durationHss: 120);
+      PlantHealthResult eval(String label) => evaluatePlantHealth(
+          [Detection(label, 0.9, 0.2, 0.2, 0.4, 0.4), Detection('Brown Spot', 0.5, 0.6, 0.6, 0.7, 0.7)], {label: 0.9}, sensor, t,
+          crop: crop);
+      String all(PlantHealthResult r) {
+        final d = describeHealth(r);
+        return [d.title, d.subtitle, ...d.notes, ...d.recommendations, healthNarrative(r), sensorSummaryText(r)].join(' | ');
+      }
+
+      for (final label in ['Blast', 'Blight', 'Brown Spot', 'Tungro']) {
+        appLang.value = AppLang.id;
+        final r = eval(label);
+        final idText = all(r);
+        expect(idText, contains('Tanaman'));
+        appLang.value = AppLang.en;
+        final en = eval(label);
+        expect(en.term, r.term); // hanya teks yang berubah, bukan hasil
+        expect(en.risk, r.risk);
+        final enText = all(en);
+        for (final w in [' yang ', ' dan ', 'Tanaman', 'kelembapan', 'Periksa', 'Keyakinan', 'Risiko', 'fase ']) {
+          expect(enText, isNot(contains(w)), reason: '$label: "$w" masih ada di: $enText');
+        }
+      }
+      expect(kNamaRisiko['tinggi'], 'High');
+      expect(kNamaSensor['soil'], 'Soil moisture');
     });
 
     test('ringkasan sensor PHM untuk Unity berbahasa Inggris saat English dipilih', () {

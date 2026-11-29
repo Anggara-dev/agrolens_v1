@@ -7,6 +7,7 @@
 // lalu catatan dan disclaimer NFR-20.
 import 'package:flutter/material.dart';
 
+import '../../l10n.dart';
 import '../../ml/plant_health_model.dart';
 
 const _kDark = Color(0xFF1B1F1A);
@@ -26,11 +27,11 @@ Color termColor(String term) => switch (term) {
     };
 
 (IconData, Color, String) relationStyle(String relation) => switch (relation) {
-      'mendukung' => (Icons.trending_up_rounded, const Color(0xFFF57C00), 'Mendukung'),
-      'tidak_mendukung' => (Icons.trending_flat_rounded, const Color(0xFF2E7D32), 'Tidak mendukung'),
-      'perlu_diperhatikan' => (Icons.priority_high_rounded, const Color(0xFFF9A825), 'Perlu diperhatikan'),
-      'tidak_berkaitan' => (Icons.link_off_rounded, const Color(0xFF757575), 'Tidak berkaitan'),
-      _ => (Icons.help_outline_rounded, const Color(0xFF9E9E9E), 'Tidak dapat dinilai'),
+      'mendukung' => (Icons.trending_up_rounded, const Color(0xFFF57C00), tr('Mendukung', 'Favorable')),
+      'tidak_mendukung' => (Icons.trending_flat_rounded, const Color(0xFF2E7D32), tr('Tidak mendukung', 'Not favorable')),
+      'perlu_diperhatikan' => (Icons.priority_high_rounded, const Color(0xFFF9A825), tr('Perlu diperhatikan', 'Needs attention')),
+      'tidak_berkaitan' => (Icons.link_off_rounded, const Color(0xFF757575), tr('Tidak berkaitan', 'Not related')),
+      _ => (Icons.help_outline_rounded, const Color(0xFF9E9E9E), tr('Tidak dapat dinilai', 'Cannot be assessed')),
     };
 
 IconData actionIcon(String category) => switch (category) {
@@ -50,10 +51,12 @@ class PhmDiagnosisPlaceholder extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(color: const Color(0xFFF3F7EC), borderRadius: BorderRadius.circular(14)),
-        child: const Text(
-          'Hasil Diagnosis akan muncul di sini setelah pindaian tervalidasi: kondisi tanaman, kaitannya dengan '
-          'data sensor, tingkat risiko, dan saran tindakan.',
-          style: TextStyle(fontSize: 12.5, color: Colors.black54),
+        child: Text(
+          tr('Hasil Diagnosis akan muncul di sini setelah pindaian tervalidasi: kondisi tanaman, kaitannya dengan '
+              'data sensor, tingkat risiko, dan saran tindakan.',
+              'The Diagnosis Result appears here after a scan is validated: plant condition, its link with '
+              'sensor data, risk level, and suggested actions.'),
+          style: const TextStyle(fontSize: 12.5, color: Colors.black54),
         ),
       );
 }
@@ -102,11 +105,11 @@ class PhmDiagnosisCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('HASIL DIAGNOSIS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.black45, letterSpacing: 0.6)),
+                      Text(tr('HASIL DIAGNOSIS', 'DIAGNOSIS RESULT'), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.black45, letterSpacing: 0.6)),
                       const SizedBox(height: 2),
                       Text(healthTitle(r), style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: tc)),
                       if (r.term != 'belum dapat dipastikan')
-                        Text('Keyakinan ${r.level} (${(r.score * 100).round()}%)',
+                        Text(tr('Keyakinan ${levelName(r.level)} (${(r.score * 100).round()}%)', '${levelName(r.level)} confidence (${(r.score * 100).round()}%)'),
                             style: const TextStyle(fontSize: 12, color: Colors.black54)),
                     ],
                   ),
@@ -114,7 +117,7 @@ class PhmDiagnosisCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(color: rc.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-                  child: Text('Risiko ${kNamaRisiko[r.risk]!.toLowerCase()}',
+                  child: Text(tr('Risiko ${kNamaRisiko[r.risk]!.toLowerCase()}', '${kNamaRisiko[r.risk]} risk'),
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: rc)),
                 ),
                 if (onToggle != null)
@@ -128,21 +131,21 @@ class PhmDiagnosisCard extends StatelessWidget {
           if (open) ...[
             // ---- 3. faktor lingkungan
             if (links.isNotEmpty || quality.isNotEmpty || values.isNotEmpty) ...[
-              _section('FAKTOR LINGKUNGAN'),
+              _section(tr('FAKTOR LINGKUNGAN', 'ENVIRONMENTAL FACTORS')),
               if (values.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 4),
-                  child: Text('Sensor${r.freshness == 'terlambat' ? ' (bukan data terkini)' : ''}: $values',
+                  child: Text('Sensor${r.freshness == 'terlambat' ? tr(' (bukan data terkini)', ' (not current)') : ''}: $values',
                       style: const TextStyle(fontSize: 12, color: Colors.black54)),
                 ),
               for (final l in links) _LinkRow(l),
               for (final f in quality)
-                _Row(Icons.sensors_off_outlined, const Color(0xFFD32F2F), 'Periksa sensor',
+                _Row(Icons.sensors_off_outlined, const Color(0xFFD32F2F), tr('Periksa sensor', 'Check sensor'),
                     PlantHealthResult.qualityText(f)),
             ],
             // ---- 4. saran tindakan
             if (r.actions.isNotEmpty) ...[
-              _section('SARAN TINDAKAN'),
+              _section(tr('SARAN TINDAKAN', 'SUGGESTED ACTIONS')),
               for (final a in r.actions)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 4),
@@ -158,7 +161,7 @@ class PhmDiagnosisCard extends StatelessWidget {
             ],
             // ---- catatan
             if (r.notes.isNotEmpty) ...[
-              _section('CATATAN'),
+              _section(tr('CATATAN', 'NOTES')),
               for (final n in r.notes)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 2),
