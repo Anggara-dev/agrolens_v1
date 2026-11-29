@@ -3,7 +3,6 @@
 // 1:1 Hasil_Analisis (Kondisi_Visual, Penilaian_Kesehatan, Rekomendasi) + Data_Sensor.
 // v3: hasil tervalidasi DISIMPAN OTOMATIS (tanpa tombol) beserta gambar frame & kotak deteksi.
 // Saat ini disimpan di memori (hilang saat aplikasi ditutup); nanti ganti dengan Firebase.
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 

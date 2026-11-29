@@ -110,7 +110,7 @@ namespace AgroLens.AR
     [Serializable]
     public class OutMsg
     {
-        public string type; // ready | placed | detail | ask | clear | open2d | close | tracking
+        public string type; // ready | placed | detail | ask | clear | close | tracking
         public string id;
         public string text;
         public string method; // cara label ditempel: plane | point | depth | instant

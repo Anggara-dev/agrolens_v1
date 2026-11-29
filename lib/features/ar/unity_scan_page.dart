@@ -1,6 +1,6 @@
 // Scan AR versi Unity (unity/Agrolens_AR_PTC) — SRS FR-33..FR-36.
 // Unity (AR Foundation + ARCore) menampilkan kamera AR, HUD pindai, label 3D, dan lembar detail.
-// Diagnosis tetap dibuat di sini: gambar kamera dari Unity dianalisis model yang sama dengan Scan 2D
+// Diagnosis tetap dibuat di sini: gambar kamera dari Unity dianalisis model yang sama dengan Scan AR native
 // (YOLO26n + MobileNetV3 + Plant Health Model), divalidasi sensor IoT, disimpan ke Riwayat, lalu
 // hasilnya dikirim ke Unity untuk ditempel sebagai label (FR-36: AR hanya media visualisasi).
 // Format pesan: lib/features/ar/unity_protocol.dart dan docs/UNITY_SCAN_AR.md.
@@ -23,12 +23,12 @@ import '../../ml/plant_health_model.dart';
 import '../../ml/scan_validator.dart';
 import '../../ml/sensor_validation.dart';
 import '../../screens/chat.dart';
-import '../../screens/scan.dart';
 import '../../state.dart' show app;
 import '../scan_live/app_bridge.dart';
 import '../scan_live/detection_painter.dart';
 import '../scan_live/scan_session.dart';
 import 'ar_channel.dart';
+import 'ar_scan_page.dart';
 import 'unity_protocol.dart';
 
 enum _Phase { checking, needsInstall, unsupported, noPermission, running }
@@ -149,6 +149,7 @@ class _UnityScanPageState extends State<UnityScanPage> {
     } catch (_) {}
     if (threads == null || threads > _maxThreads) threads = _maxThreads;
     await _ml.init(delegate: 'cpu', threads: threads);
+    _ml.recordModelVersion();
     if (mounted) setState(() {});
   }
 
@@ -197,14 +198,12 @@ class _UnityScanPageState extends State<UnityScanPage> {
         if (r != null) unawaited(_openOver(ChatPage(ctx: r)));
       case 'clear':
         _saved.clear();
-      case 'open2d':
-        _leave(const ScanPage());
       case 'close':
         _leave();
     }
   }
 
-  /// Gambar kamera dari Unity (JPEG tegak) -> model yang sama dengan Scan 2D -> balasan frame_result.
+  /// Gambar kamera dari Unity (JPEG tegak) -> model yang sama dengan Scan AR native -> balasan frame_result.
   Future<void> _onFrame(UnityFrame f) async {
     if (!_ml.ready) {
       _send(frameResultMsg(seq: f.seq, hint: _ml.error ?? tr('Menyiapkan model AI…', 'Preparing the AI model…')));
@@ -378,12 +377,13 @@ class _UnityScanPageState extends State<UnityScanPage> {
         _slow ? Icons.warning_amber_rounded : Icons.view_in_ar,
         _slow ? tr('Tampilan AR belum siap', 'AR view not ready') : tr('Memuat tampilan AR…', 'Loading the AR view…'),
         _slow
-            ? tr('Tampilan AR Unity belum merespons. Coba tunggu sebentar lagi, atau gunakan Scan 2D.', 'The Unity AR view is not responding yet. Wait a little longer, or use 2D Scan.')
+            ? tr('Tampilan AR Unity belum merespons. Coba tunggu sebentar lagi, atau pakai Scan AR ringan (analisis sama).',
+                'The Unity AR view is not responding yet. Wait a little longer, or use the lite AR Scan (same analysis).')
             : tr('Menyiapkan kamera AR dan model AI.', 'Preparing the AR camera and AI model.'),
         _slow
             ? Wrap(spacing: 8, children: [
                 OutlinedButton(onPressed: _leave, child: Text(tr('Kembali', 'Back'))),
-                FilledButton(onPressed: () => _leave(const ScanPage()), child: Text(tr('Buka Scan 2D', 'Open 2D Scan'))),
+                FilledButton(onPressed: () => _leave(const ArScanPage()), child: Text(tr('Scan AR ringan', 'Lite AR Scan'))),
               ])
             : const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3)),
       );
@@ -407,8 +407,9 @@ class _UnityScanPageState extends State<UnityScanPage> {
       _ => (
           Icons.view_in_ar,
           tr('HP ini belum mendukung AR', 'This phone does not support AR yet'),
-          tr('ARCore tidak tersedia di perangkat ini. Gunakan Scan 2D; hasil analisisnya sama.', 'ARCore is not available on this device. Use 2D Scan; the analysis result is the same.'),
-          FilledButton(onPressed: () => _leave(const ScanPage()), child: Text(tr('Buka Scan 2D', 'Open 2D Scan'))),
+          tr('Scan AgroLens memakai ARCore dari Google, dan ARCore tidak tersedia di perangkat ini. Gunakan HP yang mendukung ARCore.',
+              'AgroLens Scan uses Google ARCore, which is not available on this device. Use a phone that supports ARCore.'),
+          FilledButton(onPressed: _leave, child: Text(tr('Kembali', 'Back'))),
         ),
     };
     return _card(icon, title, body, action);

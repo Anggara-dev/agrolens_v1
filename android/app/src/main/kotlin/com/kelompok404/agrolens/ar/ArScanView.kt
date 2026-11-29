@@ -94,8 +94,8 @@ class ArScanView(private val activity: Activity, private val bridge: ArBridge) :
     }
 
     /**
-     * Lepas kamera ARCore sekarang juga (pause + close). Dipanggil Dart SEBELUM pindah ke Scan 2D:
-     * bila plugin kamera Scan 2D membuka kamera saat ARCore masih memegangnya, kamera ARCore direbut dan
+     * Lepas kamera ARCore sekarang juga (pause + close). Dipanggil Dart SEBELUM menutup halaman atau pindah ke
+     * tampilan lain: bila kamera dibuka pihak lain saat ARCore masih memegangnya, kamera ARCore direbut dan
      * ARCore crash ("Session has been closed; further changes are illegal", logcat 10/11). Aman dipanggil berkali-kali.
      */
     fun release() {
@@ -128,7 +128,7 @@ class ArScanView(private val activity: Activity, private val bridge: ArBridge) :
         bridge.emit(mapOf("type" to "session", "depth" to depthSupported, "rotation" to rotation))
     }
 
-    /** Putaran gambar kamera relatif terhadap layar (kamera belakang), sama dengan cara Scan 2D memakai sensorOrientation. */
+    /** Putaran gambar kamera relatif terhadap layar (kamera belakang), dihitung dari sensorOrientation. */
     private fun imageRotation(s: Session): Int {
         val sensor = try {
             val cm = activity.getSystemService(CameraManager::class.java)

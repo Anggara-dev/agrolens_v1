@@ -2,7 +2,7 @@
 
 Proyek Unity di [`unity/Agrolens_AR_PTC`](../unity/Agrolens_AR_PTC) adalah tampilan Scan AR yang lebih kaya untuk aplikasi AgroLens. Proyek ini memakai Unity 2022.3.62f3, AR Foundation 5.2, dan ARCore.
 
-> **Status:** tampilan ini disematkan ke aplikasi lewat paket `flutter_embed_unity`. Tombol **AR** di halaman Scan membuka tampilan Unity bila `android/unityLibrary` ikut dibuild, dan memakai Scan AR native ([`SCAN_AR.md`](SCAN_AR.md)) bila tidak. Rinciannya ada di bagian akhir dokumen ini.
+> **Status:** tampilan ini disematkan ke aplikasi lewat paket `flutter_embed_unity`. Tombol **Deteksi** membuka tampilan Unity bila `android/unityLibrary` ikut dibuild, dan memakai Scan AR native ([`SCAN_AR.md`](SCAN_AR.md)) bila tidak. Rinciannya ada di bagian akhir dokumen ini.
 
 **Pembagian peran**
 - **Flutter** tetap membuat diagnosis: YOLO26n, MobileNetV3, Plant Health Model, dan validasi sensor IoT (`lib/ml/sensor_validation.dart`). Hasil ini juga yang disimpan ke Riwayat.
@@ -57,7 +57,7 @@ sendToUnity('AgroBridge', 'OnFlutterMessage', jsonEncode(msg)); // flutter_embed
 | `frame` | `seq`, `w`, `h`, `t`, `jpg` (JPEG base64, sudah tegak, sisi terpanjang 416 px = ukuran input YOLO). Frame berikutnya baru dikirim setelah `frame_result` dengan `seq` yang sama diterima (batas tunggu 2 detik). |
 | `placed` | `id`, `method` (`plane`/`point`/`depth`/`instant`), `distance` |
 | `detail` / `ask` | `id` label yang diketuk / tombol Tanya AgroLens |
-| `clear`, `open2d`, `close`, `tracking` (`text`) | Tombol bilah bawah, tombol kembali, dan status AR |
+| `clear`, `close`, `tracking` (`text`) | Tombol bilah bawah, tombol kembali, dan status AR |
 
 Koordinat kotak deteksi dan `u`, `v` mengacu pada gambar tegak yang dikirim Unity. Unity memetakannya ke layar dengan aturan *aspect fill*, sama seperti latar kamera ARCore.
 
@@ -76,7 +76,7 @@ Batasan: permukaan polos atau mengilap (layar laptop/HP, dinding putih) hampir t
 
 ## Hanya objek padi
 
-Kotak YOLO baru dianggap objek padi bila sel berwarna tanaman (hijau sampai kuning-coklat) ada di sekitar kotak **dan** mengisi minimal 10 % isi kotak itu sendiri ([`lib/ml/rice_gate.dart`](../lib/ml/rice_gate.dart)). Aturan kedua menolak kotak di area gelap, bingkai layar, atau meja di sebelah tanaman. Aturan ini berlaku untuk Scan 2D dan Scan AR. HUD AR hanya menggambar kotak dengan keyakinan ≥ 45 % yang isinya minimal 25 % berwarna tanaman.
+Kotak YOLO baru dianggap objek padi bila sel berwarna tanaman (hijau sampai kuning-coklat) ada di sekitar kotak **dan** mengisi minimal 10 % isi kotak itu sendiri ([`lib/ml/rice_gate.dart`](../lib/ml/rice_gate.dart)). Aturan kedua menolak kotak di area gelap, bingkai layar, atau meja di sebelah tanaman. Aturan ini berlaku untuk tampilan Unity dan Scan AR native. HUD AR hanya menggambar kotak dengan keyakinan ≥ 45 % yang isinya minimal 25 % berwarna tanaman.
 
 ## Agar HP tidak panas, macet, atau tertutup paksa
 
@@ -94,11 +94,11 @@ Kotak YOLO baru dianggap objek padi bila sel berwarna tanaman (hijau sampai kuni
 Paket yang dipakai adalah [`flutter_embed_unity`](https://pub.dev/packages/flutter_embed_unity) 2.0.0 beserta `flutter_embed_unity_2022_3_android` (implementasi Android untuk Unity 2022.3). `flutter_unity_widget` tidak dipakai karena versi stabil terakhirnya (2022.2.1, Januari 2024) belum mendukung Android Gradle Plugin 8 ke atas.
 
 **Alur di aplikasi**
-1. Tombol **AR** di halaman Scan memanggil `ArChannel.hasUnity()`. Bila tampilan Unity ikut di APK, yang dibuka [`UnityScanPage`](../lib/features/ar/unity_scan_page.dart); bila tidak, Scan AR native ([`SCAN_AR.md`](SCAN_AR.md)).
+1. Tombol **Deteksi** (halaman Scan) memanggil `ArChannel.hasUnity()`. Bila tampilan Unity ikut di APK, yang dibuka [`UnityScanPage`](../lib/features/ar/unity_scan_page.dart); bila tidak, Scan AR native ([`SCAN_AR.md`](SCAN_AR.md)).
 2. `UnityScanPage` memeriksa ARCore dan izin kamera, lalu menampilkan `EmbedUnity`.
 3. Pesan `frame` dari Unity didekode (JPEG → RGB) dan dianalisis `ScanSession` (YOLO26n + MobileNetV3 + Plant Health Model, CPU paling banyak 2 thread), lalu dibalas `frame_result`.
 4. Saat hasil stabil ±1,5 detik: validasi sensor (`sensorCheckFor`), saran gabungan (`combinedAdvice`), simpan ke Riwayat dengan tanda Scan AR, lalu kirim `validated` ke Unity untuk ditempel sebagai label.
-5. Bacaan sensor baru dikirim sebagai `sensor`. Tombol **Tanya AgroLens** di Unity membuka Ask AgroLens, tombol **2D** membuka Scan 2D, dan tombol kembali menutup halaman (Unity dijeda dulu agar kamera ARCore dilepas).
+5. Bacaan sensor baru dikirim sebagai `sensor`. Tombol **Tanya AgroLens** di Unity membuka Ask AgroLens, dan tombol kembali menutup halaman (Unity dijeda dulu agar kamera ARCore dilepas).
 
 Format pesan di sisi Flutter ada di [`lib/features/ar/unity_protocol.dart`](../lib/features/ar/unity_protocol.dart) dan diuji di `test/unity_protocol_test.dart`.
 

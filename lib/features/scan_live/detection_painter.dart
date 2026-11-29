@@ -53,7 +53,7 @@ class DetectionPainter extends CustomPainter {
   /// Rasio lebar/tinggi frame yang dianalisis model (orientasi tampilan). null = sama dengan area gambar.
   final double? frameAspect;
 
-  /// Rasio lebar/tinggi pratinjau kamera bila pratinjau diperbesar menutupi area gambar (Scan 2D).
+  /// Rasio lebar/tinggi pratinjau kamera bila pratinjau diperbesar menutupi area gambar (pratinjau kamera penuh).
   final double? previewAspect;
 
   /// Area yang tertutup bilah sistem (status bar, gestur); kotak dan label dijaga di dalamnya.

@@ -3,7 +3,7 @@
 // Model YOLO hanya mengenal 5 kelas padi (Blast, Blight, Brown Spot, Healthy, Tungro) dan tidak punya
 // kelas "bukan padi". Pada objek lain (dinding, tangan, layar, meja) model kadang tetap mengeluarkan kotak.
 // Karena itu sebuah kotak hanya dianggap OBJEK PADI bila di sekitarnya ada piksel berwarna tanaman
-// (hijau sampai kuning, cukup jenuh dan terang; aturan yang sama dengan plantPixelRatio mode cadangan).
+// (hijau sampai kuning, cukup jenuh dan terang).
 //
 // Kalibrasi (tools/box_gate/hasil_kalibrasi.json):
 //   - 1.420 foto padi uji (Paddy Doctor + Roboflow) dengan kotak hasil model: 99,6 % gambar tetap lolos.
@@ -26,7 +26,7 @@ const double kMinRicePlantRatio = 0.015;
 /// di sebelah tanaman (bingkai layar, meja, bayangan gelap, langit) tidak, sehingga ditolak.
 const double kMinRiceInBoxRatio = 0.10;
 
-/// Warna rata-rata sel termasuk warna tanaman? (sama dengan plantPixelRatio di scan_attempt.dart)
+/// Warna rata-rata sel termasuk warna tanaman? (hue 28°–170°, cukup jenuh dan terang)
 bool isPlantRgb(double r, double g, double b) {
   final mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
   final mn = r < g ? (r < b ? r : b) : (g < b ? g : b);

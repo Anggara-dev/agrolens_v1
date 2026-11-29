@@ -82,7 +82,6 @@ namespace AgroLens.AR
 
             _hud.BackPressed += () => Send("close");
             _hud.ClearPressed += ClearLabels;
-            _hud.Scan2dPressed += () => Send("open2d");
             _sheet.AskPressed += r =>
             {
                 Send("ask", r?.id);

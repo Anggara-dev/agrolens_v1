@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../lib/ml/detection.dart';
-import '../../lib/ml/plant_health_model.dart';
-import '../../lib/ml/sensor_reading.dart';
+import 'package:agrolens_v1/ml/detection.dart';
+import 'package:agrolens_v1/ml/plant_health_model.dart';
+import 'package:agrolens_v1/ml/sensor_reading.dart';
 import '_vectors.dart';
 
 DateTime _t(num s) => DateTime.fromMillisecondsSinceEpoch((s * 1000).round());

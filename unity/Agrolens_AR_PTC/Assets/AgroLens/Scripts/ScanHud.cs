@@ -10,7 +10,7 @@ namespace AgroLens.AR
 {
     public class ScanHud : MonoBehaviour
     {
-        public event Action BackPressed, ClearPressed, Scan2dPressed;
+        public event Action BackPressed, ClearPressed;
 
         public Canvas Canvas { get; private set; }
         public RectTransform Root { get; private set; }
@@ -335,9 +335,6 @@ namespace AgroLens.AR
             var clear = Ui.Button(bar, "Clear", "", Theme.Glass, Color.white, 24, 13, () => ClearPressed?.Invoke());
             Tr(clear.GetComponentInChildren<TextMeshProUGUI>(), "Bersihkan", "Clear");
             ((RectTransform)clear.transform).Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), Vector2.zero, new Vector2(112, 46));
-            var to2d = Ui.Button(bar, "Scan2D", "", Color.white, Theme.Ink, 24, 13, () => Scan2dPressed?.Invoke());
-            Tr(to2d.GetComponentInChildren<TextMeshProUGUI>(), "Scan 2D", "2D Scan");
-            ((RectTransform)to2d.transform).Place(new Vector2(1, 0.5f), new Vector2(1, 0.5f), Vector2.zero, new Vector2(112, 46));
 
             var count = Ui.Panel(bar, "Count", new Color(Theme.Lime.r, Theme.Lime.g, Theme.Lime.b, 0.22f), 18);
             count.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(108, 36));

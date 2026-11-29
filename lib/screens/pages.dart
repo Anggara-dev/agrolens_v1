@@ -59,7 +59,7 @@ class DevicesPage extends StatelessWidget {
           builder: (_, __) => cardBox(Column(children: [
             for (final d in app.devices)
               SwitchListTile(
-                value: d.on, activeColor: kGreen,
+                value: d.on, activeThumbColor: kGreen,
                 onChanged: (v) => app.setDevice(d, v),
                 title: Text(AppState.deviceName(d), style: const TextStyle(fontWeight: FontWeight.w600)),
                 subtitle: Text('${d.type} • ${d.on ? (sensorTime.value == null ? tr("Terhubung · data belum tersedia", "Connected · no data yet") : tr("Terhubung · data terakhir ${fmtHm(sensorTime.value!)}", "Connected · last data ${fmtHm(sensorTime.value!)}")) : tr("Terputus · data tidak diperbarui", "Disconnected · data not updated")}'),
@@ -88,7 +88,7 @@ class NotifSettingsPage extends StatelessWidget {
           animation: app,
           builder: (_, __) => cardBox(Column(children: [
             for (final k in app.notif.keys)
-              SwitchListTile(value: app.notif[k]!, activeColor: kGreen, title: Text(AppState.notifLabel(k)), onChanged: (v) => app.setNotif(k, v)),
+              SwitchListTile(value: app.notif[k]!, activeThumbColor: kGreen, title: Text(AppState.notifLabel(k)), onChanged: (v) => app.setNotif(k, v)),
           ])),
         ),
         Padding(

@@ -16,7 +16,7 @@ const String kUnityBridgeMethod = 'OnFlutterMessage';
 
 /// Pesan dari Unity ke Flutter.
 class UnityEvent {
-  final String type; // ready | frame | placed | detail | ask | clear | open2d | close | tracking
+  final String type; // ready | frame | placed | detail | ask | clear | close | tracking
   final Map<String, dynamic> data;
   const UnityEvent(this.type, this.data);
 

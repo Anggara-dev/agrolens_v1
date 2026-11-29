@@ -72,7 +72,7 @@ class AuthCard extends StatelessWidget {
         margin: const EdgeInsets.symmetric(horizontal: 22),
         padding: const EdgeInsets.fromLTRB(24, 22, 24, 18),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(.93),
+          color: Colors.white.withValues(alpha: .93),
           borderRadius: BorderRadius.circular(36),
           boxShadow: const [BoxShadow(color: Color(0x66507A3A), offset: Offset(0, 6))],
         ),
@@ -502,7 +502,7 @@ class _VerifyPageState extends State<VerifyPage> {
           onTap: () => _tap(d),
           child: Container(
             height: 76, margin: const EdgeInsets.all(5), alignment: Alignment.center,
-            decoration: BoxDecoration(color: const Color(0xFF2E5E3A).withOpacity(.78), borderRadius: BorderRadius.circular(18)),
+            decoration: BoxDecoration(color: const Color(0xFF2E5E3A).withValues(alpha: .78), borderRadius: BorderRadius.circular(18)),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text(d, style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w600)),
               if (sub.isNotEmpty) Text(sub, style: const TextStyle(color: Colors.white70, fontSize: 9)),
@@ -540,7 +540,7 @@ class _VerifyPageState extends State<VerifyPage> {
             const SizedBox(height: 12),
             GestureDetector(
               onTap: () => Navigator.pop(context),
-              child: Container(height: 50, width: double.infinity, alignment: Alignment.center, decoration: BoxDecoration(color: Colors.white.withOpacity(.7), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFDDE8C8))), child: Text(tr('Ganti Email', 'Change Email'))),
+              child: Container(height: 50, width: double.infinity, alignment: Alignment.center, decoration: BoxDecoration(color: Colors.white.withValues(alpha: .7), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFDDE8C8))), child: Text(tr('Ganti Email', 'Change Email'))),
             ),
           ]),
           const SizedBox(height: 14),
@@ -551,12 +551,12 @@ class _VerifyPageState extends State<VerifyPage> {
               Row(children: [_key('4', 'GHI'), _key('5', 'JKL'), _key('6', 'MNO')]),
               Row(children: [_key('7', 'PQRS'), _key('8', 'TUV'), _key('9', 'WXYZ')]),
               Row(children: [
-                Expanded(child: Container(height: 76, margin: const EdgeInsets.all(5), decoration: BoxDecoration(color: const Color(0xFF2E5E3A).withOpacity(.3), borderRadius: BorderRadius.circular(18)))),
+                Expanded(child: Container(height: 76, margin: const EdgeInsets.all(5), decoration: BoxDecoration(color: const Color(0xFF2E5E3A).withValues(alpha: .3), borderRadius: BorderRadius.circular(18)))),
                 _key('0'),
                 Expanded(
                   child: GestureDetector(
                     onTap: () { if (code.isNotEmpty) setState(() => code = code.substring(0, code.length - 1)); },
-                    child: Container(height: 76, margin: const EdgeInsets.all(5), decoration: BoxDecoration(color: const Color(0xFF2E5E3A).withOpacity(.78), borderRadius: BorderRadius.circular(18)), child: const Icon(Icons.backspace_outlined, color: Colors.white)),
+                    child: Container(height: 76, margin: const EdgeInsets.all(5), decoration: BoxDecoration(color: const Color(0xFF2E5E3A).withValues(alpha: .78), borderRadius: BorderRadius.circular(18)), child: const Icon(Icons.backspace_outlined, color: Colors.white)),
                   ),
                 ),
               ]),

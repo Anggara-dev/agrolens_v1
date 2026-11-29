@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../lib/ml/model_info.dart';
+import 'package:agrolens_v1/ml/model_info.dart';
 
 void main() {
   test('assets/models/model_info.json valid & sesuai io_spec', () {

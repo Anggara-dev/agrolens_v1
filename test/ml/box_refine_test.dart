@@ -129,7 +129,7 @@ void main() {
     expect(mapBoxToView(const Detection('Blast', 0.9, 0.0, 0.1, 0.04, 0.2), view, 0.75), isNull); // di luar tampilan
   });
 
-  test('kotak tetap di dalam layar saat pratinjau diperbesar menutupi layar (Scan 2D)', () {
+  test('kotak tetap di dalam layar saat pratinjau diperbesar menutupi layar', () {
     // Frame & pratinjau potret 3:4 (0,75), layar HP 1080x2460 (±0,44): hanya bagian tengah lebar yang terlihat.
     const screen = Size(1080, 2460);
     const lebar = Detection('Tungro', 0.34, 0.02, 0.2, 0.98, 0.7); // hampir selebar frame

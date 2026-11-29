@@ -1,5 +1,5 @@
 // Scan AR (ARCore) — SRS FR-33..FR-36.
-// Kamera dipegang ARCore (Kotlin). Gambar kamera dianalisis model yang sama dengan Scan 2D
+// Kamera dipegang ARCore (Kotlin). Gambar kamera dianalisis model yang sama dengan Scan AR Unity
 // (YOLO + CNN + Plant Health Model). Setelah hasil stabil ±1,5 detik, label ditempel ke Anchor ARCore
 // di tanaman, sehingga tetap berada di tanaman walau HP digeser (FR-35).
 // AR hanya media visualisasi; diagnosis tetap dari Computer Vision (FR-36).
@@ -22,7 +22,6 @@ import '../../ml/frame_preprocess.dart';
 import '../../ml/plant_health_model.dart';
 import '../../ml/scan_validator.dart';
 import '../../ml/sensor_validation.dart';
-import '../../screens/scan.dart';
 import '../../state.dart' show app;
 import '../scan_live/app_bridge.dart';
 import '../scan_live/detection_painter.dart';
@@ -57,7 +56,7 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
   // - GPU: saat ARCore memakai GPU untuk kamera, delegate GPU TFLite macet sampai batas 15 detik
   //   ("gpu_fp16 tidak siap dalam 15 detik");
   // - XNNPack eksplisit: aplikasi tertutup (SIGSEGV di TfLiteXNNPackDelegateCreateWithThreadpool, logcat 10/11).
-  // CPU biasa terbukti stabil (YOLO ±520 ms). Scan 2D tetap memakai GPU sesuai model_info.json.
+  // CPU biasa terbukti stabil (YOLO ±520 ms). Halaman pengembang (benchmark) tetap bisa menguji GPU.
   final ScanSession _ml = ScanSession(sensors: const AppSensorSource(), delegateOverride: 'cpu', threadsOverride: 4, cnnEveryOverride: 3);
   StreamSubscription<Map<Object?, Object?>>? _sub;
   _Phase _phase = _Phase.checking;
@@ -82,7 +81,7 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
   final Map<String, (String?, int)> _saved = {}; // id label (atau '-') -> (kelas, waktu simpan ms)
   int _savedCount = 0;
 
-  // Pemilihan mesin model. Di mode AR, GPU dan CPU dipakai bersama ARCore, sehingga mesin tercepat di Scan 2D
+  // Pemilihan mesin model. Di mode AR, GPU dan CPU dipakai bersama ARCore, sehingga mesin tercepat tanpa ARCore
   // belum tentu tercepat di sini. Bila mesin pertama lambat, beberapa mesin diukur bergantian (YOLO, median
   // [_tuneFrames] frame), lalu yang tercepat dipakai dan disimpan untuk pembukaan berikutnya.
   static const _prefKey = 'ar_engine_cpu'; // mis. 'cpu:4' (kunci baru: nilai lama berisi gpu/xnnpack diabaikan)
@@ -191,7 +190,7 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
     }
   }
 
-  /// Gambar kamera ARCore (YUV_420_888) -> model yang sama dengan Scan 2D.
+  /// Gambar kamera ARCore (YUV_420_888) -> model yang sama dengan Scan AR Unity.
   Future<void> _onFrame(Map<Object?, Object?> e) async {
     if (!_ml.ready || _ml.busy) {
       unawaited(ArChannel.ackFrame());
@@ -256,6 +255,7 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
     if (saved != null && !saved.startsWith('cpu:')) saved = null;
     final (_, th) = _parseKey(saved);
     await _ml.init(delegate: 'cpu', threads: saved == null ? null : th);
+    _ml.recordModelVersion();
     if (!mounted || saved == null) return;
     if (_key(_ml.backend, _ml.backendThreads) == saved) {
       _tuned = true;
@@ -377,7 +377,7 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
       final u = objs.isEmpty ? 0.5 : (objs.first.x1 + objs.first.x2) / 2;
       final v = objs.isEmpty ? 0.5 : (objs.first.y1 + objs.first.y2) / 2;
 
-      // Gambar frame + kematangan dari analisis warna (persentase daun menguning), sama seperti Scan 2D.
+      // Gambar frame + kematangan dari analisis warna (persentase daun menguning).
       ({Uint8List rgba, int width, int height})? p;
       try {
         p = frame.previewRgba(width: 240);
@@ -457,7 +457,7 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
     }
   }
 
-  /// Simpan hasil tervalidasi ke Riwayat, sama seperti Scan 2D (gambar frame + kotak deteksi + data sensor),
+  /// Simpan hasil tervalidasi ke Riwayat, (gambar frame + kotak deteksi + data sensor),
   /// ditandai sumber 'ar'. Mengembalikan true bila tersimpan.
   Future<bool> _saveToHistory(
     String key,
@@ -515,21 +515,14 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
     });
   }
 
-  void _to2d() => _leave(const ScanPage());
-
-  /// Keluar dari Scan AR: kamera ARCore dilepas DULU, baru pindah halaman. Tanpa ini Scan 2D membuka kamera
-  /// saat ARCore masih memegangnya, lalu aplikasi tertutup (crash ARCore, lihat ArScanView.release).
-  Future<void> _leave([Widget? next]) async {
+  /// Keluar dari Scan AR: kamera ARCore dilepas DULU, baru menutup halaman, agar kamera tidak masih
+  /// dipegang ARCore saat halaman lain (mis. Scan AR Unity) membukanya (lihat ArScanView.release).
+  Future<void> _leave() async {
     if (_leaving) return;
     setState(() => _leaving = true);
     await ArChannel.release();
     await Future<void>.delayed(const Duration(milliseconds: 300)); // beri waktu kamera benar-benar tertutup
-    if (!mounted) return;
-    if (next != null) {
-      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => next));
-    } else {
-      Navigator.pop(context);
-    }
+    if (mounted) Navigator.pop(context);
   }
 
   // ------------------------------------------------------------------ tampilan
@@ -637,13 +630,6 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
           'Scan AR',
           style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
         ),
-        const Spacer(),
-        TextButton.icon(
-          onPressed: _to2d,
-          style: TextButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.black),
-          icon: const Icon(Icons.crop_free, size: 18),
-          label: Text(tr('Mode 2D', '2D Mode')),
-        ),
       ],
     ),
   );
@@ -667,8 +653,9 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
       _ => (
         Icons.view_in_ar,
         tr('HP ini belum mendukung AR', 'This phone does not support AR yet'),
-        tr('ARCore tidak tersedia di perangkat ini. Gunakan Scan 2D; hasil analisisnya sama.', 'ARCore is not available on this device. Use 2D Scan; the analysis result is the same.'),
-        FilledButton(onPressed: _to2d, child: Text(tr('Buka Scan 2D', 'Open 2D Scan'))),
+        tr('Scan AgroLens memakai ARCore dari Google, dan ARCore tidak tersedia di perangkat ini. Gunakan HP yang mendukung ARCore.',
+            'AgroLens Scan uses Google ARCore, which is not available on this device. Use a phone that supports ARCore.'),
+        FilledButton(onPressed: _leave, child: Text(tr('Kembali', 'Back'))),
       ),
     };
     return Container(

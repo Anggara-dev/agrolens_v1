@@ -22,7 +22,7 @@ Widget pill(String t, {Color bg = kChip, Color fg = kDark, double size = 12}) =>
       child: Text(t, style: TextStyle(color: fg, fontSize: size, fontWeight: FontWeight.w600)),
     );
 
-/// Memuat assets/images/<name>.jpg atau .png; jika tidak ada tampil [fallback].
+/// Memuat `assets/images/<name>.jpg` atau `.png`; jika tidak ada tampil [fallback].
 class AppImage extends StatelessWidget {
   final String name;
   final Widget fallback;

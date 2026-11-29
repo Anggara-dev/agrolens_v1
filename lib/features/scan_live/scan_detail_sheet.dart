@@ -1,5 +1,5 @@
 // Detail hasil Scan: diagnosis kamera, validasi sensor IoT, penyebab daun menguning, dan saran tindakan.
-// Dipakai oleh label Scan AR (diketuk), hasil Scan 2D, dan detail Riwayat.
+// Dipakai oleh label Scan AR (diketuk) dan detail Riwayat.
 import 'package:flutter/material.dart';
 
 import '../../l10n.dart';

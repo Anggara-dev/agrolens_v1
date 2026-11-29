@@ -40,7 +40,7 @@ class ScanRecord {
   final String? level; // tinggi | sedang | rendah
   final List<Detection> dets; // kotak deteksi YOLO (0..1), untuk digambar di atas gambar riwayat
   final DateTime? sensorAt; // waktu pembacaan data sensor yang dipakai (FR-32, NFR-19)
-  final String? source; // 'ar' = dari Scan AR (FR-33); null = Scan 2D
+  final String? source; // 'ar' = dari Scan AR (FR-33); null = riwayat lama sebelum Scan AR
   final SensorValidation? check; // validasi sensor IoT terhadap hasil kamera
   bool get fromAr => source == 'ar';
   const ScanRecord({

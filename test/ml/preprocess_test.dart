@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../lib/ml/frame_preprocess.dart';
+import 'package:agrolens_v1/ml/frame_preprocess.dart';
 import '_vectors.dart';
 
 void main() {

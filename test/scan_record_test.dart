@@ -28,7 +28,7 @@ void main() {
     expect(r.conf, isNull);
     expect(r.level, isNull);
     expect(r.model, modelVersion);
-    expect(r.fromAr, isFalse); // riwayat lama = Scan 2D
+    expect(r.fromAr, isFalse); // riwayat lama tanpa tanda Scan AR
   });
 
   test('sumber Scan AR (FR-33) tersimpan dan terbaca kembali', () {

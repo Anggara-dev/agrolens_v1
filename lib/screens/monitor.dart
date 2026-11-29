@@ -105,7 +105,7 @@ class _MonitorPageState extends State<MonitorPage> {
               Stack(children: [
                 Positioned.fill(child: Container(color: const Color(0xFF7FA34A))),
                 Positioned.fill(child: AppImage('monitor_bg', fallback: const SizedBox())),
-                Positioned.fill(child: Container(color: const Color(0xFF5E8A33).withOpacity(.55))),
+                Positioned.fill(child: Container(color: const Color(0xFF5E8A33).withValues(alpha: .55))),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                   // bottom: false — Shell memakai extendBody, jadi inset bawah berisi tinggi bilah

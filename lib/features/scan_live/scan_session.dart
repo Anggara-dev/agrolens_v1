@@ -2,13 +2,13 @@
 // Plant Health Model + validator, dan menyimpan state terbaru untuk UI.
 // v3: hasil yang tervalidasi DISIMPAN OTOMATIS ke riwayat (tanpa tombol), beserta gambar frame.
 import 'dart:async';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../l10n.dart';
+import '../../data.dart' show activeModelVersion, kPhmVersion;
 import '../../ml/detection.dart';
 import '../../ml/model_info.dart';
 import '../../ml/plant_health_model.dart';
@@ -80,6 +80,12 @@ class ScanSession extends ChangeNotifier {
   bool get ready => _worker != null;
   bool get busy => _busy;
   ScanWorker? get worker => _worker;
+
+  /// Mencatat versi model yang benar-benar dipakai (NFR-17), untuk Riwayat dan Tentang aplikasi.
+  void recordModelVersion() {
+    final i = info;
+    if (ready && i != null) activeModelVersion = '${i.yolo.version} + ${i.cnn.version} · $kPhmVersion';
+  }
 
   /// Memuat model_info.json + kedua model dari assets, lalu menyalakan worker isolate.
   /// [delegate]/[threads] (opsional) menggantikan pengaturan konstruktor dan model_info.json.

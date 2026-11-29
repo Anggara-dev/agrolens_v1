@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../lib/ml/scan_validator.dart';
+import 'package:agrolens_v1/ml/scan_validator.dart';
 import '_vectors.dart';
 
 void main() {
