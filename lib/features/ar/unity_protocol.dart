@@ -6,9 +6,10 @@ import 'dart:typed_data';
 import 'dart:ui' show Color;
 
 import '../../data.dart' show SensorData;
+import '../../l10n.dart';
 import '../../ml/detection.dart';
+import '../../ml/plant_health_model.dart';
 import '../../ml/rice_gate.dart';
-import '../../ml/sensor_validation.dart';
 
 /// Nama GameObject dan method penerima di Unity (AgroBridge.OnFlutterMessage).
 const String kUnityBridgeObject = 'AgroBridge';
@@ -164,7 +165,7 @@ Map<String, dynamic> validatedMsg({
   required Color color,
   required double score,
   required List<String> advice,
-  SensorValidation? check,
+  Map<String, dynamic>? check,
   bool saved = false,
 }) =>
     {
@@ -186,9 +187,88 @@ Map<String, dynamic> validatedMsg({
       'color': colorHex(color),
       'score': _r3(score.clamp(0.0, 1.0)),
       'advice': advice,
-      if (check != null) 'check': check.toJson(),
+      if (check != null) 'check': check,
       'saved': saved,
     };
+
+/// Hasil PHM v5 -> blok `check` pada pesan `validated` (ValidationMsg di AgroMessages.cs).
+/// Label 3D dan lembar detail Unity menampilkan: relasi tiap faktor lingkungan terhadap penyakit
+/// (mendukung / tidak mendukung / perlu diperhatikan / tidak dapat dinilai), tingkat risiko, narasi
+/// hubungan kamera–sensor, dan penyakit lain yang juga terdeteksi kamera.
+Map<String, dynamic> phmCheckJson(PlantHealthResult h) {
+  final links = [
+    for (final l in h.links)
+      if (l.relation != 'tidak_berkaitan' || l.factor != 'sensor' || h.label == 'Tungro') l,
+  ];
+  final sup = links.where((l) => l.relation == 'mendukung').length;
+  final notSup = links.where((l) => l.relation == 'tidak_mendukung').length;
+  final verdict = h.term == 'tampak sehat'
+      ? 'sesuai'
+      : h.term == 'belum dapat dipastikan'
+          ? 'tidak_dicek'
+          : sup > 0 && notSup == 0
+              ? 'didukung'
+              : sup > 0
+                  ? 'sebagian'
+                  : notSup > 0
+                      ? 'tidak_didukung'
+                      : 'tidak_dicek';
+  return {
+    'v': verdict,
+    'h': tr('Risiko ${riskName(h.risk)}', 'Risk: ${riskName(h.risk)}'),
+    's': healthNarrative(h),
+    'c': [
+      for (final l in links)
+        {
+          's': _factorName(l.factor),
+          'v': _factorValue(h, l.factor),
+          'k': switch (l.relation) {
+            'mendukung' => 'mendukung',
+            'tidak_mendukung' => 'tidakMendukung',
+            'perlu_diperhatikan' => 'catatan',
+            'tidak_berkaitan' => 'normal',
+            _ => 'tidakAda',
+          },
+          't': l.message,
+        },
+    ],
+    if (h.alsoDetected.isNotEmpty)
+      'o': [
+        for (final n in h.alsoDetected)
+          {
+            'l': n,
+            'sc': _r3((h.fused[n] ?? 0.0).clamp(0.0, 1.0).toDouble()),
+            'v': 'tidak_dicek',
+            'h': tr('Juga terdeteksi kamera', 'Also detected by the camera'),
+            's': '',
+          },
+      ],
+  };
+}
+
+String _factorName(String f) => switch (f) {
+      'airHumidity' => tr('Kelembapan udara', 'Air humidity'),
+      'airTemp' => tr('Suhu udara', 'Air temperature'),
+      'soilMoisture' => tr('Kelembapan tanah', 'Soil moisture'),
+      'soilPh' => tr('pH tanah', 'Soil pH'),
+      'waterLevel' => tr('Genangan air', 'Water level'),
+      'phase' => tr('Fase tanaman', 'Growth stage'),
+      _ => tr('Sensor IoT', 'IoT sensors'),
+    };
+
+const _factorSensor = {'airHumidity': 'hum', 'airTemp': 'temp', 'soilMoisture': 'soil', 'soilPh': 'ph'};
+
+String _factorValue(PlantHealthResult h, String f) {
+  if (f == 'waterLevel') return tr('tidak diukur', 'not measured');
+  if (f == 'phase') {
+    final c = h.crop;
+    return '${phaseName(c.phase)}${c.hst == null ? '' : tr(' · ${c.hst} HST', ' · ${c.hst} DAP')}';
+  }
+  final k = _factorSensor[f];
+  final v = k == null ? null : h.fields[k]?.value;
+  if (v == null) return '–';
+  return switch (k) { 'temp' => '${decStr(v)} °C', 'ph' => decStr(v), _ => '${v.round()} %' };
+}
 
 /// Perintah sederhana Flutter -> Unity: clear | pause | resume | demo | eco (mode hemat) | normal.
 Map<String, dynamic> commandMsg(String type) => {'type': type};

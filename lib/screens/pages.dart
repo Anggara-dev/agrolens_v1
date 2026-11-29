@@ -195,13 +195,17 @@ class _LandFormPageState extends State<LandFormPage> {
   late final name = TextEditingController(text: widget.land?.name ?? ''),
       area = TextEditingController(text: widget.land == null ? '' : widget.land!.areaText.replaceAll(' ha', '')),
       loc = TextEditingController(text: widget.land?.location ?? ''),
-      desc = TextEditingController(text: widget.land?.desc ?? '');
+      desc = TextEditingController(text: widget.land?.desc ?? ''),
+      variety = TextEditingController(text: widget.land?.variety ?? ''),
+      dur = TextEditingController(text: widget.land?.durationHss?.toString() ?? ''),
+      seed = TextEditingController(text: widget.land?.seedlingAge?.toString() ?? '');
   late DateTime? plant = widget.land?.plant;
+  late String method = widget.land?.method ?? 'pindah';
   String? err;
 
   @override
   void dispose() {
-    for (final c in [name, area, loc, desc]) {
+    for (final c in [name, area, loc, desc, variety, dur, seed]) {
       c.dispose();
     }
     super.dispose();
@@ -230,7 +234,9 @@ class _LandFormPageState extends State<LandFormPage> {
   }
 
   void _save() {
-    final e = validateLand(name: name.text, area: area.text, location: loc.text, desc: desc.text);
+    final e = validateLand(
+        name: name.text, area: area.text, location: loc.text, desc: desc.text,
+        variety: variety.text, durationHss: dur.text, seedlingAge: method == 'tabela' ? '' : seed.text);
     if (e != null) return setState(() => err = e);
     app.saveLand(Land(
       id: widget.land?.id ?? DateTime.now().millisecondsSinceEpoch.toString(),
@@ -239,6 +245,10 @@ class _LandFormPageState extends State<LandFormPage> {
       location: loc.text.trim(),
       desc: desc.text.trim(),
       plant: plant,
+      variety: variety.text.trim(),
+      durationHss: int.tryParse(dur.text.trim()),
+      method: method,
+      seedlingAge: method == 'tabela' ? null : int.tryParse(seed.text.trim()),
     ));
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Data lahan disimpan', 'Field data saved'))));
     Navigator.pop(context);
@@ -290,7 +300,23 @@ class _LandFormPageState extends State<LandFormPage> {
               ),
             ),
             const SizedBox(height: 6),
-            Text(tr('Tanggal tanam dipakai untuk menghitung HST dan perkiraan panen (±110 hari).', 'The planting date is used to calculate DAP and the estimated harvest (±110 days).'),
+            Text(tr('Tanggal tanam dipakai untuk menghitung HST, fase pertumbuhan, dan perkiraan panen.', 'The planting date is used to calculate DAP, growth stage, and the estimated harvest.'),
+                style: const TextStyle(color: Colors.black54, fontSize: 12)),
+            const SizedBox(height: 16),
+            Text(tr('Varietas & cara tanam (untuk fase pertumbuhan pada diagnosis)', 'Variety & planting method (for the growth stage in the diagnosis)'),
+                style: const TextStyle(fontWeight: FontWeight.w600, color: kDark)),
+            const SizedBox(height: 10),
+            _f(tr('Varietas (opsional)', 'Variety (optional)'), variety, TextInputType.text, hint: tr('mis. Inpari 32', 'e.g. Inpari 32')),
+            _f(tr('Umur varietas (hari setelah sebar)', 'Variety duration (days after sowing)'), dur, TextInputType.number, hint: tr('lihat label benih, mis. 120', 'see the seed label, e.g. 120')),
+            Wrap(spacing: 8, children: [
+              ChoiceChip(label: Text(tr('Tanam pindah', 'Transplanted')), selected: method == 'pindah', onSelected: (_) => setState(() => method = 'pindah')),
+              ChoiceChip(label: Text(tr('Tabela (benih langsung)', 'Direct seeding')), selected: method == 'tabela', onSelected: (_) => setState(() => method = 'tabela')),
+            ]),
+            const SizedBox(height: 12),
+            if (method == 'pindah') _f(tr('Umur bibit saat tanam (hari)', 'Seedling age at transplanting (days)'), seed, TextInputType.number, hint: tr('bawaan 21', 'default 21')),
+            Text(
+                tr('Umur varietas di deskripsi resmi dihitung sejak sebar. Untuk tanam pindah, umur bibit ditambahkan ke HST. Tanpa varietas, fase memakai perkiraan 110 HST.',
+                    'The official variety duration counts from sowing. For transplanted rice, seedling age is added to DAP. Without a variety, the stage uses an estimate of 110 DAP.'),
                 style: const TextStyle(color: Colors.black54, fontSize: 12)),
             if (err != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(err!, style: const TextStyle(color: Colors.red, fontSize: 13))),
             const SizedBox(height: 14),

@@ -111,3 +111,15 @@ List<Detection> riceDetections(List<Detection> dets, Uint8List? grid,
       if (plantRatioAround(grid, d) >= minRatio && plantRatioAround(grid, d, expand: 1.0, minFrac: 0.0) >= minInBox) d
   ];
 }
+
+/// Porsi sel berwarna tanaman di seluruh frame (0..1); null bila grid tidak tersedia.
+/// PHM v5: tanpa kotak YOLO, hasil "tampak sehat"/dugaan dari CNN hanya berlaku bila porsi ini
+/// >= PlantHealthConfig.minPlantCoverage (0,15, rancangan).
+double? plantCoverageOf(Uint8List? grid) {
+  if (grid == null || grid.isEmpty) return null;
+  var n = 0;
+  for (final v in grid) {
+    if (v != 0) n++;
+  }
+  return n / grid.length;
+}

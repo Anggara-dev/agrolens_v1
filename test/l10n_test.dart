@@ -1,10 +1,10 @@
-// Bahasa aplikasi (Indonesia / English): helper tr(), teks diagnosis, validasi sensor, pesan Unity,
+// Bahasa aplikasi (Indonesia / English): helper tr(), teks diagnosis, ringkasan sensor PHM untuk Unity,
 // dan penyimpanan pilihan bahasa. Semua impor lewat package: agar memakai appLang yang sama dengan lib.
 import 'package:agrolens_v1/features/ar/unity_protocol.dart';
 import 'package:agrolens_v1/l10n.dart';
 import 'package:agrolens_v1/ml/detection.dart';
 import 'package:agrolens_v1/ml/plant_health_model.dart';
-import 'package:agrolens_v1/ml/sensor_validation.dart';
+import 'package:agrolens_v1/ml/sensor_reading.dart';
 import 'package:agrolens_v1/screens/account.dart';
 import 'package:agrolens_v1/screens/common.dart';
 import 'package:agrolens_v1/state.dart';
@@ -68,15 +68,17 @@ void main() {
       expect(en.recommendations.join(' '), isNot(contains('pupuk')));
     });
 
-    test('validasi sensor berbahasa Inggris saat English dipilih', () {
-      final env = EnvSnapshot(temp: 27, hum: 92, soil: 60, ph: 6.2, time: DateTime(2026, 11, 25, 12));
-      final id = validateWithSensors(label: 'Blight', status: 'terindikasi', yellowPct: 10, env: env);
-      expect(id.headline, 'Didukung sensor');
+    test('ringkasan sensor PHM untuk Unity berbahasa Inggris saat English dipilih', () {
+      final t = DateTime(2026, 11, 25, 12);
+      final sensor = SensorReading(temperatureC: 27, airHumidityPct: 92, soilPh: 6.2, soilMoisturePct: 60, timestamp: t);
+      final r = evaluatePlantHealth([Detection('Blight', 0.9, 0.2, 0.2, 0.4, 0.4)], {'Blight': 0.9}, sensor, t);
+      final id = phmCheckJson(r);
+      expect(id['h'], startsWith('Risiko '));
       appLang.value = AppLang.en;
-      final en = validateWithSensors(label: 'Blight', status: 'terindikasi', yellowPct: 10, env: env);
-      expect(en.verdict, id.verdict); // hanya teks yang berubah, bukan hasil
-      expect(en.headline, 'Supported by sensors');
-      expect(validateWithSensors(label: 'Blast', status: 'terindikasi', yellowPct: 0, env: null).headline, 'Sensors unavailable');
+      final en = phmCheckJson(r);
+      expect(en['v'], id['v']); // hanya teks yang berubah, bukan hasil
+      expect(en['h'], startsWith('Risk: '));
+      expect([for (final c in en['c'] as List) c['s']], contains('Water level'));
     });
   });
 

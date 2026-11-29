@@ -12,7 +12,26 @@ class Land {
   final String name, location, desc;
   final double area; // hektare
   final DateTime? plant; // tanggal tanam (opsional)
-  const Land({required this.id, required this.name, required this.area, this.location = '', this.desc = '', this.plant});
+  // ---- PHM v5: konteks tanaman (kontrak data bagian 4) ----
+  final String variety; // nama varietas, mis. "Inpari 32" ('' = belum diisi)
+  final int? durationHss; // umur varietas dalam hari setelah sebar (HSS)
+  final String method; // 'pindah' (tanam pindah) | 'tabela' (tanam benih langsung)
+  final int? seedlingAge; // umur bibit saat tanam pindah (hari); null = bawaan 21
+  const Land({
+    required this.id,
+    required this.name,
+    required this.area,
+    this.location = '',
+    this.desc = '',
+    this.plant,
+    this.variety = '',
+    this.durationHss,
+    this.method = 'pindah',
+    this.seedlingAge,
+  });
+
+  /// Umur bibit efektif (0 untuk tabela).
+  int get effectiveSeedlingAge => method == 'tabela' ? 0 : (seedlingAge ?? 21);
 
   Map<String, dynamic> toJson() => {
         'name': name,
@@ -20,6 +39,10 @@ class Land {
         if (location.isNotEmpty) 'location': location,
         if (desc.isNotEmpty) 'desc': desc,
         if (plant != null) 'plant': dateKey(plant!),
+        if (variety.isNotEmpty) 'variety': variety,
+        if (durationHss != null) 'durHss': durationHss,
+        if (method != 'pindah') 'method': method,
+        if (seedlingAge != null) 'seedAge': seedlingAge,
       };
 
   factory Land.fromJson(String id, Map<String, dynamic> j) => Land(
@@ -29,6 +52,10 @@ class Land {
         location: (j['location'] as String?) ?? '',
         desc: (j['desc'] as String?) ?? '',
         plant: j['plant'] is String ? DateTime.tryParse(j['plant'] as String) : null,
+        variety: (j['variety'] as String?) ?? '',
+        durationHss: (j['durHss'] as num?)?.toInt(),
+        method: j['method'] == 'tabela' ? 'tabela' : 'pindah',
+        seedlingAge: (j['seedAge'] as num?)?.toInt(),
       );
 
   /// "2 ha", "0,5 ha", "1,25 ha".
@@ -56,7 +83,15 @@ class Land {
 String dateKey(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
 /// Validasi formulir lahan. null = valid; selain itu pesan kesalahan (FR-08: pesan jelas).
-String? validateLand({required String name, required String area, String location = '', String desc = ''}) {
+String? validateLand({
+  required String name,
+  required String area,
+  String location = '',
+  String desc = '',
+  String variety = '',
+  String durationHss = '',
+  String seedlingAge = '',
+}) {
   if (name.trim().isEmpty) return tr('Nama lahan wajib diisi.', 'Field name is required.');
   if (name.trim().length > 80) return tr('Nama lahan maksimal 80 karakter.', 'Field name can be at most 80 characters.');
   final a = parseArea(area);
@@ -64,6 +99,15 @@ String? validateLand({required String name, required String area, String locatio
   if (a <= 0 || a > 10000) return tr('Luas lahan harus lebih dari 0 dan paling besar 10.000 ha.', 'Field area must be greater than 0 and at most 10,000 ha.');
   if (location.trim().length > 120) return tr('Lokasi maksimal 120 karakter.', 'Location can be at most 120 characters.');
   if (desc.trim().length > 300) return tr('Deskripsi maksimal 300 karakter.', 'Description can be at most 300 characters.');
+  if (variety.trim().length > 60) return tr('Nama varietas maksimal 60 karakter.', 'Variety name can be at most 60 characters.');
+  if (durationHss.trim().isNotEmpty) {
+    final d = int.tryParse(durationHss.trim());
+    if (d == null || d < 70 || d > 200) return tr('Umur varietas harus bilangan bulat 70–200 hari setelah sebar.', 'Variety duration must be a whole number of 70–200 days after sowing.');
+  }
+  if (seedlingAge.trim().isNotEmpty) {
+    final d = int.tryParse(seedlingAge.trim());
+    if (d == null || d < 0 || d > 45) return tr('Umur bibit harus bilangan bulat 0–45 hari.', 'Seedling age must be a whole number of 0–45 days.');
+  }
   return null;
 }
 

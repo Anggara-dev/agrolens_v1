@@ -15,6 +15,21 @@ void main() {
     expect(const Land(id: 'x', name: 'A', area: 1).toJson().keys, ['name', 'area']);
   });
 
+  test('PHM v5: varietas, umur varietas (HSS), cara tanam, dan umur bibit', () {
+    final l = Land(id: '1', name: 'A', area: 1, plant: DateTime(2026, 8, 14), variety: 'Inpari 32', durationHss: 120, seedlingAge: 21);
+    final j = l.toJson();
+    expect(j['variety'], 'Inpari 32');
+    expect(j['durHss'], 120);
+    expect(j.containsKey('method'), isFalse); // bawaan 'pindah' tidak dikirim
+    final back = Land.fromJson('1', {...j, 'method': 'tabela'});
+    expect(back.durationHss, 120);
+    expect(back.method, 'tabela');
+    expect(back.effectiveSeedlingAge, 0);
+    expect(validateLand(name: 'A', area: '1', durationHss: '120', seedlingAge: '21'), isNull);
+    expect(validateLand(name: 'A', area: '1', durationHss: '12'), contains('70–200'));
+    expect(validateLand(name: 'A', area: '1', seedlingAge: '60'), contains('0–45'));
+  });
+
   test('luas ditampilkan dengan koma desimal', () {
     expect(const Land(id: 'a', name: 'A', area: 2).areaText, '2 ha');
     expect(const Land(id: 'a', name: 'A', area: 0.5).areaText, '0,5 ha');

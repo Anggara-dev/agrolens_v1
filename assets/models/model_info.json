@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "yolo": {
-    "asset": "assets/models/yolo/agrolens_yolo26n_v2.tflite",
-    "version": "yolo26n_v2",
+    "asset": "assets/models/yolo/agrolens_yolo26n_v3.tflite",
+    "version": "yolo26n_v3",
     "input_size": 416,
     "layout": "NCHW",
     "normalize": "div255",
@@ -17,8 +17,8 @@
     ]
   },
   "cnn": {
-    "asset": "assets/models/cnn/agrolens_cnn_v1.tflite",
-    "version": "mobilenetv3_v1",
+    "asset": "assets/models/cnn/agrolens_cnn_v31.tflite",
+    "version": "mobilenetv3_v31",
     "input_size": 224,
     "layout": "NHWC",
     "normalize": "none_0_255",
@@ -36,11 +36,11 @@
       "normal": "Healthy",
       "tungro": "Tungro"
     }
-    },
-    "runtime": {
-    "delegate": "gpu_fp16",
-    "threads": 1,
+  },
+  "runtime": {
+    "delegate": "cpu",
+    "threads": 4,
     "cnn_every": 1,
-    "_catatan": "Dipilih dari Benchmark: gpu_fp16 YOLO 77 ms + CNN 19 ms, cocok 10/10. threads=1 dipakai bila GPU ditolak (CPU 1 thread tercepat di HP uji)."
+    "_catatan": "CPU 4 thread: gpu_fp16 gagal siap dalam 15 detik di HP V2352 (Nov 2026). Ukur ulang dengan Benchmark."
   }
 }

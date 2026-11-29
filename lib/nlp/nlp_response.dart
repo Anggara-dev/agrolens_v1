@@ -167,7 +167,9 @@ class NlpResponder {
     } else if (st == 'sehat') {
       out.add('Tidak terdeteksi gejala penyakit; daun tampak sehat (skor kesehatan ${s.health}%).');
     } else if (st == 'waspada') {
-      out.add('Sebagian besar daun tampak sehat, tetapi ada area dengan gejala penyakit (skor kesehatan ${s.health}%).');
+      out.add(s.label != null && s.label != 'Healthy'
+          ? 'Hasilnya masih berupa dugaan ${_lower(s.label!)}; pastikan dengan memeriksa daun dan rumpun lain (skor kesehatan ${s.health}%).'
+          : 'Sebagian besar daun tampak sehat, tetapi ada area dengan gejala penyakit (skor kesehatan ${s.health}%).');
     } else {
       out.add('Model belum yakin dengan objek di kamera, jadi hasilnya belum dapat dipastikan.');
     }

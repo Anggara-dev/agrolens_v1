@@ -7,8 +7,9 @@ import 'l10n.dart';
 import 'cloud.dart';
 import 'data.dart';
 import 'land.dart';
+import 'ml/crop_context.dart';
 import 'ml/detection.dart';
-import 'ml/sensor_validation.dart' show SensorValidation;
+import 'ml/sensor_reading.dart' show EnvSample, summarize24;
 import 'sync_diff.dart';
 import 'system_notifications.dart';
 
@@ -32,7 +33,8 @@ class ScanRecord {
   final String title, status, note;
   final int score, maturity, spot;
   final bool pest;
-  final double temp, hum, ph, soil;
+  /// Nilai sensor saat pemeriksaan; null = tidak tersedia (PHM v5: tanpa angka bawaan, NFR-09/NFR-19).
+  final double? temp, hum, ph, soil;
   final DateTime? started; // Waktu_Mulai_Deteksi; [time] = Waktu_Validasi (ERD)
   final String model; // versi model CV/PHM (NFR-17)
   final String? label, advice; // hasil ML: kelas penyakit & rekomendasi Plant Health Model
@@ -41,35 +43,55 @@ class ScanRecord {
   final List<Detection> dets; // kotak deteksi YOLO (0..1), untuk digambar di atas gambar riwayat
   final DateTime? sensorAt; // waktu pembacaan data sensor yang dipakai (FR-32, NFR-19)
   final String? source; // 'ar' = dari Scan AR (FR-33); null = riwayat lama sebelum Scan AR
-  final SensorValidation? check; // validasi sensor IoT terhadap hasil kamera
+  // ---- PHM v5 (kontrak data bagian 6) ----
+  final String? term; // indikasi | dugaan | tampak sehat | belum dapat dipastikan
+  final String? risk; // rendah | sedang | tinggi | tidak_dapat_dinilai
+  final String? phase; // fase pertumbuhan saat pemeriksaan
+  final int? hst;
+  final String? variety;
+  final String? sensorFreshness; // terkini | terlambat | usang | tidak_tersedia
+  final Map<String, String>? sensorQuality; // temp/hum/ph/soil -> ok | tidak_tersedia | di_luar_rentang | macet
   bool get fromAr => source == 'ar';
   const ScanRecord({
     required this.time, required this.title, required this.status, required this.note,
     required this.score, required this.maturity, required this.pest,
-    this.spot = 88, this.temp = 28, this.hum = 74, this.ph = 6.4, this.soil = 62, this.started, this.model = modelVersion,
-    this.label, this.advice, this.conf, this.level, this.dets = const [], this.sensorAt, this.source, this.check,
+    this.spot = 88, this.temp, this.hum, this.ph, this.soil, this.started, this.model = modelVersion,
+    this.label, this.advice, this.conf, this.level, this.dets = const [], this.sensorAt, this.source,
+    this.term, this.risk, this.phase, this.hst, this.variety, this.sensorFreshness, this.sensorQuality,
   });
   double? get validSec => started == null ? null : time.difference(started!).inMilliseconds / 1000;
   Map<String, dynamic> toJson() => {
-        't': time.toIso8601String(), 'ts': started?.toIso8601String(), 'model': model, 'title': title, 'status': status, 'note': note, 'score': score, 'mat': maturity, 'spot': spot, 'pest': pest, 'temp': temp, 'hum': hum, 'ph': ph, 'soil': soil,
+        't': time.toIso8601String(), 'ts': started?.toIso8601String(), 'model': model, 'title': title, 'status': status, 'note': note, 'score': score, 'mat': maturity, 'spot': spot, 'pest': pest,
+        if (temp != null) 'temp': temp,
+        if (hum != null) 'hum': hum,
+        if (ph != null) 'ph': ph,
+        if (soil != null) 'soil': soil,
+        if (term != null) 'term': term,
+        if (risk != null) 'risk': risk,
+        if (phase != null) 'phase': phase,
+        if (hst != null) 'hst': hst,
+        if (variety != null && variety!.isNotEmpty) 'variety': variety,
+        if (sensorFreshness != null) 'sfresh': sensorFreshness,
+        if (sensorQuality != null) 'squal': sensorQuality,
         if (label != null) 'label': label,
         if (advice != null) 'advice': advice,
         if (conf != null) 'conf': conf,
         if (level != null) 'level': level,
         if (sensorAt != null) 'st': sensorAt!.toIso8601String(),
         if (source != null) 'src': source,
-        if (check != null) 'chk': check!.toJson(),
         if (dets.isNotEmpty) 'dets': [for (final d in dets) {'l': d.label, 'c': d.conf, 'b': [d.x1, d.y1, d.x2, d.y2]}],
       };
   factory ScanRecord.fromJson(Map<String, dynamic> j) => ScanRecord(
         time: DateTime.parse(j['t']), started: j['ts'] == null ? null : DateTime.parse(j['ts']), model: (j['model'] ?? modelVersion) as String,
         title: j['title'], status: j['status'], note: j['note'], score: j['score'], maturity: j['mat'], pest: j['pest'],
-        spot: (j['spot'] ?? 88) as int, temp: (j['temp'] as num).toDouble(), hum: ((j['hum'] ?? 74) as num).toDouble(), ph: (j['ph'] as num).toDouble(), soil: (j['soil'] as num).toDouble(),
+        spot: (j['spot'] ?? 88) as int, temp: (j['temp'] as num?)?.toDouble(), hum: (j['hum'] as num?)?.toDouble(), ph: (j['ph'] as num?)?.toDouble(), soil: (j['soil'] as num?)?.toDouble(),
+        term: j['term'] as String?, risk: j['risk'] as String?, phase: j['phase'] as String?, hst: (j['hst'] as num?)?.toInt(),
+        variety: j['variety'] as String?, sensorFreshness: j['sfresh'] as String?,
+        sensorQuality: j['squal'] is Map ? (j['squal'] as Map).map((k, v) => MapEntry(k.toString(), v.toString())) : null,
         label: j['label'] as String?, advice: j['advice'] as String?,
         conf: (j['conf'] as num?)?.toInt(), level: j['level'] as String?, dets: _decDets(j['dets']),
         sensorAt: j['st'] is String ? DateTime.tryParse(j['st'] as String) : null,
-        source: j['src'] as String?,
-        check: SensorValidation.fromJson(j['chk']));
+        source: j['src'] as String?);
 
   static List<Detection> _decDets(Object? raw) {
     if (raw is! List) return const [];
@@ -184,6 +206,19 @@ class AppState extends ChangeNotifier {
   }
 
   /// HST dari tanggal tanam lahan aktif; tanpa data lahan memakai nilai lama ([plantDate]).
+  /// Konteks tanaman lahan aktif untuk PHM v5 (tanpa nilai cadangan [plantDate]: bila tanggal tanam
+  /// kosong, fase = tidak_diketahui; kontrak data bagian 4.3).
+  CropContext cropContext(DateTime now) {
+    final l = land;
+    if (l == null) return CropContext.unknown;
+    return CropContext.fromPlanting(l.plant, now,
+        variety: l.variety.isEmpty ? null : l.variety,
+        durationHss: l.durationHss,
+        method: l.method,
+        seedlingAge: l.seedlingAge,
+        landName: l.name);
+  }
+
   int get daysSincePlanting => land?.daysSincePlanting(DateTime.now()) ?? cl(DateTime.now().difference(plantDate).inDays, 0, kHarvestDays);
   int get activeDevices => devices.where((d) => d.on).length;
   bool get iotOnline => activeDevices > 0 && deviceOnline;
@@ -417,10 +452,10 @@ class AppState extends ChangeNotifier {
   }
 
   List<ScanRecord> _seedRecords() => [
-        ScanRecord(time: _d(0, 6, 0), title: 'Scan daun rutin', score: 92, status: 'normal', maturity: 88, pest: false, spot: 88, note: 'Kondisi membaik dibanding kemarin.'),
-        ScanRecord(time: _d(1, 6, 0), title: 'Scan daun – bercak ringan', score: 88, status: 'pantau', maturity: 85, pest: false, spot: 70, note: 'Bercak ringan terdeteksi.'),
-        ScanRecord(time: _d(6, 6, 0), title: 'Scan daun – sehat', score: 95, status: 'baik', maturity: 70, pest: false, spot: 96, note: 'Tanaman sehat.'),
-        ScanRecord(time: _d(12, 6, 0), title: 'Deteksi hama – wereng coklat', score: 71, status: 'gangguan', maturity: 55, pest: true, spot: 52, note: 'Terindikasi wereng coklat.'),
+        ScanRecord(time: _d(0, 6, 0), temp: 28, hum: 74, ph: 6.4, soil: 62, title: 'Scan daun rutin', score: 92, status: 'normal', maturity: 88, pest: false, spot: 88, note: 'Kondisi membaik dibanding kemarin.'),
+        ScanRecord(time: _d(1, 6, 0), temp: 28, hum: 74, ph: 6.4, soil: 62, title: 'Scan daun – bercak ringan', score: 88, status: 'pantau', maturity: 85, pest: false, spot: 70, note: 'Bercak ringan terdeteksi.'),
+        ScanRecord(time: _d(6, 6, 0), temp: 28, hum: 74, ph: 6.4, soil: 62, title: 'Scan daun – sehat', score: 95, status: 'baik', maturity: 70, pest: false, spot: 96, note: 'Tanaman sehat.'),
+        ScanRecord(time: _d(12, 6, 0), temp: 28, hum: 74, ph: 6.4, soil: 62, title: 'Deteksi hama – wereng coklat', score: 71, status: 'gangguan', maturity: 55, pest: true, spot: 52, note: 'Terindikasi wereng coklat.'),
       ];
 
   List<NotifItem> _seedNotifs() => [
@@ -658,7 +693,14 @@ class AppState extends ChangeNotifier {
       'sehat' => r.health >= 90 ? 'baik' : 'normal',
       _ => r.pest ? 'gangguan' : (r.health >= 90 ? 'baik' : (r.health >= 80 ? 'normal' : 'pantau')),
     };
-    final rec = ScanRecord(time: DateTime.now(), started: started, title: r.title ?? tr('Scan padi – ${r.phase.toLowerCase()}', 'Rice scan – ${r.phase.toLowerCase()}'), status: status, note: r.note, score: r.health, maturity: r.maturity, spot: r.spot, pest: r.pest, temp: s.temp, hum: s.hum, ph: s.ph, soil: s.soil, label: r.label, advice: r.advice, conf: r.conf, level: r.level, dets: r.detections, model: model ?? activeModelVersion, sensorAt: sensorTime.value, source: source, check: r.check);
+    // PHM v5: nilai sensor yang disimpan = yang terbaca & aktif saja (tanpa angka bawaan).
+    final av = availableSensors;
+    final hasData = sensorTime.value != null;
+    double? v(String k, double x) => r.sensorValues != null ? r.sensorValues![k] : (hasData && av.contains(k) && s.has(k) ? x : null);
+    final rec = ScanRecord(time: DateTime.now(), started: started, title: r.title ?? tr('Scan padi – ${r.phase.toLowerCase()}', 'Rice scan – ${r.phase.toLowerCase()}'), status: status, note: r.note, score: r.health, maturity: r.maturity, spot: r.spot, pest: r.pest,
+        temp: v('temp', s.temp), hum: v('hum', s.hum), ph: v('ph', s.ph), soil: v('soil', s.soil),
+        label: r.label, advice: r.advice, conf: r.conf, level: r.level, dets: r.detections, model: model ?? activeModelVersion, sensorAt: hasData ? sensorTime.value : null, source: source,
+        term: r.term, risk: r.risk, phase: r.cropPhase, hst: r.hst, variety: r.variety, sensorFreshness: r.sensorFreshness, sensorQuality: r.sensorQuality);
     update(() => records.insert(0, rec));
     if ((status == 'gangguan' || status == 'pantau') && notif['Peringatan hama'] != false) {
       notify(tr('Kesehatan padi: Perlu Perhatian.', 'Rice health: Needs Attention.'), r.title ?? tr('Lakukan Scan untuk cek visual', 'Run a Scan for a visual check'),
@@ -777,8 +819,27 @@ void _onSensorError(Object e) {
 }
 
 /// Berlangganan data sensor & status perangkat. Dipanggil ulang oleh tombol "Coba lagi".
+Timer? _envTimer;
+
+/// Ringkasan riwayat sensor 24 jam untuk PHM v5 (rhJam90, rhJam85, suhu rata-rata, tanah minimum, sensor macet).
+Future<void> refreshEnvSummary() async {
+  final h = await sensorService.history24();
+  final now = DateTime.now();
+  final av = app.availableSensors;
+  double? val(SensorData d, String k, double x) => av.contains(k) && d.has(k) ? x : null;
+  envSummaryNotifier.value = h.isEmpty
+      ? null
+      : summarize24([
+          for (final (d, t) in h)
+            EnvSample(t, temp: val(d, 'temp', d.temp), hum: val(d, 'hum', d.hum), ph: val(d, 'ph', d.ph), soil: val(d, 'soil', d.soil)),
+        ], now);
+}
+
 void startSensors() {
   app.sensorError = null;
+  _envTimer?.cancel();
+  unawaited(refreshEnvSummary());
+  _envTimer = Timer.periodic(const Duration(minutes: 10), (_) => unawaited(refreshEnvSummary()));
   for (final s in _sensorSubs) {
     s.cancel();
   }
@@ -793,7 +854,6 @@ void startSensors() {
       sensorTime.value = t;
       sensorLog.add(r);
       if (sensorLog.length > 40) sensorLog.removeAt(0);
-      addEnvReadings([r]);
       app.checkSensors(d);
       app.refresh();
     }, onError: _onSensorError))
@@ -812,10 +872,7 @@ void startSensors() {
     }, onError: (_) {}));
   // Riwayat digabung dengan data live (bukan hanya saat log kosong): data `latest` biasanya
   // sudah tiba lebih dulu, sehingga grafik dulu tertahan di satu titik.
-  // Riwayat 24 jam (±1.440 bacaan) untuk validasi sensor; 40 terakhir untuk grafik Monitor.
-  sensorService.history(limit: kEnvHistoryLimit).then((all) {
-    addEnvReadings(all);
-    final h = all.length > 40 ? all.sublist(all.length - 40) : all;
+  sensorService.history().then((h) {
     final known = {for (final r in sensorLog) r.$2};
     final add = h.where((r) => !known.contains(r.$2)).toList();
     if (add.isEmpty) return;

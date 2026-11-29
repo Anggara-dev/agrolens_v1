@@ -51,3 +51,31 @@ String levelName(String? l) => switch (l) {
       'rendah' => tr('rendah', 'low'),
       _ => l ?? '',
     };
+
+/// Istilah kondisi PHM v5 ('indikasi' | 'dugaan' | 'tampak sehat' | 'belum dapat dipastikan').
+String termName(String? t) => switch (t) {
+      'indikasi' => tr('indikasi', 'indication'),
+      'dugaan' => tr('dugaan', 'suspected'),
+      'tampak sehat' => tr('tampak sehat', 'looks healthy'),
+      'belum dapat dipastikan' => tr('belum dapat dipastikan', 'not yet conclusive'),
+      _ => t ?? '',
+    };
+
+/// Tingkat risiko PHM v5 ('rendah' | 'sedang' | 'tinggi' | 'tidak_dapat_dinilai').
+String riskName(String? r) => switch (r) {
+      'rendah' => tr('rendah', 'low'),
+      'sedang' => tr('sedang', 'medium'),
+      'tinggi' => tr('tinggi', 'high'),
+      'tidak_dapat_dinilai' => tr('belum dapat dinilai', 'cannot be assessed yet'),
+      _ => r?.replaceAll('_', ' ') ?? '',
+    };
+
+/// Fase pertumbuhan padi (lib/ml/crop_context.dart).
+String phaseName(String? p) => switch (p) {
+      'vegetatif' => tr('vegetatif', 'vegetative'),
+      'reproduktif' => tr('reproduktif (bunting–berbunga)', 'reproductive (booting–flowering)'),
+      'pemasakan' => tr('pemasakan', 'ripening'),
+      'lewat_umur' => tr('melewati perkiraan umur panen', 'past the estimated harvest age'),
+      'tidak_diketahui' => tr('belum diketahui', 'unknown'),
+      _ => p?.replaceAll('_', ' ') ?? '',
+    };

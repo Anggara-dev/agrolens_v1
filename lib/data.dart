@@ -3,16 +3,16 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'l10n.dart';
 import 'ml/detection.dart';
-import 'ml/sensor_validation.dart' show SensorValidation;
+import 'ml/sensor_reading.dart' show EnvSummary;
 
 int cl(num v, int lo, int hi) => v < lo ? lo : (v > hi ? hi : v.toInt());
 
 /// Versi model yang dicatat di setiap pemeriksaan (NFR-17). Nilai bawaan; versi sebenarnya dibaca
 /// dari assets/models/model_info.json saat model dimuat (lihat [activeModelVersion]).
-const modelVersion = 'YOLO26n v2 + MobileNetV3 v1 · PHM v4';
+const modelVersion = 'YOLO26n v3 + MobileNetV3 v3.1 · PHM v5';
 
 /// Versi Plant Health Model (lib/ml/plant_health_model.dart).
-const kPhmVersion = 'PHM v4';
+const kPhmVersion = 'PHM v5';
 
 /// Versi model yang benar-benar dimuat (diisi Scan dari model_info.json); dicatat di Riwayat.
 String activeModelVersion = modelVersion;
@@ -21,9 +21,13 @@ String activeModelVersion = modelVersion;
 String get kFallbackModel => tr('Analisis warna (cadangan, tanpa model AI)', 'Color analysis (fallback, no AI model)');
 
 /// temp (°C), hum (% udara), ph, soil (% kelembapan tanah)
+/// [missing] = field yang tidak dikirim perangkat (nilainya 0 hanya agar UI lama tetap jalan;
+/// PHM v5 memperlakukannya sebagai `tidak_tersedia`, kontrak data bagian 3.2).
 class SensorData {
   final double temp, hum, ph, soil;
-  const SensorData(this.temp, this.hum, this.ph, this.soil);
+  final Set<String> missing;
+  const SensorData(this.temp, this.hum, this.ph, this.soil, [this.missing = const {}]);
+  bool has(String key) => !missing.contains(key);
   double of(String key) => switch (key) { 'temp' => temp, 'hum' => hum, 'ph' => ph, _ => soil };
 }
 
@@ -70,9 +74,18 @@ class ScanResult {
   final String? phmStatus; // terindikasi | sehat | waspada | tidak_pasti
   final int? conf; // skor keyakinan Plant Health Model 0..100 (ERD Skor_Keyakinan)
   final List<Detection> detections; // kotak deteksi YOLO (koordinat 0..1)
-  final SensorValidation? check; // validasi sensor IoT terhadap hasil kamera (lib/ml/sensor_validation.dart)
+  // ---- PHM v5 (kontrak data bagian 6) ----
+  final String? term; // indikasi | dugaan | tampak sehat | belum dapat dipastikan
+  final String? risk; // rendah | sedang | tinggi | tidak_dapat_dinilai
+  final String? cropPhase; // vegetatif | reproduktif | pemasakan | lewat_umur | tidak_diketahui
+  final int? hst;
+  final String? variety;
+  final String? sensorFreshness; // terkini | terlambat | usang | tidak_tersedia
+  final Map<String, String>? sensorQuality; // temp/hum/ph/soil -> ok | tidak_tersedia | di_luar_rentang | macet
+  final Map<String, double>? sensorValues; // hanya nilai yang dipakai/terbaca (tanpa angka bawaan)
   const ScanResult(this.health, this.maturity, this.pest, this.note,
-      {this.spot = 90, this.title, this.label, this.level, this.advice, this.phmStatus, this.conf, this.detections = const [], this.check});
+      {this.spot = 90, this.title, this.label, this.level, this.advice, this.phmStatus, this.conf, this.detections = const [],
+      this.term, this.risk, this.cropPhase, this.hst, this.variety, this.sensorFreshness, this.sensorQuality, this.sensorValues});
   String get phase => maturity >= 85 ? tr('Pemasakan', 'Ripening') : (maturity >= 50 ? tr('Pengisian bulir', 'Grain filling') : tr('Vegetatif', 'Vegetative'));
   String get harvest => maturity >= 85
       ? tr('Panen ±7-10 hari', 'Harvest in ±7-10 days')
@@ -90,13 +103,16 @@ abstract class SensorService {
   /// Status koneksi perangkat IoT (FR-42).
   Stream<bool> online();
 
-  /// Riwayat pembacaan terakhir (FR-11): grafik Monitoring dan rata-rata 24 jam untuk validasi sensor.
-  Future<List<SensorReading>> history({int limit = 40}) async => [];
+  /// Riwayat pembacaan terakhir untuk grafik Monitoring (FR-11).
+  Future<List<SensorReading>> history() async => [];
+
+  /// Riwayat 24 jam terakhir untuk ringkasan PHM v5 (kosong = tidak tersedia).
+  Future<List<SensorReading>> history24() async => [];
 }
 
 abstract class ScanService {
   /// [rgba] = sampel piksel frame kamera (4 byte/piksel). null = tanpa kamera (simulasi).
-  ScanResult analyzeFrame(Uint8List? rgba); // mode cadangan (analisis warna); hasil model AI lewat ScanSession
+  ScanResult analyzeFrame(Uint8List? rgba); // TODO: ganti dengan model CNN/YOLO (TFLite)
 }
 
 abstract class ChatService {
@@ -249,24 +265,11 @@ ChatService chatService = MockChatService(); // diganti NlpChatService di main.d
 
 final ValueNotifier<SensorData> sensorNotifier = ValueNotifier(const SensorData(28, 74, 6.4, 62));
 
+/// Ringkasan riwayat sensor 24 jam untuk PHM v5 (diperbarui berkala oleh startSensors di state.dart).
+final ValueNotifier<EnvSummary?> envSummaryNotifier = ValueNotifier(null);
+
 /// Waktu pembacaan sensor terakhir (FR-10). null = belum ada data.
 final ValueNotifier<DateTime?> sensorTime = ValueNotifier(null);
 
 /// Riwayat pembacaan sensor sesi ini untuk grafik Monitoring (FR-11).
 final List<SensorReading> sensorLog = [];
-
-/// Riwayat sensor 24 jam terakhir untuk validasi sensor (rata-rata suhu & kelembapan, jam basah).
-/// ESP32 menyimpan riwayat tiap 60 detik, jadi 24 jam ±1.440 bacaan.
-final List<SensorReading> envLog = [];
-const kEnvLogWindow = Duration(hours: 24);
-const kEnvHistoryLimit = 1500;
-
-/// Menambah bacaan ke [envLog] (tanpa duplikat waktu), urut waktu, dan membuang yang lebih tua dari 24 jam.
-void addEnvReadings(Iterable<SensorReading> rs) {
-  final known = {for (final r in envLog) r.$2};
-  envLog.addAll(rs.where((r) => known.add(r.$2)));
-  if (envLog.isEmpty) return;
-  envLog.sort((a, b) => a.$2.compareTo(b.$2));
-  final from = envLog.last.$2.subtract(kEnvLogWindow);
-  envLog.removeWhere((r) => r.$2.isBefore(from));
-}

@@ -3,7 +3,6 @@ import '../l10n.dart';
 import '../data.dart';
 import '../features/scan_live/app_bridge.dart';
 import '../features/scan_live/detection_painter.dart';
-import '../features/scan_live/scan_detail_sheet.dart';
 import '../ml/plant_health_model.dart' show PlantHealthConfig, kNamaPenyakit;
 import '../state.dart';
 import 'common.dart';
@@ -74,6 +73,13 @@ class RecordCard extends StatelessWidget {
         const SizedBox(height: 4),
         ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(value: v / 100, minHeight: 7, color: const Color(0xFF8DC21F), backgroundColor: Colors.black12)),
       ]);
+  /// Nilai sensor riwayat: '–' bila tidak tersedia, ditandai '⚠' bila di luar rentang / macet.
+  static String _sv(ScanRecord r, String key, String? v) {
+    if (v == null) return '–';
+    final q = r.sensorQuality?[key];
+    return (q == 'di_luar_rentang' || q == 'macet') ? '$v ⚠' : v;
+  }
+
   Widget _chip(String l, String v) => Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10), decoration: BoxDecoration(color: const Color(0xFFEFEFE8), borderRadius: BorderRadius.circular(14)), child: Column(children: [Text(l, style: const TextStyle(fontSize: 12)), Text(v, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))]));
 
   @override
@@ -104,27 +110,40 @@ class RecordCard extends StatelessWidget {
       Text(r.note, style: const TextStyle(fontSize: 12, color: Colors.black54)),
       _cap('HEALTH ASSESSMENT'),
       _metric(tr('Skor kesehatan tanaman', 'Plant health score'), r.score),
+      if (r.term != null) ...[
+        const SizedBox(height: 8),
+        Text('${tr('Kondisi', 'Condition')}: ${termName(r.term)}${r.risk == null ? '' : tr(' · risiko ${riskName(r.risk)}', ' · ${riskName(r.risk)} risk')}',
+            style: const TextStyle(fontWeight: FontWeight.w600)),
+        if (r.hst != null || r.phase != null)
+          Text(
+              '${tr('Umur', 'Age')} ${r.hst == null ? '–' : tr('${r.hst} HST', '${r.hst} DAP')}${r.phase == null ? '' : tr(' · fase ${phaseName(r.phase)}', ' · ${phaseName(r.phase)} stage')}${r.variety == null ? '' : ' · ${r.variety}'}',
+              style: const TextStyle(fontSize: 12, color: Colors.black54)),
+      ],
       if (r.conf != null) _metric('${tr('Skor keyakinan', 'Confidence score')}${r.level == null ? '' : ' (${levelName(r.level)})'}', r.conf!),
       _cap(tr('DATA SENSOR SAAT PEMERIKSAAN', 'SENSOR DATA AT INSPECTION')),
       const SizedBox(height: 8),
+      // PHM v5: nilai yang tidak tersedia ditampilkan '–' (tanpa angka bawaan), yang bermasalah diberi tanda.
       Wrap(spacing: 8, runSpacing: 8, children: [
-        _chip(tr('Suhu', 'Temperature'), app.temp(r.temp)),
-        _chip(tr('Kelembapan Udara', 'Air Humidity'), '${r.hum.round()}%'),
-        _chip('pH', decStr(r.ph)),
-        _chip(tr('Kelembapan Tanah', 'Soil Moisture'), '${r.soil.round()}%'),
+        _chip(tr('Suhu', 'Temperature'), _sv(r, 'temp', r.temp == null ? null : app.temp(r.temp!))),
+        _chip(tr('Kelembapan Udara', 'Air Humidity'), _sv(r, 'hum', r.hum == null ? null : '${r.hum!.round()}%')),
+        _chip('pH', _sv(r, 'ph', r.ph == null ? null : decStr(r.ph!))),
+        _chip(tr('Kelembapan Tanah', 'Soil Moisture'), _sv(r, 'soil', r.soil == null ? null : '${r.soil!.round()}%')),
       ]),
+      if (r.sensorFreshness == 'usang' || r.sensorFreshness == 'tidak_tersedia')
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+              r.sensorFreshness == 'usang'
+                  ? tr('Data sensor lebih dari 3 jam; tidak dipakai dalam diagnosis.', 'Sensor data is older than 3 hours; not used in the diagnosis.')
+                  : tr('Diagnosis tanpa data sensor.', 'Diagnosis without sensor data.'),
+              style: const TextStyle(fontSize: 11, color: Colors.black54)),
+        ),
       const SizedBox(height: 8),
       // FR-32 / NFR-09: waktu pembacaan sensor, ditandai bila bukan data terkini saat pemeriksaan.
       if (r.sensorAt != null)
         Text(
             '${tr('Data sensor dibaca', 'Sensor data read')} ${fmtDate(r.sensorAt!)}, ${fmtTime(r.sensorAt!)}${r.time.difference(r.sensorAt!) > const PlantHealthConfig().sensorMaxAge ? tr(' · bukan data terkini', ' · not current data') : ''}',
             style: const TextStyle(fontSize: 11, color: Colors.black54)),
-      if (r.check case final c?) ...[
-        _cap(tr('VALIDASI SENSOR IoT', 'IoT SENSOR VALIDATION')),
-        const SizedBox(height: 8),
-        SensorCheckView(c),
-        const SizedBox(height: 8),
-      ],
       Text(
           '${tr('Diperiksa', 'Inspected')} ${fmtDate(r.time)}, ${fmtTime(r.time)}${r.validSec == null ? "" : tr(" · tervalidasi dalam ${decStr(r.validSec!)} detik", " · validated in ${decStr(r.validSec!)} s")}${r.fromAr ? ' · Scan AR' : ''} · ${r.model}',
           style: const TextStyle(fontSize: 11, color: Colors.black45)),

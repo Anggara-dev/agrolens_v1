@@ -41,9 +41,11 @@ DateTime parseTs(Object? ts) {
 SensorReading? parseReading(Object? v) {
   final m = plain(v);
   if (m is! Map) return null;
-  double n(String k, double def) => (m[k] is num) ? (m[k] as num).toDouble() : def;
-  if (m['temp'] is! num && m['ph'] is! num && m['soil'] is! num) return null;
-  return (SensorData(n('temp', 0), n('hum', 0), n('ph', 0), n('soil', 0)), parseTs(m['ts']));
+  // PHM v5 (kontrak 6): field yang tidak dikirim TIDAK diisi diam-diam, tetapi dicatat di `missing`.
+  final missing = <String>{for (final k in const ['temp', 'hum', 'ph', 'soil']) if (m[k] is! num) k};
+  double n(String k) => (m[k] is num) ? (m[k] as num).toDouble() : 0;
+  if (missing.length == 4) return null;
+  return (SensorData(n('temp'), n('hum'), n('ph'), n('soil'), missing), parseTs(m['ts']));
 }
 
 class FirebaseSensorService extends SensorService {
@@ -95,10 +97,30 @@ class FirebaseSensorService extends SensorService {
     return c.stream;
   }
 
+  /// 24 jam terakhir (riwayat ditulis tiap 60 detik -> ±1.440 data). Disaring di klien karena `ts`
+  /// boleh detik atau milidetik.
   @override
-  Future<List<SensorReading>> history({int limit = 40}) async {
+  Future<List<SensorReading>> history24() async {
     try {
-      final snap = await _dev.child('history').orderByChild('ts').limitToLast(limit).get().timeout(const Duration(seconds: 15));
+      final snap = await _dev.child('history').orderByChild('ts').limitToLast(1500).get().timeout(const Duration(seconds: 15));
+      final m = plain(snap.value);
+      final from = DateTime.now().subtract(const Duration(hours: 24));
+      final list = (m is Map ? m.values : (m is List ? m : const []))
+          .map(parseReading)
+          .whereType<SensorReading>()
+          .where((r) => r.$2.isAfter(from))
+          .toList();
+      list.sort((a, b) => a.$2.compareTo(b.$2));
+      return list;
+    } catch (_) {
+      return [];
+    }
+  }
+
+  @override
+  Future<List<SensorReading>> history() async {
+    try {
+      final snap = await _dev.child('history').orderByChild('ts').limitToLast(40).get().timeout(const Duration(seconds: 8));
       final m = plain(snap.value);
       final list = (m is Map ? m.values : (m is List ? m : const [])).map(parseReading).whereType<SensorReading>().toList();
       list.sort((a, b) => a.$2.compareTo(b.$2));

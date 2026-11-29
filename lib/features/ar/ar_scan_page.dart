@@ -3,7 +3,6 @@
 // (YOLO + CNN + Plant Health Model). Setelah hasil stabil ±1,5 detik, label ditempel ke Anchor ARCore
 // di tanaman, sehingga tetap berada di tanaman walau HP digeser (FR-35).
 // AR hanya media visualisasi; diagnosis tetap dari Computer Vision (FR-36).
-// Label menampilkan saran tindakan pertama dan hasil validasi sensor IoT; diketuk -> lembar detail lengkap.
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -15,19 +14,19 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../l10n.dart';
-import '../../data.dart' show ScanResult, scanService;
+import '../../data.dart' show scanService;
 import '../../ml/detection.dart';
 import '../../ml/frame_input.dart';
 import '../../ml/frame_preprocess.dart';
 import '../../ml/plant_health_model.dart';
 import '../../ml/scan_validator.dart';
-import '../../ml/sensor_validation.dart';
+
 import '../../state.dart' show app;
 import '../scan_live/app_bridge.dart';
 import '../scan_live/detection_painter.dart';
-import '../scan_live/scan_detail_sheet.dart';
 import '../scan_live/scan_session.dart';
 import 'ar_channel.dart';
+import 'phm_diagnosis_card.dart';
 
 enum _Phase { checking, needsInstall, unsupported, noPermission, running }
 
@@ -37,11 +36,7 @@ class _ArLabel {
   final double score;
   final Color color;
   final String method; // cara Anchor dipasang: depth | plane | point | instant
-  final String? level; // keyakinan: tinggi | sedang | rendah
-  final List<String> advice; // saran tindakan (Plant Health Model + validasi sensor)
-  final SensorValidation? check; // validasi sensor IoT
-  const _ArLabel(this.title, this.status, this.score, this.color, this.method, {this.level, this.advice = const [], this.check});
-  _ArLabel withMethod(String m) => _ArLabel(title, status, score, color, m, level: level, advice: advice, check: check);
+  const _ArLabel(this.title, this.status, this.score, this.color, this.method);
 }
 
 class ArScanPage extends StatefulWidget {
@@ -57,7 +52,13 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
   //   ("gpu_fp16 tidak siap dalam 15 detik");
   // - XNNPack eksplisit: aplikasi tertutup (SIGSEGV di TfLiteXNNPackDelegateCreateWithThreadpool, logcat 10/11).
   // CPU biasa terbukti stabil (YOLO ±520 ms). Halaman pengembang (benchmark) tetap bisa menguji GPU.
-  final ScanSession _ml = ScanSession(sensors: const AppSensorSource(), delegateOverride: 'cpu', threadsOverride: 4, cnnEveryOverride: 3);
+  final ScanSession _ml = ScanSession(
+      sensors: const AppSensorSource(), crops: const AppCropSource(), delegateOverride: 'cpu', threadsOverride: 4, cnnEveryOverride: 3);
+
+  /// Diagnosis PHM v5 terakhir yang TERVALIDASI (ditampilkan di kolom Hasil Diagnosis; tidak berkedip per frame).
+  PlantHealthResult? _diag;
+  bool _diagOpen = true; // kartu diagnosis diperluas
+  bool _techOpen = false; // info teknis ditampilkan
   StreamSubscription<Map<Object?, Object?>>? _sub;
   _Phase _phase = _Phase.checking;
   String? _error;
@@ -367,41 +368,31 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
   /// Hasil stabil ±1,5 detik -> tempel label ke tanaman (Anchor). Bila sudah ada label di dekat titik itu,
   /// labelnya diperbarui tanpa memasang Anchor baru.
   Future<void> _onValidated(PlantHealthResult h, ValidationEvent ev, List<Detection> dets, FrameInput frame) async {
-    if (_placing || !mounted || dets.isEmpty) {
+    // PHM v5: "tampak sehat" (K4) sah tanpa kotak YOLO; label ditempel di tengah layar.
+    if (_placing || !mounted || (dets.isEmpty && h.status != 'sehat')) {
       _ml.resetValidation();
       return;
     }
     _placing = true;
+    setState(() {
+      _diag = h;
+      _diagOpen = true;
+    });
     try {
       final objs = dets.where((d) => !isSceneBox(d)).toList()..sort((a, b) => b.conf.compareTo(a.conf));
       final u = objs.isEmpty ? 0.5 : (objs.first.x1 + objs.first.x2) / 2;
       final v = objs.isEmpty ? 0.5 : (objs.first.y1 + objs.first.y2) / 2;
-
-      // Gambar frame + kematangan dari analisis warna (persentase daun menguning).
-      ({Uint8List rgba, int width, int height})? p;
-      try {
-        p = frame.previewRgba(width: 240);
-      } catch (_) {}
-      var maturity = 50;
-      if (p != null) {
-        try {
-          maturity = scanService.analyzeFrame(p.rgba).maturity;
-        } catch (_) {}
-      }
-      // Kamera mendiagnosis, sensor IoT memvalidasi dan mencari penyebab daun menguning.
-      final check = sensorCheckFor(h, maturity);
-      final advice = combinedAdvice(describeHealth(h, cfg: _ml.config).recommendations, check);
       final label = _ArLabel(
-        h.label == 'Healthy' ? tr('Padi Sehat', 'Healthy Rice') : (kNamaPenyakit[h.label] ?? describeHealth(h).title),
+        h.label == 'Healthy'
+            ? tr('Tampak Sehat', 'Looks Healthy')
+            : (h.term == 'dugaan'
+                ? tr('Dugaan ${kNamaPenyakit[h.label] ?? ''}', 'Suspected ${kNamaPenyakit[h.label] ?? ''}')
+                : (kNamaPenyakit[h.label] ?? healthTitle(h))),
         h.status,
         h.score,
         kWarnaKelas[h.label] ?? Colors.white,
         '',
-        level: h.level,
-        advice: advice,
-        check: check,
       );
-      Future<void> save(String key) => _saveToHistory(key, h, ev, dets, p, maturity, check, advice);
 
       // Label yang sudah ada di dekat titik target (di layar)?
       final target = (await ArChannel.mapBoxes([
@@ -418,10 +409,10 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
       if (near != null) {
         final old = _labels[near]!;
         setState(() {
-          _labels[near!] = label.withMethod(old.method);
+          _labels[near!] = _ArLabel(label.title, label.status, label.score, label.color, old.method);
           _placeInfo = tr('Label diperbarui', 'Label updated');
         });
-        await save(near);
+        await _saveToHistory(near, h, ev, dets, frame);
         return;
       }
 
@@ -434,10 +425,10 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
         if (r.ok && m != null) {
           // Titik 3D sama dengan label yang sudah ada (tanaman yang sama): perbarui label itu saja.
           final old = _labels[m];
-          _labels[m] = label.withMethod(old?.method ?? r.method ?? '');
+          _labels[m] = _ArLabel(label.title, label.status, label.score, label.color, old?.method ?? r.method ?? '');
           _placeInfo = tr('Label diperbarui', 'Label updated');
         } else if (r.ok) {
-          _labels[id] = label.withMethod(r.method ?? '');
+          _labels[id] = _ArLabel(label.title, label.status, label.score, label.color, r.method ?? '');
           if (_labels.length > 6) _labels.remove(_labels.keys.first);
           _placeInfo = tr('Label ditempel (${_methodText(r.method)}, ±${decStr(r.distance ?? 0, 2)} m)', 'Label placed (${_methodText(r.method)}, ±${decStr(r.distance ?? 0, 2)} m)');
         } else {
@@ -448,7 +439,7 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
         }
       });
       // Diagnosis tetap sah walau label gagal menempel (AR hanya visualisasi), jadi tetap disimpan.
-      await save(key);
+      await _saveToHistory(key, h, ev, dets, frame);
     } catch (e) {
       if (mounted) setState(() => _placeInfo = tr('Gagal menempel label: $e', 'Failed to place the label: $e'));
     } finally {
@@ -459,37 +450,23 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
 
   /// Simpan hasil tervalidasi ke Riwayat, (gambar frame + kotak deteksi + data sensor),
   /// ditandai sumber 'ar'. Mengembalikan true bila tersimpan.
-  Future<bool> _saveToHistory(
-    String key,
-    PlantHealthResult h,
-    ValidationEvent ev,
-    List<Detection> dets,
-    ({Uint8List rgba, int width, int height})? p,
-    int maturity,
-    SensorValidation check,
-    List<String> advice,
-  ) async {
+  Future<bool> _saveToHistory(String key, PlantHealthResult h, ValidationEvent ev, List<Detection> dets, FrameInput frame) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     final prev = _saved[key];
     if (prev != null && prev.$1 == h.label && now - prev.$2 < _resaveMs) return false;
     _saved[key] = (h.label, now);
 
-    final d = describeHealth(h, cfg: _ml.config);
-    final r = ScanResult(
-      healthScoreOf(h),
-      maturity,
-      h.status == 'terindikasi',
-      [d.subtitle, ...d.notes].join('. '),
-      conf: (h.score * 100).round().clamp(0, 100),
-      spot: spotFreeOf(dets),
-      title: d.title,
-      label: h.label,
-      level: h.level,
-      advice: advice.join(' '),
-      phmStatus: h.status,
-      detections: dets,
-      check: check,
-    );
+    ({Uint8List rgba, int width, int height})? p;
+    try {
+      p = frame.previewRgba(width: 240);
+    } catch (_) {}
+    var maturity = 50; // kematangan dari analisis warna (model ML tidak menilai kematangan)
+    if (p != null) {
+      try {
+        maturity = scanService.analyzeFrame(p.rgba).maturity;
+      } catch (_) {}
+    }
+    final r = scanResultOf(h, dets, maturity: maturity);
     final rec = app.addScan(r, DateTime.fromMillisecondsSinceEpoch(ev.startMs), source: 'ar');
     if (p != null) {
       try {
@@ -573,29 +550,13 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
                 // Titik Anchor = pusat cincin di dasar label (setengah tinggi cincin di bawah dasar widget).
                 child: Transform.translate(
                   offset: const Offset(0, _AnchorLabel.ringH / 2),
-                  // Diketuk -> lembar detail: validasi sensor, penyebab daun menguning, dan semua saran.
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => _openDetail(_labels[a.id]!),
-                    child: _AnchorLabel(_labels[a.id]!, a, scale: _scaleFor(a), glass: _glass, compact: compact),
-                  ),
+                  child: _AnchorLabel(_labels[a.id]!, a, scale: _scaleFor(a), glass: _glass, compact: compact),
                 ),
               ),
             ),
         ],
       );
     },
-  );
-
-  void _openDetail(_ArLabel l) => showScanDetail(
-    context,
-    title: l.title,
-    status: l.status,
-    conf: (l.score * 100).round().clamp(0, 100),
-    level: l.level,
-    advice: l.advice,
-    check: l.check,
-    color: l.color,
   );
 
   static double _scaleFor(ArAnchorPos a) => (0.7 / math.max(a.distance, 0.1)).clamp(0.7, 1.15);
@@ -609,8 +570,8 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
     final out = <(ArAnchorPos, bool)>[];
     for (final a in cand) {
       final s = _scaleFor(a), p = Offset(a.x * sx, a.y * sy);
-      // perkiraan area kartu penuh di atas titik Anchor (lebar ±232, tinggi ±130 dengan saran + validasi sensor)
-      final r = Rect.fromLTRB(p.dx - 116 * s, p.dy - 170 * s, p.dx + 116 * s, p.dy - 35 * s);
+      // perkiraan area kartu penuh di atas titik Anchor (lebar ±224, tinggi ±90)
+      final r = Rect.fromLTRB(p.dx - 112 * s, p.dy - 125 * s, p.dx + 112 * s, p.dy - 35 * s);
       final clash = full.any((f) => f.overlaps(r));
       if (!clash) full.add(r);
       out.add((a, clash));
@@ -682,77 +643,103 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
 
   Widget _panel() {
     final h = _ml.health;
-    final det = _ml.detections.isEmpty
-        ? (_ml.ready ? tr('Arahkan kamera ke tanaman padi', 'Point the camera at rice plants') : tr('Memuat model AI…', 'Loading the AI model…'))
-        : h == null
-        ? tr('Menganalisis…', 'Analyzing…')
-        : '${tr('Terdeteksi', 'Detected')}: ${kNamaPenyakit[h.label] ?? '-'} ${(h.score * 100).round()}%';
+    final String det;
+    if (!_ml.ready) {
+      det = tr('Memuat model AI…', 'Loading the AI model…');
+    } else if (h == null) {
+      det = tr('Menganalisis…', 'Analyzing…');
+    } else if (!_ml.riceInView) {
+      det = tr('Arahkan kamera ke tanaman padi', 'Point the camera at rice plants');
+    } else if (h.term == 'belum dapat dipastikan') {
+      det = tr('Mendekatkan… kondisi belum dapat dipastikan', 'Moving closer… condition not yet conclusive');
+    } else {
+      det = '${tr('Membaca', 'Reading')}: ${healthTitle(h)} ${(h.score * 100).round()}%';
+    }
+    final maxH = MediaQuery.of(context).size.height * 0.55;
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+      constraints: BoxConstraints(maxHeight: maxH),
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              Icon(
-                _tracking == 'TRACKING' ? Icons.check_circle : Icons.info_outline,
-                size: 18,
-                color: _tracking == 'TRACKING' ? const Color(0xFF2E7D32) : Colors.orange,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  _tracking == 'TRACKING' ? Icons.check_circle : Icons.info_outline,
+                  size: 18,
+                  color: _tracking == 'TRACKING' ? const Color(0xFF2E7D32) : Colors.orange,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(_trackingText(), style: const TextStyle(fontWeight: FontWeight.w700)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(det, style: const TextStyle(fontSize: 14)),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(value: _ml.validationProgress(), minHeight: 6, backgroundColor: Colors.black12),
+            ),
+            const SizedBox(height: 6),
+            Text(_placeInfo ?? 'Tahan HP ±1,5 detik pada tanaman sampai label menempel.', style: const TextStyle(fontSize: 12.5, color: Colors.black87)),
+            if (_error != null) Text('ARCore: $_error', style: const TextStyle(fontSize: 12, color: Colors.red)),
+            const SizedBox(height: 8),
+            // ---------------- kolom Hasil Diagnosis (PHM v5)
+            if (_diag != null)
+              PhmDiagnosisCard(_diag!, open: _diagOpen, onToggle: () => setState(() => _diagOpen = !_diagOpen))
+            else
+              const PhmDiagnosisPlaceholder(),
+            if (_techOpen) ...[
+              const SizedBox(height: 6),
+              Text(
+                '${_labels.length} label · Depth ${_depth == null ? '…' : (_depth! ? 'ya' : 'tidak')} · '
+                '${_ml.fps.toStringAsFixed(1)} fps · ${(_ml.lastOutput?.totalMs ?? 0).toStringAsFixed(0)} ms/frame',
+                style: const TextStyle(fontSize: 11, color: Colors.black54),
               ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(_trackingText(), style: const TextStyle(fontWeight: FontWeight.w700)),
-              ),
+              if (_ml.lastOutput != null)
+                Text(
+                  'Mesin ${_engineLabel(_ml.backend, _ml.backendThreads)} · pra-proses ${_ml.lastOutput!.preprocessMs.round()} · '
+                  'YOLO ${_ml.lastOutput!.yoloMs.round()} · CNN ${_ml.lastOutput!.cnnMs.round()} ms'
+                  '${_engineNote == null ? '' : '\n$_engineNote'}'
+                  '${_ml.delegateError == null ? '' : '\nGagal: ${_shorten(_ml.delegateError!)}'}',
+                  style: const TextStyle(fontSize: 11, color: Colors.black54),
+                ),
+              if (_diag != null)
+                Text(
+                  'PHM v5 · kasus ${_diag!.caseId} · skor risiko ${_diag!.riskScore} · sensor ${_diag!.freshness}'
+                  '${_diag!.historyUsed ? ' · riwayat 24 jam dipakai' : ''}'
+                  '${_diag!.plantCoverage == null ? '' : ' · porsi tanaman ${(_diag!.plantCoverage! * 100).round()}%'}',
+                  style: const TextStyle(fontSize: 11, color: Colors.black54),
+                ),
             ],
-          ),
-          const SizedBox(height: 6),
-          Text(det, style: const TextStyle(fontSize: 15)),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(value: _ml.validationProgress(), minHeight: 6, backgroundColor: Colors.black12),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            _placeInfo ?? tr('Tahan HP ±1,5 detik pada tanaman sampai label menempel.', 'Hold the phone on the plant for ±1.5 seconds until the label sticks.'),
-            style: const TextStyle(fontSize: 12.5, color: Colors.black87),
-          ),
-          if (_error != null) Text('ARCore: $_error', style: const TextStyle(fontSize: 12, color: Colors.red)),
-          const SizedBox(height: 4),
-          Text(
-            '${_labels.length} label · Depth ${_depth == null ? '…' : (_depth! ? tr('ya', 'yes') : tr('tidak', 'no'))} · '
-            '${_ml.fps.toStringAsFixed(1)} fps · ${(_ml.lastOutput?.totalMs ?? 0).toStringAsFixed(0)} ms/frame',
-            style: const TextStyle(fontSize: 11, color: Colors.black54),
-          ),
-          if (_ml.lastOutput != null)
             Text(
-              '${tr('Mesin', 'Engine')} ${_engineLabel(_ml.backend, _ml.backendThreads)} · ${tr('pra-proses', 'preprocess')} ${_ml.lastOutput!.preprocessMs.round()} · '
-              'YOLO ${_ml.lastOutput!.yoloMs.round()} · CNN ${_ml.lastOutput!.cnnMs.round()} ms'
-              '${_engineNote == null ? '' : '\n$_engineNote'}'
-              '${_ml.delegateError == null ? '' : '\n${tr('Gagal', 'Failed')}: ${_shorten(_ml.delegateError!)}'}',
+              tr('AR hanya visualisasi; diagnosis dari Computer Vision + data sensor (PHM). Hasil tervalidasi tersimpan ke Riwayat${_savedCount == 0 ? '' : ' ($_savedCount di sesi ini)'}.',
+                  'AR is visualization only; the diagnosis comes from Computer Vision + sensor data (PHM). Validated results are saved to History${_savedCount == 0 ? '' : ' ($_savedCount this session)'}.'),
               style: const TextStyle(fontSize: 11, color: Colors.black54),
             ),
-          Text(
-            tr('AR hanya visualisasi; diagnosis dari Computer Vision. Hasil tervalidasi tersimpan ke Riwayat${_savedCount == 0 ? '' : ' ($_savedCount di sesi ini)'}.',
-                'AR is visualization only; the diagnosis comes from Computer Vision. Validated results are saved to History${_savedCount == 0 ? '' : ' ($_savedCount this session)'}.'),
-            style: const TextStyle(fontSize: 11, color: Colors.black54),
-          ),
-          Wrap(
-            alignment: WrapAlignment.end,
-            children: [
-              TextButton.icon(
-                onPressed: () => setState(() => _glass = !_glass),
-                icon: Icon(_glass ? Icons.blur_on : Icons.crop_square, size: 18),
-                label: Text(_glass ? tr('Transparan', 'Transparent') : tr('Putih', 'White')),
-              ),
-              TextButton(onPressed: _tuned ? _retune : null, child: Text(tr('Ukur ulang', 'Re-measure'))),
-              TextButton(onPressed: _labels.isEmpty ? null : _clear, child: Text(tr('Hapus label', 'Clear labels'))),
-            ],
-          ),
-        ],
+            Wrap(
+              alignment: WrapAlignment.end,
+              children: [
+                TextButton(
+                    onPressed: () => setState(() => _techOpen = !_techOpen),
+                    child: Text(_techOpen ? tr('Tutup info', 'Hide info') : tr('Info teknis', 'Technical info'))),
+                TextButton.icon(
+                  onPressed: () => setState(() => _glass = !_glass),
+                  icon: Icon(_glass ? Icons.blur_on : Icons.crop_square, size: 18),
+                  label: Text(_glass ? tr('Transparan', 'Transparent') : tr('Putih', 'White')),
+                ),
+                TextButton(onPressed: _tuned ? _retune : null, child: Text(tr('Ukur ulang', 'Re-measure'))),
+                TextButton(onPressed: _labels.isEmpty ? null : _clear, child: Text(tr('Hapus label', 'Clear labels'))),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -927,9 +914,9 @@ class _AnchorLabel extends StatelessWidget {
 
   Widget _face(double r) {
     final status = switch (label.status) {
-      'terindikasi' => (tr('Terindikasi', 'Indicated'), Icons.warning_amber_rounded),
-      'sehat' => (tr('Sehat', 'Healthy'), Icons.check_circle_rounded),
-      'waspada' => (tr('Waspada', 'Caution'), Icons.error_outline_rounded),
+      'terindikasi' => (tr('Indikasi', 'Indication'), Icons.warning_amber_rounded),
+      'sehat' => (tr('Tampak sehat', 'Looks healthy'), Icons.check_circle_rounded),
+      'waspada' => (tr('Dugaan', 'Suspected'), Icons.error_outline_rounded),
       _ => (tr('Tidak pasti', 'Uncertain'), Icons.help_outline_rounded),
     };
     final fg = glass ? Colors.white : const Color(0xFF1B1F1A);
@@ -937,10 +924,8 @@ class _AnchorLabel extends StatelessWidget {
     final shadow = glass ? const [Shadow(color: Colors.black54, blurRadius: 6)] : null;
     final onChip = label.color.computeLuminance() > 0.5 ? Colors.black : Colors.white;
     final pct = (label.score * 100).round();
-    final tip = label.advice.isEmpty ? null : label.advice.first;
-    final chk = label.check;
     return Container(
-      width: 224,
+      width: 212,
       padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(r),
@@ -951,126 +936,76 @@ class _AnchorLabel extends StatelessWidget {
         ),
         border: Border.all(color: glass ? Colors.white.withValues(alpha: 0.85) : Colors.white, width: glass ? 1.6 : 1.2),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            children: [
-              // Cincin keyakinan model (skor Plant Health Model)
-              SizedBox(
-                width: 44,
-                height: 44,
-                child: Stack(
-                  fit: StackFit.expand,
+          // Cincin keyakinan model (skor Plant Health Model)
+          SizedBox(
+            width: 44,
+            height: 44,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                CircularProgressIndicator(
+                  value: label.score.clamp(0, 1),
+                  strokeWidth: 4.5,
+                  color: label.color,
+                  backgroundColor: (glass ? Colors.white : label.color).withValues(alpha: 0.22),
+                  strokeCap: StrokeCap.round,
+                ),
+                Center(
+                  child: Text(
+                    '$pct%',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: fg, shadows: shadow),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5, color: fg, shadows: shadow),
+                ),
+                const SizedBox(height: 4),
+                Row(
                   children: [
-                    CircularProgressIndicator(
-                      value: label.score.clamp(0, 1),
-                      strokeWidth: 4.5,
-                      color: label.color,
-                      backgroundColor: (glass ? Colors.white : label.color).withValues(alpha: 0.22),
-                      strokeCap: StrokeCap.round,
-                    ),
-                    Center(
-                      child: Text(
-                        '$pct%',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: fg, shadows: shadow),
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(5, 2, 7, 2),
+                        decoration: BoxDecoration(color: label.color, borderRadius: BorderRadius.circular(8)),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(status.$2, size: 12, color: onChip),
+                            const SizedBox(width: 3),
+                            Flexible(
+                              child: Text(
+                                status.$1,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: onChip),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+                    const SizedBox(width: 6),
                     Text(
-                      label.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5, color: fg, shadows: shadow),
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Container(
-                            padding: const EdgeInsets.fromLTRB(5, 2, 7, 2),
-                            decoration: BoxDecoration(color: label.color, borderRadius: BorderRadius.circular(8)),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(status.$2, size: 12, color: onChip),
-                                const SizedBox(width: 3),
-                                Flexible(
-                                  child: Text(
-                                    status.$1,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: onChip),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          '${pos.distance.toStringAsFixed(1)} m',
-                          style: TextStyle(fontSize: 11, color: sub, shadows: shadow),
-                        ),
-                      ],
+                      '${pos.distance.toStringAsFixed(1)} m',
+                      style: TextStyle(fontSize: 11, color: sub, shadows: shadow),
                     ),
                   ],
                 ),
-              ),
-            ],
-          ),
-          if (tip != null) ...[
-            const SizedBox(height: 7),
-            Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: 'Saran: ',
-                    style: TextStyle(fontWeight: FontWeight.w800, color: fg),
-                  ),
-                  TextSpan(text: tip),
-                ],
-              ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11.5, height: 1.25, color: fg, shadows: shadow),
+              ],
             ),
-          ],
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              if (chk != null) ...[
-                Icon(verdictStyle(chk.verdict).$3, size: 13, color: glass ? Colors.white : verdictStyle(chk.verdict).$2, shadows: shadow),
-                const SizedBox(width: 3),
-                Expanded(
-                  child: Text(
-                    chk.headline,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: glass ? Colors.white : verdictStyle(chk.verdict).$2,
-                      shadows: shadow,
-                    ),
-                  ),
-                ),
-              ] else
-                const Spacer(),
-              Text(
-                tr('Ketuk detail ›', 'Tap for details ›'),
-                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: sub, shadows: shadow),
-              ),
-            ],
           ),
         ],
       ),
@@ -1145,10 +1080,8 @@ Widget arLabelPreview({
   double yaw = 0,
   bool glass = false,
   bool compact = false,
-  List<String> advice = const [],
-  SensorValidation? check,
 }) => _AnchorLabel(
-  _ArLabel(title, status, score, color, 'depth', advice: advice, check: check),
+  _ArLabel(title, status, score, color, 'depth'),
   ArAnchorPos('p', 0, 0, true, distance, 'TRACKING', yaw: yaw),
   scale: 1,
   glass: glass,

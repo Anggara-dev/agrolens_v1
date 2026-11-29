@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 
 import '../../l10n.dart';
 import '../../data.dart' show activeModelVersion, kPhmVersion;
+import '../../ml/crop_context.dart';
 import '../../ml/detection.dart';
 import '../../ml/model_info.dart';
 import '../../ml/plant_health_model.dart';
@@ -21,6 +22,7 @@ import 'scan_repository.dart';
 
 class ScanSession extends ChangeNotifier {
   final SensorSource sensors;
+  final CropSource crops; // PHM v5: konteks tanaman (fase) lahan aktif
   final PlantHealthConfig config;
   final ScanValidator validator;
   final ScanRepository? repository; // null = tidak menyimpan otomatis lewat repository ini
@@ -38,6 +40,7 @@ class ScanSession extends ChangeNotifier {
 
   ScanSession({
     this.sensors = const NoSensorSource(),
+    this.crops = const NoCropSource(),
     this.config = const PlantHealthConfig(),
     this.repository,
     this.sameResultCooldown = const Duration(seconds: 10),
@@ -63,6 +66,9 @@ class ScanSession extends ChangeNotifier {
 
   /// true = frame terakhir memuat objek padi; false = tidak ada padi / objek lain (peringatan di layar Scan).
   bool riceInView = false;
+
+  /// Porsi sel berwarna tanaman pada frame terakhir (0..1); null = grid tidak tersedia.
+  double? plantCoverage;
   Map<String, double>? cnnProbs;
   PlantHealthResult? health;
   InferenceOutput? lastOutput;
@@ -158,7 +164,9 @@ class ScanSession extends ChangeNotifier {
         confThreshold: i.yolo.confThreshold, inputSize: i.yolo.inputSize, normalized: i.yolo.normalizedBoxes);
     // Satu kotak per objek (NMS + buang kotak kelompok), lalu hanya kotak yang berada pada objek padi.
     detections = riceDetections(refineDetections(raw0, canopyArea: config.canopyArea), out.plantGrid);
-    riceInView = detections.isNotEmpty;
+    // PHM v5: tanpa kotak YOLO, padi dianggap ada bila porsi warna tanaman cukup (gerbang K4–K6).
+    plantCoverage = plantCoverageOf(out.plantGrid);
+    riceInView = detections.isNotEmpty || (plantCoverage ?? 0) >= config.minPlantCoverage;
     final now = DateTime.now();
     final raw = out.cnnProbs;
     if (raw != null) {
@@ -167,7 +175,8 @@ class ScanSession extends ChangeNotifier {
     }
     // hasil CNN lama hanya dipakai bila masih segar (< 2 detik)
     cnnProbs = (now.millisecondsSinceEpoch - _lastCnnMs) < 2000 ? _lastCnn : null;
-    final h = evaluatePlantHealth(detections, cnnProbs, sensors.latest(), now, cfg: config);
+    final h = evaluatePlantHealth(detections, cnnProbs, sensors.latest(), now,
+        cfg: config, crop: crops.current(now), plantCoverage: plantCoverage);
     health = h;
     final ev = validator.add(now.millisecondsSinceEpoch, h.status, h.label, h.score);
     if (ev != null) {

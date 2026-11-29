@@ -21,7 +21,6 @@ import '../../ml/frame_input.dart';
 import '../../ml/frame_preprocess.dart';
 import '../../ml/plant_health_model.dart';
 import '../../ml/scan_validator.dart';
-import '../../ml/sensor_validation.dart';
 import '../../screens/chat.dart';
 import '../../state.dart' show app;
 import '../scan_live/app_bridge.dart';
@@ -43,7 +42,7 @@ class _UnityScanPageState extends State<UnityScanPage> {
   // CPU biasa (GPU dipakai Unity/ARCore untuk kamera dan tampilan), CNN tiap 3 frame, paling banyak
   // [_maxThreads] thread: inti CPU lain dibiarkan untuk Unity dan ARCore agar tampilan tidak tersendat.
   static const _maxThreads = 2;
-  final ScanSession _ml = ScanSession(sensors: const AppSensorSource(), delegateOverride: 'cpu', threadsOverride: _maxThreads, cnnEveryOverride: 3);
+  final ScanSession _ml = ScanSession(sensors: const AppSensorSource(), crops: const AppCropSource(), delegateOverride: 'cpu', threadsOverride: _maxThreads, cnnEveryOverride: 3);
   _Phase _phase = _Phase.checking;
   bool _unityReady = false;
   bool _slow = false; // Unity belum mengirim 'ready' setelah beberapa detik
@@ -233,10 +232,12 @@ class _UnityScanPageState extends State<UnityScanPage> {
     ));
   }
 
-  /// Hasil stabil ±1,5 detik: validasi sensor, simpan ke Riwayat, lalu kirim ke Unity sebagai label.
+  /// Hasil stabil ±1,5 detik: diagnosis PHM v5 (kamera + sensor + fase tanaman), simpan ke Riwayat,
+  /// lalu kirim ke Unity sebagai label.
   void _onValidated(PlantHealthResult h, ValidationEvent ev, List<Detection> dets, FrameInput frame) {
     if (_placing) return;
-    if (dets.isEmpty) {
+    // PHM v5: "tampak sehat" (K4) sah tanpa kotak YOLO; label ditempel di tengah layar.
+    if (dets.isEmpty && h.status != 'sehat') {
       _ml.resetValidation();
       return;
     }
@@ -260,25 +261,10 @@ class _UnityScanPageState extends State<UnityScanPage> {
         maturity = scanService.analyzeFrame(p.rgba).maturity;
       } catch (_) {}
     }
-    // Kamera mendiagnosis, sensor IoT memvalidasi dan mencari penyebab daun menguning.
-    final check = sensorCheckFor(h, maturity);
+    // PHM v5: label dari kamera; data IoT dan fase tanaman menilai apakah lingkungan mendukung penyakit itu.
     final d = describeHealth(h, cfg: _ml.config);
-    final advice = combinedAdvice(d.recommendations, check);
-    final r = ScanResult(
-      healthScoreOf(h),
-      maturity,
-      h.status == 'terindikasi',
-      [d.subtitle, ...d.notes].join('. '),
-      conf: (h.score * 100).round().clamp(0, 100),
-      spot: spotFreeOf(dets),
-      title: d.title,
-      label: h.label,
-      level: h.level,
-      advice: advice.join(' '),
-      phmStatus: h.status,
-      detections: dets,
-      check: check,
-    );
+    final advice = d.recommendations;
+    final r = scanResultOf(h, dets, maturity: maturity);
     final saved = await _saveToHistory(r, h, ev, p);
     final id = 'u${_nextId++}';
     _results[id] = r;
@@ -290,13 +276,17 @@ class _UnityScanPageState extends State<UnityScanPage> {
       seq: seq,
       box: anchorBox(dets),
       label: h.label,
-      title: h.label == 'Healthy' ? tr('Padi Sehat', 'Healthy Rice') : (kNamaPenyakit[h.label] ?? d.title),
+      title: h.label == 'Healthy'
+          ? tr('Tampak Sehat', 'Looks Healthy')
+          : (h.term == 'dugaan'
+              ? tr('Dugaan ${kNamaPenyakit[h.label] ?? ''}', 'Suspected ${kNamaPenyakit[h.label] ?? ''}')
+              : (kNamaPenyakit[h.label] ?? d.title)),
       status: h.status,
       level: h.level,
       color: kWarnaKelas[h.label] ?? Colors.white,
       score: h.score,
       advice: advice,
-      check: check,
+      check: phmCheckJson(h),
       saved: saved,
     ));
   }

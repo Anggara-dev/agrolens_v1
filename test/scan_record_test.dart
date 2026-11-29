@@ -1,6 +1,5 @@
 // Riwayat pemeriksaan (FR-46, ERD Pemeriksaan): skor keyakinan, level, dan versi model ikut tersimpan.
 import 'package:agrolens_v1/data.dart';
-import 'package:agrolens_v1/ml/sensor_validation.dart';
 import 'package:agrolens_v1/state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -9,12 +8,12 @@ void main() {
     final r = ScanRecord(
       time: DateTime(2026, 10, 31, 9, 0, 2), started: DateTime(2026, 10, 31, 9, 0, 0),
       title: 'Terindikasi Blas', status: 'gangguan', note: 'catatan', score: 13, maturity: 40, pest: true,
-      label: 'Blast', advice: 'saran', conf: 87, level: 'tinggi', model: 'yolo26n_v2 + mobilenetv3_v1 · $kPhmVersion',
+      label: 'Blast', advice: 'saran', conf: 87, level: 'tinggi', model: 'yolo26n_v3 + mobilenetv3_v31 · $kPhmVersion',
     );
     final j = r.toJson();
     expect(j['conf'], 87);
     expect(j['level'], 'tinggi');
-    expect(j['model'], 'yolo26n_v2 + mobilenetv3_v1 · PHM v4');
+    expect(j['model'], 'yolo26n_v3 + mobilenetv3_v31 · PHM v5');
     final back = ScanRecord.fromJson(j);
     expect(back.conf, 87);
     expect(back.level, 'tinggi');
@@ -40,20 +39,24 @@ void main() {
     expect(plain.toJson().containsKey('src'), isFalse);
   });
 
-  test('validasi sensor IoT tersimpan di riwayat dan terbaca kembali', () {
-    final v = validateWithSensors(
-      label: 'Blight',
-      status: 'terindikasi',
-      yellowPct: 10,
-      env: EnvSnapshot(temp: 27, hum: 92, soil: 60, ph: 6.2, time: DateTime(2026, 11, 25, 9)),
+  test('PHM v5: istilah, risiko, fase, dan kualitas sensor tersimpan; sensor kosong tidak diberi angka bawaan', () {
+    final r = ScanRecord(
+      time: DateTime(2026, 11, 22, 9), title: 'Indikasi Penyakit Blas', status: 'gangguan', note: '', score: 8, maturity: 50, pest: true,
+      temp: 27, hum: 88, soil: 80, // pH tidak tersedia
+      term: 'indikasi', risk: 'sedang', phase: 'lewat_umur', hst: 100, variety: 'Inpari 32', sensorFreshness: 'terkini',
+      sensorQuality: {'temp': 'ok', 'hum': 'ok', 'ph': 'tidak_tersedia', 'soil': 'ok'},
     );
-    final r = ScanRecord(time: DateTime(2026, 11, 25, 9), title: 'Terindikasi Hawar', status: 'gangguan', note: '', score: 30, maturity: 40, pest: true, check: v);
-    final back = ScanRecord.fromJson(r.toJson());
-    expect(back.check?.verdict, 'didukung');
-    expect(back.check?.checks.length, v.checks.length);
-    final plain = ScanRecord(time: DateTime(2026, 11, 25, 9), title: 'Padi sehat', status: 'baik', note: '', score: 95, maturity: 50, pest: false);
-    expect(plain.toJson().containsKey('chk'), isFalse);
-    expect(ScanRecord.fromJson(plain.toJson()).check, isNull);
+    final j = r.toJson();
+    expect(j.containsKey('ph'), isFalse);
+    final back = ScanRecord.fromJson(j);
+    expect(back.ph, isNull);
+    expect(back.temp, 27);
+    expect(back.term, 'indikasi');
+    expect(back.risk, 'sedang');
+    expect(back.phase, 'lewat_umur');
+    expect(back.hst, 100);
+    expect(back.variety, 'Inpari 32');
+    expect(back.sensorQuality!['ph'], 'tidak_tersedia');
   });
 
   test('mode cadangan analisis warna dicatat terpisah dari model AI', () {

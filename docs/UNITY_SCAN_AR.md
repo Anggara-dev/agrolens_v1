@@ -5,7 +5,7 @@ Proyek Unity di [`unity/Agrolens_AR_PTC`](../unity/Agrolens_AR_PTC) adalah tampi
 > **Status:** tampilan ini disematkan ke aplikasi lewat paket `flutter_embed_unity`. Tombol **Deteksi** membuka tampilan Unity bila `android/unityLibrary` ikut dibuild, dan memakai Scan AR native ([`SCAN_AR.md`](SCAN_AR.md)) bila tidak. Rinciannya ada di bagian akhir dokumen ini.
 
 **Pembagian peran**
-- **Flutter** tetap membuat diagnosis: YOLO26n, MobileNetV3, Plant Health Model, dan validasi sensor IoT (`lib/ml/sensor_validation.dart`). Hasil ini juga yang disimpan ke Riwayat.
+- **Flutter** tetap membuat diagnosis: YOLO26n v3, MobileNetV3 v3.1, dan Plant Health Model v5 yang menghubungkan hasil kamera dengan data IoT dan fase tanaman (`lib/ml/plant_health_model.dart`). Hasil ini juga yang disimpan ke Riwayat.
 - **Unity** hanya menampilkan hasilnya: kamera AR, HUD pindai, kotak deteksi, label 3D yang menempel pada Anchor ARCore, dan lembar detail. Ini sesuai FR-36: AR hanya media visualisasi.
 
 | Menganalisis | Label 3D | Detail (label diketuk) | Kemungkinan penyakit lain |
@@ -23,8 +23,8 @@ Proyek Unity di [`unity/Agrolens_AR_PTC`](../unity/Agrolens_AR_PTC) adalah tampi
 | Bidik pindai | Sudut bidik yang berdenyut dan garis pindai bercahaya. Disembunyikan saat kotak deteksi muncul atau ada kartu label di area bidik. |
 | Kotak deteksi | Bingkai sudut berwarna sesuai kelas, dengan label nama penyakit dan persentase. Hanya objek padi dengan keyakinan ≥ 45 % dan isi kotak minimal 25 % berwarna tanaman; kotak dan labelnya dijaga di area kamera (di bawah strip sensor, di atas bilah bawah). |
 | Panel analisis | Cincin progres menuju hasil stabil (±1,5 detik) dan 4 tahap: deteksi tanaman, klasifikasi penyakit, validasi sensor IoT, tempel label AR. |
-| Label 3D | Kartu yang selalu menghadap kamera: cincin keyakinan, nama penyakit, status, jarak, **saran tindakan utama**, dan **hasil validasi sensor**. Di bawahnya ada tiang dan cincin berdenyut di titik tanaman. Label yang tertutup label lain diringkas, dan kartunya disembunyikan bila tetap banyak tertutup. |
-| Lembar detail (label diketuk) | Diagnosis kamera, validasi tiap sensor, penyebab daun menguning, **kemungkinan penyakit lain** (juga terdeteksi kamera, masing-masing divalidasi sensor), semua saran bernomor, tombol **Tanya AgroLens**, dan penafian. |
+| Label 3D | Kartu yang selalu menghadap kamera: cincin keyakinan, nama penyakit, status, jarak, **saran tindakan utama**, dan **tingkat risiko PHM v5**. Di bawahnya ada tiang dan cincin berdenyut di titik tanaman. Label yang tertutup label lain diringkas, dan kartunya disembunyikan bila tetap banyak tertutup. |
+| Lembar detail (label diketuk) | Diagnosis kamera, narasi kamera–sensor, **relasi tiap faktor lingkungan** (mendukung / tidak mendukung / perlu diperhatikan / tidak dapat dinilai), **penyakit lain yang juga terdeteksi kamera**, semua saran bernomor, tombol **Tanya AgroLens**, dan penafian. |
 
 ## Menjalankan di Unity Editor (mode demo)
 
@@ -44,7 +44,7 @@ sendToUnity('AgroBridge', 'OnFlutterMessage', jsonEncode(msg)); // flutter_embed
 |---|---|---|
 | `sensor` | `temp`, `hum`, `soil`, `ph` (nilai yang tidak ada dihilangkan), `live`, `time` | Setiap ada bacaan baru |
 | `frame_result` | `seq` (dari frame Unity), `boxes[]` (`x1,y1,x2,y2` 0..1, `label`, `conf`), `progress` 0..1, `stage` (`idle`/`detect`/`classify`/`validate`), `hint` | Setelah satu frame dianalisis |
-| `validated` | `id`, `u`, `v` (titik tanaman 0..1), `seq` (frame yang tervalidasi), `bx1`,`by1`,`bx2`,`by2` (kotak objek 0..1), `label`, `title`, `status`, `level`, `color`, `score` 0..1, `advice[]`, `check` (= `SensorValidation.toJson()`, termasuk `o[]` = kemungkinan penyakit lain: `l`, `sc`, `v`, `h`, `s`), `saved` | Setelah hasil stabil dan tersimpan ke Riwayat |
+| `validated` | `id`, `u`, `v` (titik tanaman 0..1), `seq` (frame yang tervalidasi), `bx1`,`by1`,`bx2`,`by2` (kotak objek 0..1), `label`, `title`, `status`, `level`, `color`, `score` 0..1, `advice[]`, `check` (= `phmCheckJson()` dari hasil PHM v5: `v` verdict, `h` risiko, `s` narasi, `c[]` relasi tiap faktor, `o[]` penyakit lain yang juga terdeteksi kamera: `l`, `sc`, `v`, `h`, `s`), `saved` | Setelah hasil stabil dan tersimpan ke Riwayat |
 | `clear` / `pause` / `resume` | — | Perintah |
 | `eco` / `normal` | — | Mode hemat saat HP panas atau memori menipis (frame tiap 0,75 detik, 24 fps) / kembali normal (0,3 detik, 30 fps) |
 | `lang` | `lang` (`id`/`en`) | Saat Unity siap (sebelum `resume`) dan setiap bahasa aplikasi diganti. Unity (`Loc.SetLang`) menulis ulang HUD, label 3D, dan lembar detail. Teks dari Flutter (`title`, `advice`, `check`, `hint`) sudah dalam bahasa terpilih; label yang sudah tertempel menyimpan teks saat ditempel. |
@@ -97,7 +97,7 @@ Paket yang dipakai adalah [`flutter_embed_unity`](https://pub.dev/packages/flutt
 1. Tombol **Deteksi** (halaman Scan) memanggil `ArChannel.hasUnity()`. Bila tampilan Unity ikut di APK, yang dibuka [`UnityScanPage`](../lib/features/ar/unity_scan_page.dart); bila tidak, Scan AR native ([`SCAN_AR.md`](SCAN_AR.md)).
 2. `UnityScanPage` memeriksa ARCore dan izin kamera, lalu menampilkan `EmbedUnity`.
 3. Pesan `frame` dari Unity didekode (JPEG → RGB) dan dianalisis `ScanSession` (YOLO26n + MobileNetV3 + Plant Health Model, CPU paling banyak 2 thread), lalu dibalas `frame_result`.
-4. Saat hasil stabil ±1,5 detik: validasi sensor (`sensorCheckFor`), saran gabungan (`combinedAdvice`), simpan ke Riwayat dengan tanda Scan AR, lalu kirim `validated` ke Unity untuk ditempel sebagai label.
+4. Saat hasil stabil ±1,5 detik: diagnosis PHM v5 (`scanResultOf`, `describeHealth`, `phmCheckJson`), simpan ke Riwayat dengan tanda Scan AR, lalu kirim `validated` ke Unity untuk ditempel sebagai label.
 5. Bacaan sensor baru dikirim sebagai `sensor`. Tombol **Tanya AgroLens** di Unity membuka Ask AgroLens, dan tombol kembali menutup halaman (Unity dijeda dulu agar kamera ARCore dilepas).
 
 Format pesan di sisi Flutter ada di [`lib/features/ar/unity_protocol.dart`](../lib/features/ar/unity_protocol.dart) dan diuji di `test/unity_protocol_test.dart`.

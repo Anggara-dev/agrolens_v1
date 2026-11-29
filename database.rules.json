@@ -39,6 +39,18 @@
             "plant": {
               ".validate": "newData.isString() && newData.val().length <= 40"
             },
+            "variety": {
+              ".validate": "newData.isString() && newData.val().length <= 60"
+            },
+            "durHss": {
+              ".validate": "newData.isNumber() && newData.val() >= 70 && newData.val() <= 200"
+            },
+            "method": {
+              ".validate": "newData.isString() && (newData.val() === 'pindah' || newData.val() === 'tabela')"
+            },
+            "seedAge": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 45"
+            },
             "$other": {
               ".validate": false
             }

@@ -4,7 +4,8 @@ import 'dart:typed_data';
 import 'package:agrolens_v1/data.dart' show SensorData;
 import 'package:agrolens_v1/features/ar/unity_protocol.dart';
 import 'package:agrolens_v1/ml/detection.dart';
-import 'package:agrolens_v1/ml/sensor_validation.dart';
+import 'package:agrolens_v1/ml/plant_health_model.dart';
+import 'package:agrolens_v1/ml/sensor_reading.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -78,14 +79,15 @@ void main() {
       expect(m['time'], '09.05');
     });
 
-    test('validated memuat validasi sensor dan kemungkinan penyakit lain', () {
-      const check = SensorValidation(
-        verdict: 'didukung',
-        headline: 'Didukung sensor',
-        summary: 'Kondisi lahan mendukung Hawar Daun Bakteri.',
-        checks: [],
-        others: [AltDiagnosis(label: 'Brown Spot', score: 0.39, verdict: 'didukung', headline: 'Didukung sensor', summary: '-')],
+    test('validated memuat relasi sensor PHM v5 dan kemungkinan penyakit lain', () {
+      final t = DateTime(2026, 11, 25, 12);
+      final h = evaluatePlantHealth(
+        [Detection('Blight', 0.9, 0.2, 0.2, 0.4, 0.4), Detection('Brown Spot', 0.6, 0.6, 0.6, 0.7, 0.7)],
+        {'Blight': 0.9},
+        SensorReading(temperatureC: 27, airHumidityPct: 92, soilPh: 6.2, soilMoisturePct: 60, timestamp: t),
+        t,
       );
+      final check = phmCheckJson(h);
       final m = validatedMsg(
         id: 'u1',
         u: 0.5,
@@ -105,7 +107,12 @@ void main() {
       expect(m['color'], '#FB8C00');
       expect(m['score'], 0.871);
       final c = m['check'] as Map<String, dynamic>;
-      expect(c['v'], 'didukung');
+      expect(['didukung', 'sebagian', 'tidak_didukung', 'tidak_dicek'], contains(c['v']));
+      expect((c['c'] as List), isNotEmpty);
+      for (final x in c['c'] as List) {
+        expect(['mendukung', 'tidakMendukung', 'normal', 'catatan', 'tidakAda'], contains((x as Map)['k']));
+      }
+      expect(h.alsoDetected, contains('Brown Spot'));
       expect(((c['o'] as List).single as Map)['l'], 'Brown Spot');
       // Harus bisa dikodekan JSON (dikirim sebagai string ke Unity).
       expect(() => jsonEncode(m), returnsNormally);

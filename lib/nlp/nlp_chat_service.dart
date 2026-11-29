@@ -102,6 +102,17 @@ class NlpChatService implements ChatService {
 
   /// Status Plant Health Model dari rekaman Riwayat (ScanRecord tidak menyimpan phmStatus).
   static String? _statusOf(ScanRecord r) {
+    // PHM v5: istilah kondisi tersimpan langsung.
+    switch (r.term) {
+      case 'indikasi':
+        return 'terindikasi';
+      case 'dugaan':
+        return 'waspada';
+      case 'tampak sehat':
+        return 'sehat';
+      case 'belum dapat dipastikan':
+        return 'tidak_pasti';
+    }
     if (r.label == null) return null; // mode simulasi/heuristik
     if (r.label == 'Healthy') return r.status == 'pantau' ? 'waspada' : 'sehat';
     return 'terindikasi';
