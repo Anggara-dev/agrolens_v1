@@ -13,6 +13,8 @@ android {
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // flutter_local_notifications (notifikasi terjadwal) butuh core library desugaring.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -56,6 +58,7 @@ flutter {
 }
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     // Scan AR (FR-33..FR-35). AR bersifat opsional: HP tanpa ARCore tetap memakai Scan 2D.
     implementation("com.google.ar:core:1.45.0")
     // Tampilan Scan AR Unity (flutter_embed_unity), bila android/unityLibrary sudah diekspor dari Unity.

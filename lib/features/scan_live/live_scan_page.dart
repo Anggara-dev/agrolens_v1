@@ -264,9 +264,9 @@ class _LiveScanPageState extends State<LiveScanPage> with WidgetsBindingObserver
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Kotak di layar adalah visualisasi hasil analisis, bukan diagnosis. $kDisclaimer',
-            style: TextStyle(fontSize: 10, color: Colors.black54),
+            style: const TextStyle(fontSize: 10, color: Colors.black54),
           ),
         ],
       ),

@@ -30,22 +30,24 @@ namespace AgroLens.AR
             _ => Lime,
         };
 
+        public static bool IsKnown(string label) => label is "Blast" or "Blight" or "Brown Spot" or "Healthy" or "Tungro";
+
         public static string NameOf(string label) => label switch
         {
-            "Blast" => "Blas",
-            "Blight" => "Hawar Daun Bakteri",
-            "Brown Spot" => "Bercak Cokelat",
-            "Healthy" => "Sehat",
+            "Blast" => Loc.T("Blas", "Blast"),
+            "Blight" => Loc.T("Hawar Daun Bakteri", "Bacterial Leaf Blight"),
+            "Brown Spot" => Loc.T("Bercak Cokelat", "Brown Spot"),
+            "Healthy" => Loc.T("Sehat", "Healthy"),
             "Tungro" => "Tungro",
             _ => label ?? "-",
         };
 
         public static string StatusText(string s) => s switch
         {
-            "terindikasi" => "Terindikasi",
-            "sehat" => "Sehat",
-            "waspada" => "Waspada",
-            _ => "Tidak pasti",
+            "terindikasi" => Loc.T("Terindikasi", "Indicated"),
+            "sehat" => Loc.T("Sehat", "Healthy"),
+            "waspada" => Loc.T("Waspada", "Caution"),
+            _ => Loc.T("Tidak pasti", "Uncertain"),
         };
 
         /// <summary>Warna latar dan teks untuk hasil validasi sensor (sama dengan verdictStyle di Flutter).</summary>
@@ -68,7 +70,7 @@ namespace AgroLens.AR
         public static Color OnColor(Color c) => (0.299f * c.r + 0.587f * c.g + 0.114f * c.b) > 0.6f ? Ink : Color.white;
 
         /// <summary>Angka dengan koma desimal (format Indonesia).</summary>
-        public static string Num(float v, int d = 1) => v.ToString("F" + d, System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',');
+        public static string Num(float v, int d = 1) => v.ToString("F" + d, System.Globalization.CultureInfo.InvariantCulture).Replace('.', Loc.En ? '.' : ',');
     }
 
     /// <summary>Sprite dibuat sekali saat dibutuhkan, agar proyek tidak bergantung pada file gambar.</summary>

@@ -1,5 +1,8 @@
-// Cloud Functions AgroLens: pemulihan kata sandi dengan kode verifikasi 6 digit lewat email
-// (SRS FR-05, FR-06, FR-07, FR-08, NFR-11).
+// Cloud Functions AgroLens:
+// 1. passwordReset: pemulihan kata sandi dengan kode verifikasi 6 digit lewat email
+//    (SRS FR-05, FR-06, FR-07, FR-08, NFR-11).
+// 2. sensorAlert + deviceWatch: push notification (FCM) peringatan sensor dan status alat IoT,
+//    tetap sampai walaupun aplikasi ditutup (lihat bagian bawah file).
 //
 // Satu endpoint HTTPS: POST https://asia-southeast2-<project-id>.cloudfunctions.net/passwordReset
 //   {"action":"request","email":"..."}                         -> kirim kode ke email
@@ -11,10 +14,13 @@
 // kirim ulang setelah 60 detik.
 'use strict';
 const { onRequest } = require('firebase-functions/v2/https');
+const { onValueWritten } = require('firebase-functions/v2/database');
+const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { defineSecret } = require('firebase-functions/params');
 const admin = require('firebase-admin');
 const nodemailer = require('nodemailer');
 const L = require('./reset_logic');
+const S = require('./sensor_logic');
 
 admin.initializeApp();
 
@@ -101,6 +107,96 @@ exports.passwordReset = onRequest(
     } catch (e) {
       console.error('passwordReset error', e);
       return fail(res, 500, 'server');
+    }
+  },
+);
+
+// ---------------------------------------------------------------------------------------------
+// Push notification sensor & alat IoT (FCM)
+//
+// Token HP disimpan aplikasi di pushTokens/{uid}/{key} = {token, lang, sensor, sensors, device}
+// (lib/push_service.dart). Status yang sudah diberitahukan disimpan di pushState/{deviceId}
+// (tidak bisa dibaca aplikasi; lihat database.rules.json) supaya notifikasi hanya dikirim saat
+// status berubah, bukan setiap 20 detik saat ESP32 mengirim data.
+//
+// Fungsi harus berada di lokasi yang sama dengan Realtime Database (databaseURL ...asia-southeast1).
+const DB_REGION = 'asia-southeast1';
+
+/** Kirim ke token sesuai bahasanya; token yang sudah tidak berlaku dihapus. */
+async function sendTo(targets, messageFor, tag, action) {
+  const byLang = {};
+  for (const t of targets) (byLang[t.lang] = byLang[t.lang] || []).push(t);
+  const dead = [];
+  for (const [lang, list] of Object.entries(byLang)) {
+    for (let i = 0; i < list.length; i += 500) {
+      const chunk = list.slice(i, i + 500);
+      const res = await admin.messaging().sendEachForMulticast(S.fcmMessage(chunk.map((t) => t.token), messageFor(lang), tag, action));
+      res.responses.forEach((r, j) => {
+        if (!r.success && r.error && S.isDeadToken(r.error.code)) dead.push(chunk[j]);
+      });
+    }
+  }
+  await Promise.all(dead.map((t) => admin.database().ref(`pushTokens/${t.uid}/${t.key}`).remove()));
+}
+
+async function allTokens() {
+  return (await admin.database().ref('pushTokens').get()).val() || {};
+}
+
+// ESP32 menulis devices/{deviceId}/latest (tiap 20 detik): cek batas ideal tiap sensor.
+exports.sensorAlert = onValueWritten(
+  { ref: '/devices/{deviceId}/latest', region: DB_REGION, maxInstances: 3 },
+  async (event) => {
+    const reading = event.data.after.val();
+    if (!reading || typeof reading !== 'object') return;
+    const deviceId = event.params.deviceId;
+    const now = Date.now();
+    let events = [];
+    let cameOnline = false;
+    // Transaksi: dua pemanggilan yang berdekatan tidak mengirim notifikasi yang sama dua kali.
+    await admin.database().ref(`pushState/${deviceId}`).transaction((cur) => {
+      const st = cur || {};
+      const r = S.sensorTransitions(st.sensors, reading, now);
+      events = r.events;
+      cameOnline = st.online === false;
+      if (!events.length && !cameOnline && st.online === true) return undefined; // tidak ada perubahan
+      return { ...st, sensors: r.next, online: true, onlineAt: cameOnline || !st.onlineAt ? now : st.onlineAt };
+    });
+    if (!events.length && !cameOnline) return;
+    const tokens = await allTokens();
+    if (cameOnline) {
+      await sendTo(S.pickTokens(tokens, deviceId, 'device'), (lang) => S.deviceMessage(true, lang), 'device', 'devices');
+    }
+    for (const ev of events) {
+      await sendTo(S.pickTokens(tokens, deviceId, 'sensor', ev.key), (lang) => S.sensorMessage(ev, lang), `sensor_${ev.key}`, 'monitor');
+    }
+  },
+);
+
+// Alat berhenti mengirim data tidak memicu penulisan apa pun, jadi dicek berkala.
+exports.deviceWatch = onSchedule(
+  { schedule: 'every 5 minutes', region: DB_REGION, timeZone: 'Asia/Jakarta' },
+  async () => {
+    const tokens = await allTokens();
+    const ids = new Set();
+    for (const entries of Object.values(tokens)) {
+      for (const e of Object.values(entries || {})) if (e && e.token) ids.add(e.device || 'agrolens-01');
+    }
+    const now = Date.now();
+    for (const deviceId of ids) {
+      const db = admin.database();
+      const [latest, status] = await Promise.all([db.ref(`devices/${deviceId}/latest`).get(), db.ref(`devices/${deviceId}/status`).get()]);
+      if (S.isOnline(latest.val(), status.val(), now) !== false) continue;
+      let wentOffline = false;
+      await db.ref(`pushState/${deviceId}`).transaction((cur) => {
+        const st = cur || {};
+        wentOffline = st.online !== false;
+        if (!wentOffline) return undefined;
+        return { ...st, online: false, offlineAt: now };
+      });
+      if (wentOffline) {
+        await sendTo(S.pickTokens(tokens, deviceId, 'device'), (lang) => S.deviceMessage(false, lang), 'device', 'devices');
+      }
     }
   },
 );

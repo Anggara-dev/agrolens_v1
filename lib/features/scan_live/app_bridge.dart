@@ -1,6 +1,7 @@
 // Jembatan antara modul ML (lib/ml, lib/features/scan_live) dan aplikasi AgroLens (data.dart, state.dart).
 import 'dart:typed_data';
 
+import '../../l10n.dart';
 import '../../data.dart' show envLog, sensorNotifier, sensorTime;
 import '../../ml/detection.dart';
 import '../../ml/plant_health_model.dart';
@@ -87,10 +88,7 @@ int spotFreeOf(List<Detection> dets) {
   return (100 - 100 * a).round().clamp(0, 100);
 }
 
-/// Nama pendek untuk panel statistik Scan.
-const Map<String, String> kNamaPendek = {
-  'Blast': 'BLAS',
-  'Blight': 'HAWAR',
-  'Brown Spot': 'BERCAK',
-  'Tungro': 'TUNGRO',
-};
+/// Nama pendek untuk panel statistik Scan (mengikuti bahasa aktif).
+Map<String, String> get kNamaPendek => isEn
+    ? const {'Blast': 'BLAST', 'Blight': 'BLIGHT', 'Brown Spot': 'BROWN\nSPOT', 'Tungro': 'TUNGRO'}
+    : const {'Blast': 'BLAS', 'Blight': 'HAWAR', 'Brown Spot': 'BERCAK', 'Tungro': 'TUNGRO'};

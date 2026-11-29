@@ -3,24 +3,28 @@ import 'dart:convert';
 import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'l10n.dart';
 import 'cloud.dart';
 import 'data.dart';
 import 'land.dart';
 import 'ml/detection.dart';
 import 'ml/sensor_validation.dart' show SensorValidation;
 import 'sync_diff.dart';
+import 'system_notifications.dart';
 
-const _mon = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const _monId = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const _monEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+String monthShort(int m) => (isEn ? _monEn : _monId)[m - 1];
 String two(int n) => n.toString().padLeft(2, '0');
-String fmtDate(DateTime d) => '${d.day} ${_mon[d.month - 1]} ${d.year}';
+String fmtDate(DateTime d) => '${d.day} ${monthShort(d.month)} ${d.year}';
 String fmtHm(DateTime d) => '${two(d.hour)}.${two(d.minute)}';
 String fmtTime(DateTime d) => '${fmtHm(d)} WIB';
 bool sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
 String relTime(DateTime t) {
   final n = DateTime.now();
   if (sameDay(t, n)) return fmtHm(t);
-  if (sameDay(t, n.subtract(const Duration(days: 1)))) return 'Kemarin';
-  return '${t.day} ${_mon[t.month - 1]}';
+  if (sameDay(t, n.subtract(const Duration(days: 1)))) return tr('Kemarin', 'Yesterday');
+  return '${t.day} ${monthShort(t.month)}';
 }
 
 class ScanRecord {
@@ -122,8 +126,9 @@ class AppState extends ChangeNotifier {
   bool loggedIn = false, metric = true;
   bool deviceOnline = true; // dari status perangkat di cloud (FR-42)
   String? sensorError; // penyebab data alat gagal dibaca dari cloud (ditampilkan di Monitor)
-  String name = '404 not Found', email = '404notfound@gmail.com', phone = '', lang = 'Bahasa Indonesia';
+  String name = '404 not Found', email = '404notfound@gmail.com', phone = '', lang = kLangId;
   DateTime plantDate = DateTime.now().subtract(const Duration(days: 100));
+  // Kunci tetap Bahasa Indonesia (dipakai sebagai kunci preferensi tersimpan); teks tampilan: [notifLabel].
   final Map<String, bool> notif = {'Peringatan hama': true, 'Sensor di luar batas ideal': true, 'Jadwal panen': true, 'Pengingat scan harian': false};
   final List<Device> devices = [
     Device('Sensor Suhu Udara', 'DHT22', 'temp', true),
@@ -131,6 +136,32 @@ class AppState extends ChangeNotifier {
     Device('Sensor pH Tanah', 'pH probe', 'ph', true),
     Device('Sensor Kelembapan Tanah', 'Soil Moisture + Probe', 'soil', true),
   ];
+
+  /// Nama perangkat sesuai bahasa aktif.
+  static String deviceName(Device d) => switch (d.key) {
+        'temp' => tr('Sensor Suhu Udara', 'Air Temperature Sensor'),
+        'hum' => tr('Sensor Kelembapan Udara', 'Air Humidity Sensor'),
+        'ph' => tr('Sensor pH Tanah', 'Soil pH Sensor'),
+        'soil' => tr('Sensor Kelembapan Tanah', 'Soil Moisture Sensor'),
+        _ => d.name,
+      };
+
+  /// Teks tampilan preferensi notifikasi ([notif] memakai kunci Bahasa Indonesia).
+  static String notifLabel(String key) => switch (key) {
+        'Peringatan hama' => tr('Peringatan hama', 'Pest alerts'),
+        'Sensor di luar batas ideal' => tr('Sensor di luar batas ideal', 'Sensor out of ideal range'),
+        'Jadwal panen' => tr('Jadwal panen', 'Harvest schedule'),
+        'Pengingat scan harian' => tr('Pengingat scan harian', 'Daily scan reminder'),
+        _ => key,
+      };
+
+  /// Mengganti bahasa aplikasi (FR preferensi bahasa). Disimpan di SharedPreferences dan langsung berlaku.
+  void setLang(String v) {
+    final l = langFromName(v);
+    update(() => lang = l == AppLang.en ? kLangEn : kLangId);
+    appLang.value = l;
+    checkReminders(); // teks pengingat terjadwal ikut berganti bahasa
+  }
   List<ScanRecord> records = [];
   List<NotifItem> notifs = [];
   List<ChatThread> threads = [];
@@ -171,13 +202,15 @@ class AppState extends ChangeNotifier {
   int get unreadChat => threads.where((t) => t.unread).length;
   ScanResult get lastResult {
     final r = latest;
-    return r == null ? const ScanResult(87, 90, false, 'Bulir menguning merata (±90%).') : ScanResult(r.score, r.maturity, r.pest, r.note, spot: r.spot);
+    return r == null
+        ? ScanResult(87, 90, false, tr('Bulir menguning merata (±90%).', 'Grains evenly yellowing (±90%).'))
+        : ScanResult(r.score, r.maturity, r.pest, r.note, spot: r.spot);
   }
 
   String temp(num c) => metric ? '${c.round()}°C' : '${(c * 9 / 5 + 32).round()}°F';
   String sv(String key, double v) => switch (key) {
         'temp' => metric ? '${v.round()} °C' : '${(v * 9 / 5 + 32).round()} °F',
-        'ph' => v.toStringAsFixed(1).replaceAll('.', ','),
+        'ph' => decStr(v),
         _ => '${v.round()} %',
       };
 
@@ -198,14 +231,16 @@ class AppState extends ChangeNotifier {
   }
 
   // ---------- load / save ----------
-  Future<void> load() async {
+  /// [cloud] = false hanya untuk tes: memuat data dari perangkat tanpa menyentuh Firebase.
+  Future<void> load({bool cloud = useFirebase}) async {
     final p = _p = await SharedPreferences.getInstance();
     loggedIn = p.getBool('loggedIn') ?? false;
     metric = p.getBool('metric') ?? true;
     name = p.getString('name') ?? name;
     email = p.getString('email') ?? email;
     phone = p.getString('phone') ?? phone;
-    lang = p.getString('lang') ?? lang;
+    lang = langFromName(p.getString('lang')) == AppLang.en ? kLangEn : kLangId;
+    appLang.value = langFromName(lang);
     final pd = p.getString('plant');
     if (pd != null) plantDate = DateTime.parse(pd);
     for (final k in notif.keys.toList()) {
@@ -228,7 +263,7 @@ class AppState extends ChangeNotifier {
     users = u == null
         ? [{'name': '404 not Found', 'email': '404notfound@gmail.com', 'phone': '', 'pass': _hash('agrolens123')}]
         : (jsonDecode(u) as List).map((e) => Map<String, String>.from(e as Map)).toList();
-    if (useFirebase) {
+    if (cloud) {
       // Sesi Firebase tersimpan di perangkat; data cloud dimuat di latar agar aplikasi cepat terbuka.
       final user = fbAuth.currentUser;
       loggedIn = user != null;
@@ -265,7 +300,8 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       if (e is FirebaseException && e.code == 'permission-denied' && !_deniedShown) {
         _deniedShown = true;
-        notify('Data akun gagal dimuat dari cloud', 'Akses ditolak: publish database.rules.json di Firebase Console', 'alert', 'wifioff');
+        notify(tr('Data akun gagal dimuat dari cloud', 'Failed to load account data from the cloud'),
+            tr('Akses ditolak: publish database.rules.json di Firebase Console', 'Access denied: publish database.rules.json in the Firebase Console'), 'alert', 'wifioff');
       }
       Timer(const Duration(seconds: 15), () {
         if (_store == store && !_synced) _attach(uid, displayName, mail);
@@ -290,7 +326,8 @@ class AppState extends ChangeNotifier {
     activeLandId = remote?['activeLand'] as String?;
     _pushed = flattenUserNode(remote); // titik awal sinkron per item
     if (remote == null) {
-      notifs.insert(0, NotifItem(DateTime.now().millisecondsSinceEpoch, 'Selamat datang di AgroLens!', 'Lengkapi profil akun Anda', 'ok', 'plant', DateTime.now(), action: 'profile'));
+      notifs.insert(0, NotifItem(DateTime.now().millisecondsSinceEpoch, tr('Selamat datang di AgroLens!', 'Welcome to AgroLens!'),
+          tr('Lengkapi profil akun Anda', 'Complete your account profile'), 'ok', 'plant', DateTime.now(), action: 'profile'));
     }
     update(() {});
     checkReminders();
@@ -415,7 +452,7 @@ class AppState extends ChangeNotifier {
   Future<String?> login(String id, String pass) async {
     final k = id.trim().toLowerCase();
     if (useFirebase) {
-      if (!k.contains('@')) return 'Masuk memakai email yang terdaftar.';
+      if (!k.contains('@')) return tr('Masuk memakai email yang terdaftar.', 'Sign in with your registered email.');
       try {
         final cred = await fbAuth.signInWithEmailAndPassword(email: k, password: pass);
         final u = cred.user!;
@@ -428,8 +465,8 @@ class AppState extends ChangeNotifier {
       }
     }
     final u = users.where((u) => u['email'] == k || (u['phone']!.isNotEmpty && u['phone'] == k)).toList();
-    if (u.isEmpty) return 'Akun tidak ditemukan.';
-    if (u.first['pass'] != _hash(pass)) return 'Kata sandi salah.';
+    if (u.isEmpty) return tr('Akun tidak ditemukan.', 'Account not found.');
+    if (u.first['pass'] != _hash(pass)) return tr('Kata sandi salah.', 'Wrong password.');
     update(() => _signIn(u.first));
     return null;
   }
@@ -450,7 +487,8 @@ class AppState extends ChangeNotifier {
           email = u.email ?? e.trim().toLowerCase();
           phone = ph.trim();
           loggedIn = true;
-          notifs.insert(0, NotifItem(DateTime.now().millisecondsSinceEpoch, 'Selamat datang di AgroLens!', 'Cek email Anda untuk verifikasi akun', 'ok', 'plant', DateTime.now(), action: 'profile'));
+          notifs.insert(0, NotifItem(DateTime.now().millisecondsSinceEpoch, tr('Selamat datang di AgroLens!', 'Welcome to AgroLens!'),
+              tr('Cek email Anda untuk verifikasi akun', 'Check your email to verify your account'), 'ok', 'plant', DateTime.now(), action: 'profile'));
         });
         return null;
       } catch (err) {
@@ -461,7 +499,8 @@ class AppState extends ChangeNotifier {
     update(() {
       users.add(u);
       _signIn(u);
-      notifs.insert(0, NotifItem(DateTime.now().millisecondsSinceEpoch, 'Selamat datang di AgroLens!', 'Lengkapi profil akun Anda', 'ok', 'plant', DateTime.now(), action: 'profile'));
+      notifs.insert(0, NotifItem(DateTime.now().millisecondsSinceEpoch, tr('Selamat datang di AgroLens!', 'Welcome to AgroLens!'),
+          tr('Lengkapi profil akun Anda', 'Complete your account profile'), 'ok', 'plant', DateTime.now(), action: 'profile'));
     });
     return null;
   }
@@ -507,12 +546,13 @@ class AppState extends ChangeNotifier {
   Future<String> saveProfile(String n, String e, String p) async {
     if (useFirebase) {
       final u = fbAuth.currentUser;
-      var msg = 'Profil disimpan';
+      var msg = tr('Profil disimpan', 'Profile saved');
       try {
         if (u != null && n != name) await u.updateDisplayName(n);
         if (u != null && e.toLowerCase() != email) {
           await u.verifyBeforeUpdateEmail(e.toLowerCase());
-          msg = 'Profil disimpan. Email berubah setelah tautan di email baru dikonfirmasi.';
+          msg = tr('Profil disimpan. Email berubah setelah tautan di email baru dikonfirmasi.',
+              'Profile saved. The email changes after the link sent to the new email is confirmed.');
         }
       } catch (err) {
         msg = authMessage(err);
@@ -524,7 +564,7 @@ class AppState extends ChangeNotifier {
       return msg;
     }
     _saveLocalProfile(n, e, p);
-    return 'Profil disimpan';
+    return tr('Profil disimpan', 'Profile saved');
   }
 
   void _saveLocalProfile(String n, String e, String p) => update(() {
@@ -540,9 +580,14 @@ class AppState extends ChangeNotifier {
         phone = p;
       });
 
+  /// Dijalankan sebelum keluar akun selagi sesi masih aktif (mis. menghapus token FCM perangkat ini).
+  Future<void> Function()? beforeLogout;
+
   Future<void> logout() async {
+    await systemNotifier.clear();
     if (useFirebase) {
       _sync?.cancel();
+      await beforeLogout?.call().timeout(const Duration(seconds: 5), onTimeout: () {}).catchError((_) {});
       await _pushNow().timeout(const Duration(seconds: 5), onTimeout: () {}); // kirim perubahan terakhir
       await fbAuth.signOut().catchError((_) {});
       await signOutGoogle();
@@ -552,12 +597,24 @@ class AppState extends ChangeNotifier {
   }
 
   // ---------- fitur ----------
-  void notify(String title, String sub, String level, String icon, {String action = ''}) =>
-      update(() => notifs.insert(0, NotifItem(DateTime.now().microsecondsSinceEpoch, title, sub, level, icon, DateTime.now(), action: action)));
+  /// Notifikasi dalam aplikasi (FR-51). Bila aplikasi sedang di latar belakang, juga muncul di
+  /// status bar HP; [key] menyatukan notifikasi yang sama (mis. peringatan sensor dari server).
+  void notify(String title, String sub, String level, String icon, {String action = '', NotifKey? key}) {
+    update(() => notifs.insert(0, NotifItem(DateTime.now().microsecondsSinceEpoch, title, sub, level, icon, DateTime.now(), action: action)));
+    unawaited(systemNotifier.show(title, sub, level: level, action: action, key: key));
+  }
+
+  /// Mengubah preferensi notifikasi (FR-48) dan menyesuaikan jadwal pengingat di HP.
+  void setNotif(String key, bool on) {
+    update(() => notif[key] = on);
+    checkReminders();
+  }
 
   void setDevice(Device d, bool on) {
     update(() => d.on = on);
-    notify(on ? 'Perangkat IoT terhubung kembali' : 'Perangkat IoT terputus', on ? '${d.name} kembali diperbarui' : 'Periksa daya dan koneksi Wi-Fi', on ? 'ok' : 'alert', on ? 'wifi' : 'wifioff', action: 'devices');
+    notify(on ? tr('Perangkat IoT terhubung kembali', 'IoT device reconnected') : tr('Perangkat IoT terputus', 'IoT device disconnected'),
+        on ? tr('${deviceName(d)} kembali diperbarui', '${deviceName(d)} is updating again') : tr('Periksa daya dan koneksi Wi-Fi', 'Check the power and Wi-Fi connection'),
+        on ? 'ok' : 'alert', on ? 'wifi' : 'wifioff', action: 'devices', key: deviceKey);
   }
 
   /// Mengaktifkan kembali sensor & berlangganan ulang data cloud (NFR-08: mekanisme coba lagi).
@@ -572,7 +629,8 @@ class AppState extends ChangeNotifier {
         d.on = true;
       }
     });
-    notify('Perangkat IoT terhubung kembali', 'Data sensor kembali diperbarui', 'ok', 'wifi', action: 'devices');
+    notify(tr('Perangkat IoT terhubung kembali', 'IoT device reconnected'), tr('Data sensor kembali diperbarui', 'Sensor data is updating again'), 'ok', 'wifi',
+        action: 'devices', key: deviceKey);
   }
 
   void checkSensors(SensorData d) {
@@ -585,9 +643,11 @@ class AppState extends ChangeNotifier {
       final out = !s.ok(v);
       final txt = '${s.label} ${sv(s.key, v)}';
       if (out && _active.add(s.key) && notif['Sensor di luar batas ideal']!) {
-        notify('$txt, ${v < s.lo ? "di bawah" : "di atas"}', 'batas ideal ${s.ideal}', 'warn', s.key == 'ph' ? 'ph' : (s.key == 'temp' ? 'temp' : 'drop'), action: 'monitor');
+        notify(tr('$txt, ${v < s.lo ? "di bawah" : "di atas"}', '$txt, ${v < s.lo ? "below" : "above"}'), tr('batas ideal ${s.ideal}', 'the ideal range ${s.ideal}'), 'warn',
+            s.key == 'ph' ? 'ph' : (s.key == 'temp' ? 'temp' : 'drop'), action: 'monitor', key: sensorKey(s.key));
       } else if (!out && _active.remove(s.key)) {
-        notify('$txt kembali', 'Optimal', 'ok', s.key == 'ph' ? 'ph' : (s.key == 'temp' ? 'temp' : 'drop'), action: 'monitor');
+        notify(tr('$txt kembali', '$txt back to'), 'Optimal', 'ok', s.key == 'ph' ? 'ph' : (s.key == 'temp' ? 'temp' : 'drop'),
+            action: 'monitor', key: sensorKey(s.key));
       }
     }
   }
@@ -602,11 +662,13 @@ class AppState extends ChangeNotifier {
       'sehat' => r.health >= 90 ? 'baik' : 'normal',
       _ => r.pest ? 'gangguan' : (r.health >= 90 ? 'baik' : (r.health >= 80 ? 'normal' : 'pantau')),
     };
-    final rec = ScanRecord(time: DateTime.now(), started: started, title: r.title ?? 'Scan padi – ${r.phase.toLowerCase()}', status: status, note: r.note, score: r.health, maturity: r.maturity, spot: r.spot, pest: r.pest, temp: s.temp, hum: s.hum, ph: s.ph, soil: s.soil, label: r.label, advice: r.advice, conf: r.conf, level: r.level, dets: r.detections, model: model ?? activeModelVersion, sensorAt: sensorTime.value, source: source, check: r.check);
+    final rec = ScanRecord(time: DateTime.now(), started: started, title: r.title ?? tr('Scan padi – ${r.phase.toLowerCase()}', 'Rice scan – ${r.phase.toLowerCase()}'), status: status, note: r.note, score: r.health, maturity: r.maturity, spot: r.spot, pest: r.pest, temp: s.temp, hum: s.hum, ph: s.ph, soil: s.soil, label: r.label, advice: r.advice, conf: r.conf, level: r.level, dets: r.detections, model: model ?? activeModelVersion, sensorAt: sensorTime.value, source: source, check: r.check);
     update(() => records.insert(0, rec));
     if ((status == 'gangguan' || status == 'pantau') && notif['Peringatan hama'] != false) {
-      notify('Kesehatan padi: Perlu Perhatian.', r.title ?? 'Lakukan Scan untuk cek visual', status == 'gangguan' ? 'alert' : 'warn', 'plant', action: 'scan');
+      notify(tr('Kesehatan padi: Perlu Perhatian.', 'Rice health: Needs Attention.'), r.title ?? tr('Lakukan Scan untuk cek visual', 'Run a Scan for a visual check'),
+          status == 'gangguan' ? 'alert' : 'warn', 'plant', action: 'scan');
     }
+    checkReminders(); // sudah scan hari ini: pengingat scan hari ini tidak perlu berbunyi
     return rec;
   }
 
@@ -647,9 +709,9 @@ class AppState extends ChangeNotifier {
     if (p == null || !loggedIn || (_store != null && !_synced)) return;
     final now = at ?? DateTime.now();
     final today = dateKey(now);
-    if (notif['Pengingat scan harian'] == true && now.hour >= 7 && !records.any((r) => sameDay(r.time, now)) && p.getString('remind_scan') != today) {
+    if (notif['Pengingat scan harian'] == true && now.hour >= kReminderHour && !records.any((r) => sameDay(r.time, now)) && p.getString('remind_scan') != today) {
       p.setString('remind_scan', today);
-      notify('Pengingat scan harian', 'Belum ada pemeriksaan hari ini. Lakukan Scan untuk memantau padi.', 'warn', 'plant', action: 'scan');
+      notify(_scanReminderTitle, _scanReminderBody, 'warn', 'plant', action: 'scan', key: scanReminderKey(now));
     }
     final l = land, left = l?.daysToHarvest(now);
     if (notif['Jadwal panen'] == true && l != null && left != null) {
@@ -661,11 +723,40 @@ class AppState extends ChangeNotifier {
         final sent = p.getStringList('remind_harvest') ?? const <String>[];
         if (!sent.contains(key)) {
           p.setStringList('remind_harvest', [...sent, for (final x in hit) '${l.id}|${dateKey(l.plant!)}|$x']);
-          notify(left <= 0 ? 'Perkiraan masa panen ${l.name} telah tiba' : 'Jadwal panen ${l.name}: ±$left hari lagi',
-              'Dihitung dari tanggal tanam ${fmtDate(l.plant!)} (umur panen ±$kHarvestDays hari)', left <= 0 ? 'alert' : 'ok', 'plant', action: 'monitor');
+          notify(_harvestTitle(l, left), _harvestBody(l), left <= 0 ? 'alert' : 'ok', 'plant', action: 'monitor', key: harvestKey(m));
         }
       }
     }
+    unawaited(systemNotifier.schedule(plannedReminders(now)));
+  }
+
+  String get _scanReminderTitle => tr('Pengingat scan harian', 'Daily scan reminder');
+  String get _scanReminderBody =>
+      tr('Belum ada pemeriksaan hari ini. Lakukan Scan untuk memantau padi.', 'No inspection yet today. Run a Scan to monitor your rice.');
+  String _harvestTitle(Land l, int left) => left <= 0
+      ? tr('Perkiraan masa panen ${l.name} telah tiba', 'Estimated harvest time for ${l.name} has arrived')
+      : tr('Jadwal panen ${l.name}: ±$left hari lagi', 'Harvest schedule for ${l.name}: ±$left days left');
+  String _harvestBody(Land l) => tr('Dihitung dari tanggal tanam ${fmtDate(l.plant!)} (umur panen ±$kHarvestDays hari)',
+      'Calculated from the planting date ${fmtDate(l.plant!)} (harvest age ±$kHarvestDays days)');
+
+  /// Pengingat yang dijadwalkan ke Android agar tetap muncul walaupun aplikasi ditutup:
+  /// scan harian 7 hari ke depan (pukul 07.00) dan H-14 / H-7 / hari panen lahan aktif.
+  List<PlannedNotif> plannedReminders(DateTime now) {
+    if (!loggedIn) return const [];
+    final out = <PlannedNotif>[];
+    if (notif['Pengingat scan harian'] == true) {
+      final scanned = records.any((r) => sameDay(r.time, now));
+      for (final t in scanReminderTimes(now, scannedToday: scanned)) {
+        out.add(PlannedNotif(scanReminderKey(t), t, _scanReminderTitle, _scanReminderBody, 'scan'));
+      }
+    }
+    final l = land;
+    if (notif['Jadwal panen'] == true && l != null && l.plant != null) {
+      for (final (m, t) in harvestReminderTimes(l.plant!, now)) {
+        out.add(PlannedNotif(harvestKey(m), t, _harvestTitle(l, m), _harvestBody(l), 'monitor'));
+      }
+    }
+    return out;
   }
 }
 
@@ -677,9 +768,10 @@ final List<StreamSubscription> _sensorSubs = [];
 String _sensorErrorText(Object e) {
   final code = e is FirebaseException ? e.code : '';
   if (code == 'permission-denied' || e.toString().contains('permission')) {
-    return 'Akses data alat ditolak Firebase. Publish ulang database.rules.json di Console → Realtime Database → Rules, lalu tekan Coba lagi.';
+    return tr('Akses data alat ditolak Firebase. Publish ulang database.rules.json di Console → Realtime Database → Rules, lalu tekan Coba lagi.',
+        'Firebase denied access to device data. Re-publish database.rules.json in Console → Realtime Database → Rules, then tap Try again.');
   }
-  return 'Data alat gagal dibaca: $e';
+  return tr('Data alat gagal dibaca: $e', 'Failed to read device data: $e');
 }
 
 void _onSensorError(Object e) {
@@ -714,9 +806,12 @@ void startSensors() {
       app.deviceOnline = on;
       app.refresh();
       if (was && !on && sensorTime.value != null) {
-        app.notify('Perangkat IoT terputus', 'Data sensor tidak diperbarui. Periksa daya dan Wi-Fi', 'alert', 'wifioff', action: 'devices');
+        app.notify(tr('Perangkat IoT terputus', 'IoT device disconnected'),
+            tr('Data sensor tidak diperbarui. Periksa daya dan Wi-Fi', 'Sensor data is not updating. Check the power and Wi-Fi'), 'alert', 'wifioff',
+            action: 'devices', key: deviceKey);
       } else if (!was && on) {
-        app.notify('Perangkat IoT terhubung kembali', 'Data sensor kembali diperbarui', 'ok', 'wifi', action: 'devices');
+        app.notify(tr('Perangkat IoT terhubung kembali', 'IoT device reconnected'), tr('Data sensor kembali diperbarui', 'Sensor data is updating again'), 'ok',
+            'wifi', action: 'devices', key: deviceKey);
       }
     }, onError: (_) {}));
   // Riwayat digabung dengan data live (bukan hanya saat log kosong): data `latest` biasanya

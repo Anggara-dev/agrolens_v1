@@ -7,6 +7,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
+import '../l10n.dart';
 import '../data.dart';
 import '../ml/detection.dart';
 import '../state.dart';
@@ -40,14 +41,16 @@ class NlpChatService implements ChatService {
       final prev = [for (final m in history) if (m.$1) m.$2];
       if (prev.isNotEmpty && prev.last.trim() == q.trim()) prev.removeLast();
       final nlu = engine.analyze(q, prev);
-      final answer = responder.generate(nlu, buildContext(ctx, env));
+      // Model & jawaban NLP berbahasa Indonesia: fakta (fase, label sensor, dst.) juga dibuat dalam Indonesia.
+      final answer = inLang(AppLang.id, () => responder.generate(nlu, buildContext(ctx, env)));
       debugPrint('AgroLens NLP: intent=${nlu.intent ?? '-'} (${nlu.source}, '
           '${(nlu.confidence * 100).toStringAsFixed(0)}%) entitas=${nlu.entities.toJson()} token=${nlu.tokens}');
       return answer;
     } catch (e, st) {
       _loading = null;
       debugPrint('AgroLens NLP ERROR: $e\n$st');
-      return 'Maaf, Ask AgroLens belum dapat memproses pertanyaan karena modul NLP gagal dimuat. Silakan coba lagi.';
+      return tr('Maaf, Ask AgroLens belum dapat memproses pertanyaan karena modul NLP gagal dimuat. Silakan coba lagi.',
+          'Sorry, Ask AgroLens cannot process the question because the NLP module failed to load. Please try again.');
     }
   }
 

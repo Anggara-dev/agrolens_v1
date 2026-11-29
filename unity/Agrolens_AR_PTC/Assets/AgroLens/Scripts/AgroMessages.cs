@@ -15,6 +15,14 @@ namespace AgroLens.AR
         public string type;
     }
 
+    /// <summary>Flutter -> Unity: bahasa tampilan, "id" | "en" (Loc.SetLang).</summary>
+    [Serializable]
+    public class LangMsg
+    {
+        public string type = "lang";
+        public string lang = "id";
+    }
+
     /// <summary>Flutter -> Unity: bacaan sensor IoT terbaru. Nilai &lt; -900 = sensor tidak tersedia.</summary>
     [Serializable]
     public class SensorMsg

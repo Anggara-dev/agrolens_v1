@@ -9,7 +9,26 @@ namespace AgroLens.AR
 {
     public class DetailSheet : MonoBehaviour
     {
-        public const string Disclaimer = "Hasil ini adalah informasi pendukung, bukan pengganti pemeriksaan oleh ahli/penyuluh pertanian.";
+        public static string Disclaimer => Loc.T(
+            "Hasil ini adalah informasi pendukung, bukan pengganti pemeriksaan oleh ahli/penyuluh pertanian.",
+            "This result is supporting information, not a substitute for an examination by an agricultural expert/extension officer.");
+
+        static string LevelName(string l) => l switch
+        {
+            "tinggi" => Loc.T("tinggi", "high"),
+            "sedang" => Loc.T("sedang", "medium"),
+            "rendah" => Loc.T("rendah", "low"),
+            _ => l,
+        };
+
+        void OnEnable() => Loc.Changed += Relabel;
+        void OnDisable() => Loc.Changed -= Relabel;
+
+        // Bahasa berganti saat lembar terbuka: isi ditulis ulang (teks dari Flutter tetap seperti saat dikirim).
+        void Relabel()
+        {
+            if (IsOpen && _result != null) Fill(_result);
+        }
 
         public event Action<ResultMsg> AskPressed;
         public event Action Closed;
@@ -124,7 +143,7 @@ namespace AgroLens.AR
         {
             Ui.Clear(_content);
             var color = !string.IsNullOrEmpty(r.color) ? Theme.Hex(r.color) : Theme.ForLabel(r.label);
-            var title = !string.IsNullOrEmpty(r.title) ? r.title : r.label == "Healthy" ? "Padi Sehat" : Theme.NameOf(r.label);
+            var title = PlantLabel.TitleOf(r);
 
             // judul
             var head = Ui.Node("Head", _content);
@@ -135,16 +154,19 @@ namespace AgroLens.AR
             Ui.Size(t, flexW: 1);
 
             var pct = Mathf.RoundToInt(Mathf.Clamp01(r.score) * 100);
-            Text($"{Theme.StatusText(r.status)} · keyakinan {pct}%{(string.IsNullOrEmpty(r.level) ? "" : $" ({r.level})")}", 14, Theme.Ink, FontStyles.Bold);
-            Text("Diagnosis dari kamera: YOLO dan MobileNetV3 mencocokkan gambar dengan dataset gambar penyakit padi. " +
-                 "AR hanya menampilkan hasilnya.", 12, Theme.Sub);
+            Text($"{Theme.StatusText(r.status)} · {Loc.T("keyakinan", "confidence")} {pct}%{(string.IsNullOrEmpty(r.level) ? "" : $" ({LevelName(r.level)})")}",
+                14, Theme.Ink, FontStyles.Bold);
+            Text(Loc.T("Diagnosis dari kamera: YOLO dan MobileNetV3 mencocokkan gambar dengan dataset gambar penyakit padi. " +
+                       "AR hanya menampilkan hasilnya.",
+                       "Camera diagnosis: YOLO and MobileNetV3 match the image against a dataset of rice disease images. " +
+                       "AR only displays the result."), 12, Theme.Sub);
 
             // validasi sensor
-            Cap("VALIDASI SENSOR IoT");
+            Cap(Loc.T("VALIDASI SENSOR IoT", "IoT SENSOR VALIDATION"));
             var c = r.check;
             if (c == null || string.IsNullOrEmpty(c.h))
             {
-                Text("Belum ada validasi sensor untuk hasil ini.", 13.5f, Theme.Ink);
+                Text(Loc.T("Belum ada validasi sensor untuk hasil ini.", "No sensor validation for this result yet."), 13.5f, Theme.Ink);
             }
             else
             {
@@ -157,31 +179,34 @@ namespace AgroLens.AR
                 if (c.Yellowing)
                 {
                     Spacer(6);
-                    Text(c.y > 0 ? $"Daun menguning (±{c.y}% area kuning): kemungkinan penyebab" : "Daun menguning: kemungkinan penyebab",
+                    Text(c.y > 0
+                            ? Loc.T($"Daun menguning (±{c.y}% area kuning): kemungkinan penyebab", $"Yellowing leaves (±{c.y}% yellow area): possible causes")
+                            : Loc.T("Daun menguning: kemungkinan penyebab", "Yellowing leaves: possible causes"),
                         13.5f, Theme.Ink, FontStyles.Bold);
                     foreach (var p in c.p) Bullet(p);
                 }
                 if (c.o != null && c.o.Length > 0)
                 {
                     Spacer(6);
-                    Text("Kemungkinan penyakit lain", 13.5f, Theme.Ink, FontStyles.Bold);
-                    Text("Juga terdeteksi kamera dengan keyakinan lebih rendah. Diagnosis utama tetap hasil di atas.", 12, Theme.Sub);
+                    Text(Loc.T("Kemungkinan penyakit lain", "Other possible diseases"), 13.5f, Theme.Ink, FontStyles.Bold);
+                    Text(Loc.T("Juga terdeteksi kamera dengan keyakinan lebih rendah. Diagnosis utama tetap hasil di atas.",
+                               "Also detected by the camera with lower confidence. The main diagnosis is still the result above."), 12, Theme.Sub);
                     foreach (var o in c.o) AltRow(o);
                 }
             }
 
             // saran
-            Cap("SARAN TINDAKAN");
+            Cap(Loc.T("SARAN TINDAKAN", "RECOMMENDED ACTIONS"));
             var advice = r.advice ?? Array.Empty<string>();
-            if (advice.Length == 0) Text("Tidak ada saran khusus. Lanjutkan pemantauan rutin.", 13.5f, Theme.Ink);
+            if (advice.Length == 0) Text(Loc.T("Tidak ada saran khusus. Lanjutkan pemantauan rutin.", "No specific advice. Continue routine monitoring."), 13.5f, Theme.Ink);
             for (var i = 0; i < advice.Length; i++) Numbered(i + 1, advice[i], color);
 
             Spacer(10);
             var buttons = Ui.Node("Buttons", _content);
             Ui.Row(buttons.gameObject, 10);
-            var ask = Ui.Button(buttons, "Ask", "Tanya AgroLens", Theme.Leaf, Color.white, 22, 14, () => AskPressed?.Invoke(_result));
+            var ask = Ui.Button(buttons, "Ask", Loc.T("Tanya AgroLens", "Ask AgroLens"), Theme.Leaf, Color.white, 22, 14, () => AskPressed?.Invoke(_result));
             Ui.Size(ask, h: 46, flexW: 1);
-            var close = Ui.Button(buttons, "Close", "Tutup", Theme.PaperTint, Theme.Ink, 22, 14, Hide);
+            var close = Ui.Button(buttons, "Close", Loc.T("Tutup", "Close"), Theme.PaperTint, Theme.Ink, 22, 14, Hide);
             Ui.Size(close, 110, 46);
 
             Spacer(6);

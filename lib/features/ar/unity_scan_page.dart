@@ -14,6 +14,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_embed_unity/flutter_embed_unity.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../l10n.dart';
 import '../../data.dart' show ScanResult, scanService, sensorNotifier, sensorTime;
 import '../../ml/detection.dart';
 import '../../ml/frame_input.dart';
@@ -69,6 +70,7 @@ class _UnityScanPageState extends State<UnityScanPage> {
     _ml.onValidated = _onValidated;
     sensorNotifier.addListener(_sendSensor);
     sensorTime.addListener(_sendSensor);
+    appLang.addListener(_sendLang);
     unawaited(_startModel());
     _check();
     _deviceTimer = Timer.periodic(const Duration(seconds: 5), (_) => _checkDevice());
@@ -93,6 +95,7 @@ class _UnityScanPageState extends State<UnityScanPage> {
     _deviceTimer?.cancel();
     sensorNotifier.removeListener(_sendSensor);
     sensorTime.removeListener(_sendSensor);
+    appLang.removeListener(_sendLang);
     _ml.dispose();
     SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     super.dispose();
@@ -157,10 +160,13 @@ class _UnityScanPageState extends State<UnityScanPage> {
       _unityReady = true;
       _slow = false;
     });
+    _sendLang(); // bahasa lebih dulu agar teks HUD langsung sesuai
     _send(commandMsg('resume'));
     if (_eco) _send(commandMsg('eco'));
     _sendSensor();
   }
+
+  void _sendLang() => _send(langMsg(langCode));
 
   void _send(Map<String, dynamic> msg) {
     if (!_unityReady) return;
@@ -201,12 +207,12 @@ class _UnityScanPageState extends State<UnityScanPage> {
   /// Gambar kamera dari Unity (JPEG tegak) -> model yang sama dengan Scan 2D -> balasan frame_result.
   Future<void> _onFrame(UnityFrame f) async {
     if (!_ml.ready) {
-      _send(frameResultMsg(seq: f.seq, hint: _ml.error ?? 'Menyiapkan model AI…'));
+      _send(frameResultMsg(seq: f.seq, hint: _ml.error ?? tr('Menyiapkan model AI…', 'Preparing the AI model…')));
       return;
     }
     if (_hot) {
       // tahap 'detect' agar panel analisis tetap tampil dan pesannya terbaca
-      _send(frameResultMsg(seq: f.seq, stage: UnityStage.detect, hint: 'HP panas · analisis dijeda sampai dingin'));
+      _send(frameResultMsg(seq: f.seq, stage: UnityStage.detect, hint: tr('HP panas · analisis dijeda sampai dingin', 'Phone is hot · analysis paused until it cools down')));
       return;
     }
     if (!_ml.busy) {
@@ -224,7 +230,7 @@ class _UnityScanPageState extends State<UnityScanPage> {
       boxes: boxes,
       progress: progress,
       stage: stageFor(riceInView: _ml.riceInView, progress: progress),
-      hint: _ml.riceInView ? null : 'Arahkan kamera ke daun padi',
+      hint: _ml.riceInView ? null : tr('Arahkan kamera ke daun padi', 'Point the camera at rice leaves'),
     ));
   }
 
@@ -285,7 +291,7 @@ class _UnityScanPageState extends State<UnityScanPage> {
       seq: seq,
       box: anchorBox(dets),
       label: h.label,
-      title: h.label == 'Healthy' ? 'Padi Sehat' : (kNamaPenyakit[h.label] ?? d.title),
+      title: h.label == 'Healthy' ? tr('Padi Sehat', 'Healthy Rice') : (kNamaPenyakit[h.label] ?? d.title),
       status: h.status,
       level: h.level,
       color: kWarnaKelas[h.label] ?? Colors.white,
@@ -370,36 +376,39 @@ class _UnityScanPageState extends State<UnityScanPage> {
 
   Widget _loadingCard() => _card(
         _slow ? Icons.warning_amber_rounded : Icons.view_in_ar,
-        _slow ? 'Tampilan AR belum siap' : 'Memuat tampilan AR…',
-        _slow ? 'Tampilan AR Unity belum merespons. Coba tunggu sebentar lagi, atau gunakan Scan 2D.' : 'Menyiapkan kamera AR dan model AI.',
+        _slow ? tr('Tampilan AR belum siap', 'AR view not ready') : tr('Memuat tampilan AR…', 'Loading the AR view…'),
+        _slow
+            ? tr('Tampilan AR Unity belum merespons. Coba tunggu sebentar lagi, atau gunakan Scan 2D.', 'The Unity AR view is not responding yet. Wait a little longer, or use 2D Scan.')
+            : tr('Menyiapkan kamera AR dan model AI.', 'Preparing the AR camera and AI model.'),
         _slow
             ? Wrap(spacing: 8, children: [
-                OutlinedButton(onPressed: _leave, child: const Text('Kembali')),
-                FilledButton(onPressed: () => _leave(const ScanPage()), child: const Text('Buka Scan 2D')),
+                OutlinedButton(onPressed: _leave, child: Text(tr('Kembali', 'Back'))),
+                FilledButton(onPressed: () => _leave(const ScanPage()), child: Text(tr('Buka Scan 2D', 'Open 2D Scan'))),
               ])
             : const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3)),
       );
 
   Widget _setupCard() {
     final (IconData icon, String title, String body, Widget? action) = switch (_phase) {
-      _Phase.checking => (Icons.hourglass_top, 'Memeriksa dukungan AR…', 'Sebentar, memeriksa ARCore di HP ini.', null),
+      _Phase.checking => (Icons.hourglass_top, tr('Memeriksa dukungan AR…', 'Checking AR support…'), tr('Sebentar, memeriksa ARCore di HP ini.', 'One moment, checking ARCore on this phone.'), null),
       _Phase.needsInstall => (
           Icons.download,
-          'Perlu Google Play Services for AR',
-          'Mode AR memakai ARCore dari Google. Pasang atau perbarui dari Play Store, lalu kembali ke aplikasi.',
-          FilledButton(onPressed: _install, child: const Text('Pasang sekarang')),
+          tr('Perlu Google Play Services for AR', 'Google Play Services for AR required'),
+          tr('Mode AR memakai ARCore dari Google. Pasang atau perbarui dari Play Store, lalu kembali ke aplikasi.',
+              'AR mode uses ARCore from Google. Install or update it from the Play Store, then return to the app.'),
+          FilledButton(onPressed: _install, child: Text(tr('Pasang sekarang', 'Install now'))),
         ),
       _Phase.noPermission => (
           Icons.no_photography,
-          'Izin kamera diperlukan',
-          'Mode AR membutuhkan kamera untuk menampilkan label pada tanaman.',
-          FilledButton(onPressed: _ensurePermission, child: const Text('Izinkan kamera')),
+          tr('Izin kamera diperlukan', 'Camera permission required'),
+          tr('Mode AR membutuhkan kamera untuk menampilkan label pada tanaman.', 'AR mode needs the camera to show labels on plants.'),
+          FilledButton(onPressed: _ensurePermission, child: Text(tr('Izinkan kamera', 'Allow camera'))),
         ),
       _ => (
           Icons.view_in_ar,
-          'HP ini belum mendukung AR',
-          'ARCore tidak tersedia di perangkat ini. Gunakan Scan 2D; hasil analisisnya sama.',
-          FilledButton(onPressed: () => _leave(const ScanPage()), child: const Text('Buka Scan 2D')),
+          tr('HP ini belum mendukung AR', 'This phone does not support AR yet'),
+          tr('ARCore tidak tersedia di perangkat ini. Gunakan Scan 2D; hasil analisisnya sama.', 'ARCore is not available on this device. Use 2D Scan; the analysis result is the same.'),
+          FilledButton(onPressed: () => _leave(const ScanPage()), child: Text(tr('Buka Scan 2D', 'Open 2D Scan'))),
         ),
     };
     return _card(icon, title, body, action);

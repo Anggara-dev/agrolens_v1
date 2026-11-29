@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n.dart';
 import '../data.dart';
 import '../state.dart';
 import 'common.dart';
@@ -25,7 +26,7 @@ class _ChatPageState extends State<ChatPage> {
   void initState() {
     super.initState();
     // Chat baru dimulai kosong: tidak ada pertanyaan otomatis, pengguna menulis pesannya sendiri.
-    t = widget.thread ?? ChatThread(DateTime.now().microsecondsSinceEpoch.toString(), 'Percakapan baru', DateTime.now(), []);
+    t = widget.thread ?? ChatThread(DateTime.now().microsecondsSinceEpoch.toString(), tr('Percakapan baru', 'New conversation'), DateTime.now(), []);
     _saved = widget.thread != null;
     if (widget.thread != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => app.update(() => t.unread = false));
@@ -43,8 +44,18 @@ class _ChatPageState extends State<ChatPage> {
   bool get _hasScan => widget.ctx.phmStatus != null || widget.ctx.label != null || app.latest != null;
 
   String get _ctxLine => _hasScan
-      ? 'Kesehatan ${widget.ctx.health}% · ${widget.ctx.pest ? "terindikasi gangguan" : "tanpa gangguan"}'
-      : 'Belum ada hasil scan · lakukan Scan untuk menambah konteks';
+      ? tr('Kesehatan ${widget.ctx.health}% · ${widget.ctx.pest ? "terindikasi gangguan" : "tanpa gangguan"}',
+          'Health ${widget.ctx.health}% · ${widget.ctx.pest ? "problem indicated" : "no problems"}')
+      : tr('Belum ada hasil scan · lakukan Scan untuk menambah konteks', 'No scan result yet · run a Scan to add context');
+
+  /// Model NLP Ask AgroLens berbahasa Indonesia: di mode English, UI tetap English tetapi jawaban Indonesia.
+  Widget _langNote() => !isEn
+      ? const SizedBox.shrink()
+      : const Padding(
+          padding: EdgeInsets.fromLTRB(20, 4, 20, 0),
+          child: Text('Ask AgroLens understands and answers in Indonesian (Bahasa Indonesia). Questions in Indonesian give the best results.',
+              style: TextStyle(fontSize: 11.5, color: Color(0xFF8A5A00), fontStyle: FontStyle.italic)),
+        );
 
   void _down() => WidgetsBinding.instance.addPostFrameCallback((_) {
         if (scroll.hasClients) scroll.animateTo(scroll.position.maxScrollExtent, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
@@ -59,7 +70,8 @@ class _ChatPageState extends State<ChatPage> {
     _down();
   }
 
-  void send(String q) {
+  /// [nlp] = teks yang dikirim ke NLP (pertanyaan cepat dalam Bahasa Indonesia saat UI English).
+  void send(String q, {String? nlp}) {
     if (q.trim().isEmpty || loading) return;
     ctrl.clear();
     app.update(() => t.msgs.add((true, q.trim())));
@@ -73,7 +85,7 @@ class _ChatPageState extends State<ChatPage> {
     }
     setState(() {});
     _down();
-    _reply(q);
+    _reply(nlp ?? q);
   }
 
   Widget _bubble((bool, String) m) {
@@ -99,7 +111,7 @@ class _ChatPageState extends State<ChatPage> {
   Widget _input() => Padding(
         padding: const EdgeInsets.all(12),
         child: Row(children: [
-          Expanded(child: TextField(controller: ctrl, onSubmitted: send, decoration: InputDecoration(hintText: 'Tulis pertanyaan...', filled: true, fillColor: Colors.white, contentPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18), border: OutlineInputBorder(borderRadius: BorderRadius.circular(32), borderSide: BorderSide.none)))),
+          Expanded(child: TextField(controller: ctrl, onSubmitted: send, decoration: InputDecoration(hintText: tr('Tulis pertanyaan...', 'Write a question...'), filled: true, fillColor: Colors.white, contentPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18), border: OutlineInputBorder(borderRadius: BorderRadius.circular(32), borderSide: BorderSide.none)))),
           const SizedBox(width: 10),
           CircleAvatar(radius: 30, backgroundColor: const Color(0xFF2E5E48), child: IconButton(onPressed: () => send(ctrl.text), icon: const Icon(Icons.send, color: Colors.white))),
         ]),
@@ -107,14 +119,21 @@ class _ChatPageState extends State<ChatPage> {
 
   Widget _messages() => ListView(controller: scroll, padding: const EdgeInsets.all(16), children: [
         for (final m in t.msgs) _bubble(m),
-        if (loading) const Padding(padding: EdgeInsets.all(8), child: Text('AgroLens sedang mengetik…', style: TextStyle(color: Colors.black54))),
+        if (loading) Padding(padding: const EdgeInsets.all(8), child: Text(tr('AgroLens sedang mengetik…', 'AgroLens is typing…'), style: const TextStyle(color: Colors.black54))),
       ]);
 
   Widget _chips() => SizedBox(
         height: 52,
         child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
-          for (final q in ['Kapan waktu panen?', 'Perlu pengairan?', 'Ada risiko hama?', 'Bagaimana kondisi lingkungan?'])
-            Padding(padding: const EdgeInsets.only(right: 8), child: ActionChip(label: Text(q), backgroundColor: Colors.white, side: BorderSide.none, onPressed: () => send(q))),
+          for (final (id, en) in const [
+            ('Kapan waktu panen?', 'When is harvest time?'),
+            ('Perlu pengairan?', 'Does it need irrigation?'),
+            ('Ada risiko hama?', 'Any pest risk?'),
+            ('Bagaimana kondisi lingkungan?', 'How are the environmental conditions?'),
+          ])
+            Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ActionChip(label: Text(tr(id, en)), backgroundColor: Colors.white, side: BorderSide.none, onPressed: () => send(tr(id, en), nlp: id))),
         ]),
       );
 
@@ -138,8 +157,14 @@ class _ChatPageState extends State<ChatPage> {
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Align(alignment: Alignment.centerLeft, child: Text('Konteks: hasil scan · $_ctxLine · ${app.sensorFresh ? "data sensor terkini" : "data sensor belum diperbarui"}', style: const TextStyle(fontSize: 12, color: Colors.black54))),
+                child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                        tr('Konteks: hasil scan · $_ctxLine · ${app.sensorFresh ? "data sensor terkini" : "data sensor belum diperbarui"}',
+                            'Context: scan result · $_ctxLine · ${app.sensorFresh ? "current sensor data" : "sensor data not updated"}'),
+                        style: const TextStyle(fontSize: 12, color: Colors.black54))),
               ),
+              _langNote(),
               Expanded(child: _messages()),
               _chips(),
               _input(),
@@ -159,7 +184,7 @@ class _ChatPageState extends State<ChatPage> {
                 const Expanded(child: Text('Ask AgroLens', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: kDark))),
                 GestureDetector(
                   onTap: () => Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const DonePage()), (r) => r.isFirst),
-                  child: pill('Selesai', bg: const Color(0xFFEAF1EA), fg: kGreen, size: 15),
+                  child: pill(tr('Selesai', 'Done'), bg: const Color(0xFFEAF1EA), fg: kGreen, size: 15),
                 ),
               ]),
             ),
@@ -170,10 +195,12 @@ class _ChatPageState extends State<ChatPage> {
               ),
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(_hasScan ? 'Padi · fase ${widget.ctx.phase.toLowerCase()}' : 'Padi', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                Text(_hasScan ? 'Hasil scan terbaru · $_ctxLine' : _ctxLine, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                Text(_hasScan ? tr('Padi · fase ${widget.ctx.phase.toLowerCase()}', 'Rice · ${widget.ctx.phase.toLowerCase()} phase') : tr('Padi', 'Rice'),
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                Text(_hasScan ? tr('Hasil scan terbaru · $_ctxLine', 'Latest scan result · $_ctxLine') : _ctxLine, style: const TextStyle(fontSize: 12, color: Colors.black54)),
               ])),
             ]), padding: const EdgeInsets.all(12)),
+            _langNote(),
             Expanded(child: _messages()),
             _chips(),
             _input(),

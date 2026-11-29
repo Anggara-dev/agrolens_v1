@@ -5,6 +5,7 @@
 // - Bila batas waktu tercapai lebih dulu: gagal, dengan alasan yang dihitung dari frame yang benar-benar diproses.
 import 'dart:math' as math;
 import 'dart:typed_data';
+import '../../l10n.dart';
 
 /// Porsi minimal piksel berwarna tanaman agar frame dianggap memuat tanaman (mode cadangan tanpa model AI).
 const double kMinPlantRatio = 0.30;
@@ -63,10 +64,13 @@ class ScanAttempt {
 
   /// Alasan kegagalan berdasarkan frame yang benar-benar diproses.
   String get failureReason {
-    if (frames == 0) return 'Kamera belum mengirim gambar yang dapat dianalisis.';
-    if (objectFrames == 0) return 'Tanaman padi tidak terdeteksi pada $frames frame yang dianalisis.';
-    return 'Daun padi terdeteksi pada $objectFrames dari $frames frame, tetapi hasilnya belum stabil '
-        'atau belum cukup yakin untuk divalidasi.';
+    if (frames == 0) return tr('Kamera belum mengirim gambar yang dapat dianalisis.', 'The camera has not sent any image that can be analyzed.');
+    if (objectFrames == 0) return tr('Tanaman padi tidak terdeteksi pada $frames frame yang dianalisis.', 'No rice plant was detected in the $frames frames analyzed.');
+    return tr(
+        'Daun padi terdeteksi pada $objectFrames dari $frames frame, tetapi hasilnya belum stabil '
+            'atau belum cukup yakin untuk divalidasi.',
+        'Rice leaves were detected in $objectFrames of $frames frames, but the result is not yet stable '
+            'or confident enough to validate.');
   }
 }
 

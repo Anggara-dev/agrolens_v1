@@ -20,6 +20,7 @@
 // Semua ambang ada di [SensorValidationConfig]: NILAI AWAL dari literatur, perlu dikalibrasi data lapangan.
 import 'dart:math' as math;
 
+import '../l10n.dart';
 import 'plant_health_model.dart' show kNamaPenyakit;
 
 class SensorValidationConfig {
@@ -235,8 +236,9 @@ class SensorValidation {
   }
 }
 
-String _n(double v, [int d = 1]) => v.toStringAsFixed(d).replaceAll('.', ',');
-String _list(List<String> xs) => xs.length <= 1 ? xs.join() : '${xs.sublist(0, xs.length - 1).join(', ')} dan ${xs.last}';
+String _n(double v, [int d = 1]) => decStr(v, d);
+String _list(List<String> xs) => xs.length <= 1 ? xs.join() : '${xs.sublist(0, xs.length - 1).join(', ')} ${tr('dan', 'and')} ${xs.last}';
+String get _hst => tr('HST', 'DAP');
 
 /// Validasi hasil kamera dengan data sensor.
 /// [label] / [status] = keluaran Plant Health Model, [yellowPct] = % piksel tanaman berwarna kuning
@@ -254,7 +256,7 @@ SensorValidation validateWithSensors({
   final ph = env?.ph, soil = env?.soil;
   final phValid = ph != null && ph >= cfg.phValidMin && ph <= cfg.phValidMax;
   final phOut = phValid && (ph < cfg.phLow || ph > cfg.phHigh);
-  final src = s == null ? '' : (s.daily ? 'rata-rata 24 jam' : 'saat scan');
+  final src = s == null ? '' : (s.daily ? tr('rata-rata 24 jam', '24-hour average') : tr('saat scan', 'at scan time'));
 
   final checks = <SensorCheck>[];
   final actions = <String>[];
@@ -263,97 +265,122 @@ SensorValidation validateWithSensors({
   SensorCheck tempCheck(String d) {
     final t = s?.temp;
     final name = kNamaPenyakit[d] ?? d;
-    if (t == null) return const SensorCheck('Suhu udara', 'tidak tersedia', CheckState.tidakAda, 'Sensor suhu tidak aktif.');
+    if (t == null) return SensorCheck(tr('Suhu udara', 'Air temperature'), tr('tidak tersedia', 'unavailable'), CheckState.tidakAda, tr('Sensor suhu tidak aktif.', 'Temperature sensor is inactive.'));
     final f = tempFactor(d, t);
     final ok = f >= cfg.tempSupport;
     return SensorCheck(
-      'Suhu udara',
+      tr('Suhu udara', 'Air temperature'),
       '${_n(t)} °C ($src)',
       ok ? CheckState.mendukung : CheckState.tidakMendukung,
       ok
-          ? 'Suhu sesuai untuk $name (faktor suhu ${_n(f, 2)}; optimum ±${_n(optimumTemp(d), 0)} °C).'
-          : 'Suhu kurang sesuai untuk $name (faktor suhu ${_n(f, 2)}; optimum ±${_n(optimumTemp(d), 0)} °C).',
+          ? tr('Suhu sesuai untuk $name (faktor suhu ${_n(f, 2)}; optimum ±${_n(optimumTemp(d), 0)} °C).',
+              'Temperature suits $name (temperature factor ${_n(f, 2)}; optimum ±${_n(optimumTemp(d), 0)} °C).')
+          : tr('Suhu kurang sesuai untuk $name (faktor suhu ${_n(f, 2)}; optimum ±${_n(optimumTemp(d), 0)} °C).',
+              'Temperature is less suitable for $name (temperature factor ${_n(f, 2)}; optimum ±${_n(optimumTemp(d), 0)} °C).'),
     );
   }
 
   SensorCheck humCheck() {
     final h = s?.hum;
-    if (h == null) return const SensorCheck('Kelembapan udara', 'tidak tersedia', CheckState.tidakAda, 'Sensor kelembapan udara tidak aktif.');
+    if (h == null) {
+      return SensorCheck(tr('Kelembapan udara', 'Air humidity'), tr('tidak tersedia', 'unavailable'), CheckState.tidakAda,
+          tr('Sensor kelembapan udara tidak aktif.', 'Air humidity sensor is inactive.'));
+    }
     final wet = h >= cfg.rhWet;
-    final hours = s!.daily ? ', ${_n(s.wetHours)} jam ≥ ${_n(cfg.rhWet, 0)} %' : '';
+    final hours = s!.daily ? ', ${_n(s.wetHours)} ${tr('jam', 'h')} ≥ ${_n(cfg.rhWet, 0)} %' : '';
     return SensorCheck(
-      'Kelembapan udara',
+      tr('Kelembapan udara', 'Air humidity'),
       '${_n(h, 0)} % ($src$hours)',
       wet ? CheckState.mendukung : CheckState.tidakMendukung,
       wet
-          ? 'Udara sangat lembap (≥ ${_n(cfg.rhWet, 0)} %): daun lama basah, jamur dan bakteri mudah menginfeksi.'
-          : 'Kelembapan di bawah ${_n(cfg.rhWet, 0)} %: daun jarang basah, kurang mendukung infeksi.',
+          ? tr('Udara sangat lembap (≥ ${_n(cfg.rhWet, 0)} %): daun lama basah, jamur dan bakteri mudah menginfeksi.',
+              'Very humid air (≥ ${_n(cfg.rhWet, 0)} %): leaves stay wet longer, so fungi and bacteria infect easily.')
+          : tr('Kelembapan di bawah ${_n(cfg.rhWet, 0)} %: daun jarang basah, kurang mendukung infeksi.',
+              'Humidity below ${_n(cfg.rhWet, 0)} %: leaves are rarely wet, less favorable for infection.'),
     );
   }
 
   SensorCheck? phCheck({required bool brownSpot}) {
     if (ph == null) return null;
     if (!phValid) {
-      return SensorCheck('pH tanah', _n(ph), CheckState.tidakAda, 'Bacaan pH tidak valid; pastikan probe tertancap di tanah lembap.');
+      return SensorCheck(tr('pH tanah', 'Soil pH'), _n(ph), CheckState.tidakAda,
+          tr('Bacaan pH tidak valid; pastikan probe tertancap di tanah lembap.', 'Invalid pH reading; make sure the probe is inserted in moist soil.'));
     }
-    if (!phOut) return SensorCheck('pH tanah', _n(ph), CheckState.normal, 'pH dalam rentang acuan ${_n(cfg.phLow)}–${_n(cfg.phHigh)}.');
+    if (!phOut) {
+      return SensorCheck(tr('pH tanah', 'Soil pH'), _n(ph), CheckState.normal,
+          tr('pH dalam rentang acuan ${_n(cfg.phLow)}–${_n(cfg.phHigh)}.', 'pH is within the reference range ${_n(cfg.phLow)}–${_n(cfg.phHigh)}.'));
+    }
     return SensorCheck(
-      'pH tanah',
+      tr('pH tanah', 'Soil pH'),
       _n(ph),
       brownSpot ? CheckState.mendukung : CheckState.catatan,
       brownSpot
-          ? 'pH di luar ${_n(cfg.phLow)}–${_n(cfg.phHigh)}: hara sulit diserap, tanah kurang hara mendukung bercak cokelat.'
-          : 'pH di luar rentang acuan ${_n(cfg.phLow)}–${_n(cfg.phHigh)}.',
+          ? tr('pH di luar ${_n(cfg.phLow)}–${_n(cfg.phHigh)}: hara sulit diserap, tanah kurang hara mendukung bercak cokelat.',
+              'pH outside ${_n(cfg.phLow)}–${_n(cfg.phHigh)}: nutrients are hard to absorb, and nutrient-poor soil favors brown spot.')
+          : tr('pH di luar rentang acuan ${_n(cfg.phLow)}–${_n(cfg.phHigh)}.', 'pH is outside the reference range ${_n(cfg.phLow)}–${_n(cfg.phHigh)}.'),
     );
   }
 
   final name = label == null ? null : (kNamaPenyakit[label] ?? label);
   if (label == null || status == 'tidak_pasti') {
     verdict = 'tidak_dicek';
-    headline = 'Belum divalidasi sensor';
-    summary = 'Hasil kamera belum pasti, jadi belum bisa dicocokkan dengan data sensor.';
+    headline = tr('Belum divalidasi sensor', 'Not yet validated by sensors');
+    summary = tr('Hasil kamera belum pasti, jadi belum bisa dicocokkan dengan data sensor.',
+        'The camera result is not yet conclusive, so it cannot be matched with sensor data.');
   } else if (env == null) {
     verdict = 'tidak_dicek';
-    headline = 'Sensor tidak tersedia';
-    summary = 'Data sensor IoT tidak ada, jadi hasil hanya berdasarkan kamera.';
+    headline = tr('Sensor tidak tersedia', 'Sensors unavailable');
+    summary = tr('Data sensor IoT tidak ada, jadi hasil hanya berdasarkan kamera.', 'No IoT sensor data, so the result is based on the camera only.');
   } else if (label == 'Tungro') {
     verdict = 'tidak_dicek';
-    headline = 'Sensor tidak dapat memastikan tungro';
-    summary = 'Tungro disebabkan virus yang ditularkan wereng hijau. Suhu, kelembapan, dan tanah tidak menentukannya, '
-        'jadi pastikan dengan memeriksa keberadaan wereng hijau.';
+    headline = tr('Sensor tidak dapat memastikan tungro', 'Sensors cannot confirm tungro');
+    summary = tr(
+        'Tungro disebabkan virus yang ditularkan wereng hijau. Suhu, kelembapan, dan tanah tidak menentukannya, '
+            'jadi pastikan dengan memeriksa keberadaan wereng hijau.',
+        'Tungro is caused by a virus transmitted by green leafhoppers. Temperature, humidity, and soil do not determine it, '
+            'so confirm by checking for green leafhoppers.');
     checks.add(tempCheck('Tungro'));
     if (dap != null && dap <= cfg.youngDap) {
-      checks.add(SensorCheck('Umur tanaman', '$dap HST', CheckState.catatan, 'Tanaman muda (≤ ${cfg.youngDap} HST) paling rentan tungro.'));
+      checks.add(SensorCheck(tr('Umur tanaman', 'Plant age'), '$dap $_hst', CheckState.catatan,
+          tr('Tanaman muda (≤ ${cfg.youngDap} HST) paling rentan tungro.', 'Young plants (≤ ${cfg.youngDap} DAP) are most susceptible to tungro.')));
     }
-    actions.add('Periksa wereng hijau di sekitar rumpun bergejala.');
+    actions.add(tr('Periksa wereng hijau di sekitar rumpun bergejala.', 'Check for green leafhoppers around symptomatic hills.'));
   } else if (label == 'Healthy') {
     final hc = humCheck();
     checks.add(hc);
     final t = s!.temp;
-    if (t != null) checks.add(SensorCheck('Suhu udara', '${_n(t)} °C ($src)', CheckState.normal, 'Dipakai untuk menilai penyakit yang cocok dengan suhu ini.'));
+    if (t != null) {
+      checks.add(SensorCheck(tr('Suhu udara', 'Air temperature'), '${_n(t)} °C ($src)', CheckState.normal,
+          tr('Dipakai untuk menilai penyakit yang cocok dengan suhu ini.', 'Used to assess which diseases match this temperature.')));
+    }
     final p = phCheck(brownSpot: false);
     if (p != null) checks.add(p);
     if (s.hum == null) {
       verdict = 'tidak_dicek';
-      headline = 'Belum divalidasi sensor';
-      summary = 'Sensor kelembapan udara tidak aktif.';
+      headline = tr('Belum divalidasi sensor', 'Not yet validated by sensors');
+      summary = tr('Sensor kelembapan udara tidak aktif.', 'Air humidity sensor is inactive.');
     } else if (hc.state == CheckState.mendukung && t != null) {
       final risky = [for (final d in kTempFactor.keys) if (d != 'Tungro' && tempFactor(d, t) >= cfg.tempSupport) kNamaPenyakit[d]!];
       if (risky.isEmpty) {
         verdict = 'sesuai';
-        headline = 'Sesuai data sensor';
-        summary = 'Udara lembap, tetapi suhu ${_n(t)} °C kurang sesuai untuk penyakit utama padi.';
+        headline = tr('Sesuai data sensor', 'Consistent with sensor data');
+        summary = tr('Udara lembap, tetapi suhu ${_n(t)} °C kurang sesuai untuk penyakit utama padi.',
+            'The air is humid, but ${_n(t)} °C is less suitable for the main rice diseases.');
       } else {
         verdict = 'waspada';
-        headline = 'Sehat, tetapi cuaca mendukung penyakit';
-        summary = 'Udara sangat lembap dan suhu ${_n(t)} °C cocok untuk ${_list(risky)}. '
-            'Gejala biasanya baru terlihat 5–6 hari setelah infeksi.';
-        actions.add('Periksa ulang tanaman dengan Scan 3–5 hari lagi selama cuaca lembap.');
+        headline = tr('Sehat, tetapi cuaca mendukung penyakit', 'Healthy, but the weather favors disease');
+        summary = tr(
+            'Udara sangat lembap dan suhu ${_n(t)} °C cocok untuk ${_list(risky)}. '
+                'Gejala biasanya baru terlihat 5–6 hari setelah infeksi.',
+            'The air is very humid and ${_n(t)} °C suits ${_list(risky)}. '
+                'Symptoms usually appear only 5–6 days after infection.');
+        actions.add(tr('Periksa ulang tanaman dengan Scan 3–5 hari lagi selama cuaca lembap.', 'Re-check the plants with Scan in 3–5 days while the weather stays humid.'));
       }
     } else {
       verdict = 'sesuai';
-      headline = 'Sesuai data sensor';
-      summary = 'Kondisi lahan tidak mendukung penyakit, sesuai hasil kamera yang menunjukkan tanaman sehat.';
+      headline = tr('Sesuai data sensor', 'Consistent with sensor data');
+      summary = tr('Kondisi lahan tidak mendukung penyakit, sesuai hasil kamera yang menunjukkan tanaman sehat.',
+          'Field conditions do not favor disease, consistent with the camera showing a healthy plant.');
     }
   } else {
     final tc = tempCheck(label), hc = humCheck();
@@ -363,14 +390,18 @@ SensorValidation validateWithSensors({
     if (soil != null) {
       final dry = soil < cfg.soilDry, flooded = soil >= cfg.soilFlooded;
       final (state, text) = switch (label) {
-        'Blast' when dry => (CheckState.mendukung, 'Tanah kering mendukung penyakit blas.'),
-        'Brown Spot' when dry => (CheckState.mendukung, 'Tanah kering: tanaman yang kekurangan air lebih rentan bercak cokelat.'),
-        'Blight' when flooded => (CheckState.mendukung, 'Lahan tergenang terus-menerus mendukung hawar daun bakteri.'),
-        _ => (CheckState.normal, 'Kelembapan tanah tidak menjadi faktor pendukung $name.'),
+        'Blast' when dry => (CheckState.mendukung, tr('Tanah kering mendukung penyakit blas.', 'Dry soil favors blast disease.')),
+        'Brown Spot' when dry => (CheckState.mendukung,
+            tr('Tanah kering: tanaman yang kekurangan air lebih rentan bercak cokelat.', 'Dry soil: water-stressed plants are more susceptible to brown spot.')),
+        'Blight' when flooded => (CheckState.mendukung,
+            tr('Lahan tergenang terus-menerus mendukung hawar daun bakteri.', 'Continuously flooded fields favor bacterial leaf blight.')),
+        _ => (CheckState.normal, tr('Kelembapan tanah tidak menjadi faktor pendukung $name.', 'Soil moisture is not a contributing factor for $name.')),
       };
-      checks.add(SensorCheck('Kelembapan tanah', '${_n(soil, 0)} %', state, text));
+      checks.add(SensorCheck(tr('Kelembapan tanah', 'Soil moisture'), '${_n(soil, 0)} %', state, text));
       if (state == CheckState.mendukung) {
-        actions.add(label == 'Blight' ? 'Kurangi genangan (±2–3 cm) dan perbaiki saluran pembuangan air.' : 'Airi lahan sampai tergenang dangkal (±3–5 cm).');
+        actions.add(label == 'Blight'
+            ? tr('Kurangi genangan (±2–3 cm) dan perbaiki saluran pembuangan air.', 'Reduce flooding (±2–3 cm) and improve drainage channels.')
+            : tr('Airi lahan sampai tergenang dangkal (±3–5 cm).', 'Irrigate the field to a shallow flood (±3–5 cm).'));
       }
     }
     final p = phCheck(brownSpot: label == 'Brown Spot');
@@ -379,64 +410,82 @@ SensorValidation validateWithSensors({
     final sup = checks.where((c) => c.state == CheckState.mendukung).length;
     if (!hasMain) {
       verdict = 'tidak_dicek';
-      headline = 'Belum divalidasi sensor';
-      summary = 'Sensor suhu dan kelembapan udara tidak aktif.';
+      headline = tr('Belum divalidasi sensor', 'Not yet validated by sensors');
+      summary = tr('Sensor suhu dan kelembapan udara tidak aktif.', 'Temperature and air humidity sensors are inactive.');
     } else if (sup >= 2) {
       verdict = 'didukung';
-      headline = 'Didukung sensor';
-      summary = 'Kondisi lahan mendukung $name, sesuai hasil kamera.';
+      headline = tr('Didukung sensor', 'Supported by sensors');
+      summary = tr('Kondisi lahan mendukung $name, sesuai hasil kamera.', 'Field conditions favor $name, consistent with the camera result.');
     } else if (sup == 1) {
       verdict = 'sebagian';
-      headline = 'Sebagian didukung sensor';
-      summary = 'Sebagian kondisi lahan mendukung $name.';
+      headline = tr('Sebagian didukung sensor', 'Partly supported by sensors');
+      summary = tr('Sebagian kondisi lahan mendukung $name.', 'Some field conditions favor $name.');
     } else {
       verdict = 'tidak_didukung';
-      headline = 'Tidak didukung sensor';
-      summary = 'Kondisi lahan saat ini kurang mendukung $name. Gejala bisa berasal dari infeksi beberapa hari '
-          'sebelumnya; pastikan dengan memeriksa daun lain atau bertanya ke penyuluh.';
+      headline = tr('Tidak didukung sensor', 'Not supported by sensors');
+      summary = tr(
+          'Kondisi lahan saat ini kurang mendukung $name. Gejala bisa berasal dari infeksi beberapa hari '
+              'sebelumnya; pastikan dengan memeriksa daun lain atau bertanya ke penyuluh.',
+          'Current field conditions are less favorable for $name. Symptoms may come from an infection a few days '
+              'earlier; confirm by checking other leaves or asking an extension officer.');
     }
-    if (hc.state == CheckState.mendukung) actions.add('Periksa rumpun di sekitarnya selama cuaca lembap; penyakit mudah menyebar.');
+    if (hc.state == CheckState.mendukung) {
+      actions.add(tr('Periksa rumpun di sekitarnya selama cuaca lembap; penyakit mudah menyebar.',
+          'Check nearby hills while the weather is humid; the disease spreads easily.'));
+    }
   }
-  if (env != null && env.stale && verdict != 'tidak_dicek') summary = '$summary Data sensor bukan data terkini.';
+  if (env != null && env.stale && verdict != 'tidak_dicek') summary = '$summary ${tr('Data sensor bukan data terkini.', 'Sensor data is not current.')}';
 
   // ---- daun menguning: cari penyebab lingkungan
   final causes = <String>[];
   if (yellowing) {
     var found = false;
     if (label == 'Tungro') {
-      causes.add('Virus tungro (terdeteksi kamera) membuat daun kuning-oranye.');
+      causes.add(tr('Virus tungro (terdeteksi kamera) membuat daun kuning-oranye.', 'Tungro virus (detected by the camera) turns leaves yellow-orange.'));
       found = true;
     }
     if (dap != null && dap >= cfg.ripeDap) {
-      causes.add('Umur $dap HST: daun menguning wajar karena fase pemasakan.');
+      causes.add(tr('Umur $dap HST: daun menguning wajar karena fase pemasakan.', 'Age $dap DAP: leaves yellow naturally during the ripening phase.'));
       found = true;
     }
     final tmax = s?.tempMax;
     if (tmax != null && tmax >= cfg.heatC) {
-      causes.add('Suhu tinggi ${_n(tmax)} °C (≥ ${_n(cfg.heatC, 0)} °C): cekaman panas mempercepat daun menua; '
-          'saat berbunga dapat membuat gabah hampa.');
-      actions.add('Jaga lahan tetap tergenang dangkal agar tanaman tidak kekurangan air saat cuaca panas.');
+      causes.add(tr(
+          'Suhu tinggi ${_n(tmax)} °C (≥ ${_n(cfg.heatC, 0)} °C): cekaman panas mempercepat daun menua; '
+              'saat berbunga dapat membuat gabah hampa.',
+          'High temperature ${_n(tmax)} °C (≥ ${_n(cfg.heatC, 0)} °C): heat stress speeds up leaf aging; '
+              'during flowering it can cause empty grains.'));
+      actions.add(tr('Jaga lahan tetap tergenang dangkal agar tanaman tidak kekurangan air saat cuaca panas.',
+          'Keep the field shallowly flooded so plants do not lack water in hot weather.'));
       found = true;
     }
     if (soil != null && soil < cfg.soilDry) {
-      causes.add('Tanah kering (${_n(soil, 0)} %): kekurangan air membuat daun menguning dan menggulung.');
-      actions.add('Airi lahan sampai tergenang dangkal (±3–5 cm).');
+      causes.add(tr('Tanah kering (${_n(soil, 0)} %): kekurangan air membuat daun menguning dan menggulung.',
+          'Dry soil (${_n(soil, 0)} %): water shortage makes leaves yellow and roll.'));
+      actions.add(tr('Airi lahan sampai tergenang dangkal (±3–5 cm).', 'Irrigate the field to a shallow flood (±3–5 cm).'));
       found = true;
     }
     if (phValid && ph < cfg.phLow) {
-      causes.add('pH rendah (${_n(ph)}): pada sawah tergenang yang asam, keracunan besi membuat daun kuning-oranye hingga cokelat.');
-      actions.add('Perbaiki drainase dan konsultasikan pengapuran dengan penyuluh.');
+      causes.add(tr('pH rendah (${_n(ph)}): pada sawah tergenang yang asam, keracunan besi membuat daun kuning-oranye hingga cokelat.',
+          'Low pH (${_n(ph)}): in acidic flooded paddies, iron toxicity turns leaves yellow-orange to brown.'));
+      actions.add(tr('Perbaiki drainase dan konsultasikan pengapuran dengan penyuluh.', 'Improve drainage and consult an extension officer about liming.'));
       found = true;
     } else if (phValid && ph > cfg.phHigh) {
-      causes.add('pH tinggi (${_n(ph)}): seng (Zn) sulit diserap; kekurangan seng membuat daun pucat dengan bercak cokelat.');
-      actions.add('Konsultasikan pemupukan seng (ZnSO₄) dengan penyuluh.');
+      causes.add(tr('pH tinggi (${_n(ph)}): seng (Zn) sulit diserap; kekurangan seng membuat daun pucat dengan bercak cokelat.',
+          'High pH (${_n(ph)}): zinc (Zn) is hard to absorb; zinc deficiency makes leaves pale with brown spots.'));
+      actions.add(tr('Konsultasikan pemupukan seng (ZnSO₄) dengan penyuluh.', 'Consult an extension officer about zinc (ZnSO₄) fertilization.'));
       found = true;
     }
     if (!found) {
-      causes.add('Sensor tidak menemukan penyebab lingkungan. Kemungkinan kekurangan nitrogen.');
-      actions.add('Bandingkan warna daun dengan Bagan Warna Daun (BWD); bila lebih pucat dari batas, tambahkan pupuk N sesuai anjuran.');
+      causes.add(tr('Sensor tidak menemukan penyebab lingkungan. Kemungkinan kekurangan nitrogen.',
+          'Sensors found no environmental cause. Possibly nitrogen deficiency.'));
+      actions.add(tr('Bandingkan warna daun dengan Bagan Warna Daun (BWD); bila lebih pucat dari batas, tambahkan pupuk N sesuai anjuran.',
+          'Compare leaf color with a Leaf Color Chart (LCC); if paler than the threshold, apply N fertilizer as recommended.'));
     }
-    if (dap == null) causes.add('Isi tanggal tanam di Data Lahan agar daun menguning karena pemasakan bisa dibedakan.');
+    if (dap == null) {
+      causes.add(tr('Isi tanggal tanam di Data Lahan agar daun menguning karena pemasakan bisa dibedakan.',
+          'Fill in the planting date in Field Data so yellowing from ripening can be told apart.'));
+    }
   }
 
   return SensorValidation(

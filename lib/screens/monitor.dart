@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../l10n.dart';
 import '../data.dart';
 import '../state.dart';
 import '../cloud.dart' show useFirebase;
@@ -15,7 +16,11 @@ class MonitorPage extends StatefulWidget {
 class _MonitorPageState extends State<MonitorPage> {
   int period = 1, env = 0;
 
-  static const lbl = [('7 hari lalu', 'Hari ini'), ('30 hari lalu', 'Hari ini'), ('12 bln lalu', 'Bulan ini')];
+  static List<(String, String)> get lbl => [
+        (tr('7 hari lalu', '7 days ago'), tr('Hari ini', 'Today')),
+        (tr('30 hari lalu', '30 days ago'), tr('Hari ini', 'Today')),
+        (tr('12 bln lalu', '12 mo ago'), tr('Bulan ini', 'This month')),
+      ];
   static const envKeys = ['temp', 'hum', 'soil', 'ph'];
 
   /// Rata-rata skor pemeriksaan per hari (M), per 2 hari (B), per bulan (T) dari Riwayat.
@@ -43,9 +48,9 @@ class _MonitorPageState extends State<MonitorPage> {
 
   String delta(List<(double, bool)> h) {
     final v = h.where((e) => e.$1 > 0).map((e) => e.$1).toList();
-    if (v.length < 2) return 'Belum cukup data';
+    if (v.length < 2) return tr('Belum cukup data', 'Not enough data yet');
     final d = ((v.last - v[v.length - 2]) * 100).round();
-    return d == 0 ? '= sama dengan sebelumnya' : '${d > 0 ? "▲" : "▼"} ${d.abs()}% dari sebelumnya';
+    return d == 0 ? tr('= sama dengan sebelumnya', '= same as before') : tr('${d > 0 ? "▲" : "▼"} ${d.abs()}% dari sebelumnya', '${d > 0 ? "▲" : "▼"} ${d.abs()}% from before');
   }
 
   Widget stat(IconData ic, String l, String v) => Expanded(
@@ -88,9 +93,9 @@ class _MonitorPageState extends State<MonitorPage> {
             final score = app.latest?.score;
             final ek = envKeys[env];
             final envOn = app.sensorOn(ek);
-            final envNow = !envOn ? '–' : [app.temp(d.temp), '${d.hum.round()}%', '${d.soil.round()}%', d.ph.toStringAsFixed(1)][env];
+            final envNow = !envOn ? '–' : [app.temp(d.temp), '${d.hum.round()}%', '${d.soil.round()}%', decStr(d.ph)][env];
             final pts = [for (final e in sensorLog) e.$1.of(ek)];
-            final trend = pts.length < 2 ? '' : ((pts.last - pts.first).abs() < (ek == 'ph' ? .15 : 1.5) ? 'stabil' : (pts.last > pts.first ? 'naik' : 'turun'));
+            final trend = pts.length < 2 ? '' : ((pts.last - pts.first).abs() < (ek == 'ph' ? .15 : 1.5) ? tr('stabil', 'stable') : (pts.last > pts.first ? tr('naik', 'rising') : tr('turun', 'falling')));
             final days = app.daysSincePlanting;
             final land = app.land; // ERD Lahan: nama, luas, lokasi, tanggal tanam
             final t = sensorTime.value;
@@ -110,28 +115,31 @@ class _MonitorPageState extends State<MonitorPage> {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       const SizedBox(height: 8),
                       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                        Flexible(child: Text(land == null ? 'LAHAN SAWAH · PADI' : '${land.name.toUpperCase()} · PADI', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800))),
+                        Flexible(child: Text(land == null ? tr('LAHAN SAWAH · PADI', 'RICE FIELD · RICE') : '${land.name.toUpperCase()} · ${tr('PADI', 'RICE')}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800))),
                         pill(app.sensorFresh ? '● live' : '● offline', bg: app.sensorFresh ? const Color(0xFFE5484D) : Colors.black45, fg: Colors.white),
                       ]),
                       GestureDetector(
                         onTap: () => go(context, const LandPage()),
                         child: Text(
                             land == null
-                                ? 'Data lahan belum diatur · ketuk untuk mengisi'
-                                : '${land.areaText}${land.location.isEmpty ? '' : ' • ${land.location}'} • ${land.plant == null ? 'tanggal tanam belum diisi' : 'Tanam ${fmtDate(land.plant!)}'}',
+                                ? tr('Data lahan belum diatur · ketuk untuk mengisi', 'Field data not set · tap to fill in')
+                                : '${land.areaText}${land.location.isEmpty ? '' : ' • ${land.location}'} • ${land.plant == null ? tr('tanggal tanam belum diisi', 'planting date not set') : tr('Tanam ${fmtDate(land.plant!)}', 'Planted ${fmtDate(land.plant!)}')}',
                             style: const TextStyle(color: Colors.white70)),
                       ),
                       const SizedBox(height: 14),
                       Row(children: [
-                        stat(Icons.eco, 'Kesehatan tanaman', score == null ? '–' : '$score%'),
-                        stat(Icons.water_drop, 'Kadar air', app.sensorOn('soil') ? '${waterIndex(d)}%' : '–'),
-                        stat(Icons.landscape, 'Kualitas tanah', app.sensorOn('soil') && app.sensorOn('ph') ? '${soilQualityIndex(d)}%' : '–'),
+                        stat(Icons.eco, tr('Kesehatan tanaman', 'Plant health'), score == null ? '–' : '$score%'),
+                        stat(Icons.water_drop, tr('Kadar air', 'Water level'), app.sensorOn('soil') ? '${waterIndex(d)}%' : '–'),
+                        stat(Icons.landscape, tr('Kualitas tanah', 'Soil quality'), app.sensorOn('soil') && app.sensorOn('ph') ? '${soilQualityIndex(d)}%' : '–'),
                       ]),
                       if (land?.plant != null) ...[
                       const SizedBox(height: 14),
                       ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: days / 110, minHeight: 6, color: kLime, backgroundColor: Colors.white30)),
                       const SizedBox(height: 6),
-                      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('${110 - days} hari menuju panen', style: const TextStyle(color: Colors.white, fontSize: 12)), Text('$days/110 hari', style: const TextStyle(color: Colors.white, fontSize: 12))]),
+                      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                        Text(tr('${110 - days} hari menuju panen', '${110 - days} days to harvest'), style: const TextStyle(color: Colors.white, fontSize: 12)),
+                        Text(tr('$days/110 hari', '$days/110 days'), style: const TextStyle(color: Colors.white, fontSize: 12)),
+                      ]),
                       ],
                     ]),
                   ),
@@ -143,21 +151,30 @@ class _MonitorPageState extends State<MonitorPage> {
                   const CircleAvatar(backgroundColor: Color(0xFFFBDADA), child: Icon(Icons.wifi_off, color: Color(0xFFB02A2A))),
                   const SizedBox(width: 12),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(app.iotOnline ? '${off.length} sensor tidak terhubung' : 'Perangkat IoT tidak terhubung', style: const TextStyle(fontWeight: FontWeight.w800)),
-                    Text(app.iotOnline ? off.map((x) => x.name).join(', ') : 'Data tidak dapat diperbarui. Nilai terakhir tidak ditampilkan sebagai data terkini.', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                    Text(app.iotOnline ? tr('${off.length} sensor tidak terhubung', '${off.length} sensors not connected') : tr('Perangkat IoT tidak terhubung', 'IoT device not connected'),
+                        style: const TextStyle(fontWeight: FontWeight.w800)),
+                    Text(
+                        app.iotOnline
+                            ? off.map(AppState.deviceName).join(', ')
+                            : tr('Data tidak dapat diperbarui. Nilai terakhir tidak ditampilkan sebagai data terkini.', 'Data cannot be updated. The last values are not shown as current data.'),
+                        style: const TextStyle(fontSize: 12, color: Colors.black54)),
                     if (app.sensorError != null)
                       Padding(padding: const EdgeInsets.only(top: 4), child: Text(app.sensorError!, style: const TextStyle(fontSize: 12, color: Color(0xFFB02A2A), fontWeight: FontWeight.w600))),
                     Row(children: [
-                      TextButton(onPressed: app.reconnectDevices, child: const Text('Coba lagi')),
-                      TextButton(onPressed: () => go(context, const DevicesPage()), child: const Text('Kelola perangkat')),
+                      TextButton(onPressed: app.reconnectDevices, child: Text(tr('Coba lagi', 'Try again'))),
+                      TextButton(onPressed: () => go(context, const DevicesPage()), child: Text(tr('Kelola perangkat', 'Manage devices'))),
                     ]),
                   ])),
                 ])),
               cardBox(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                  const Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('Perubahan Kesehatan', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)))),
+                  Flexible(
+                      child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(tr('Perubahan Kesehatan', 'Health Change'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)))),
                   const SizedBox(width: 8),
-                  seg(const ['M', 'B', 'T'], period, (i) => setState(() => period = i)),
+                  seg(isEn ? const ['W', 'M', 'Y'] : const ['M', 'B', 'T'], period, (i) => setState(() => period = i)),
                 ]),
                 const SizedBox(height: 8),
                 Row(children: [Text(score == null ? '–' : '$score%', style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold)), const SizedBox(width: 10), Flexible(child: Text(dl, style: TextStyle(color: dl.startsWith('▼') ? Colors.red : (dl.startsWith('▲') ? kGreen : Colors.black54))))]),
@@ -170,27 +187,38 @@ class _MonitorPageState extends State<MonitorPage> {
                   ]),
                 ),
                 const SizedBox(height: 6),
-                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(lbl[period].$1, style: const TextStyle(fontSize: 12)), const SizedBox(width: 6), const Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text('Bar oranye: ada indikasi hama/bercak', style: TextStyle(fontSize: 12, color: Colors.black54)))), const SizedBox(width: 6), Text(lbl[period].$2, style: const TextStyle(fontSize: 12))]),
+                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(lbl[period].$1, style: const TextStyle(fontSize: 12)), const SizedBox(width: 6), Flexible(
+                      child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(tr('Bar oranye: ada indikasi hama/bercak', 'Orange bar: signs of pests/spots'), style: const TextStyle(fontSize: 12, color: Colors.black54)))), const SizedBox(width: 6), Text(lbl[period].$2, style: const TextStyle(fontSize: 12))]),
               ])),
               cardBox(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, runSpacing: 8, children: [
-                  const Text('Kondisi Lingkungan', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  Text(tr('Kondisi Lingkungan', 'Environmental Conditions'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                   // Diperkecil otomatis di layar sempit agar tidak overflow.
-                  FittedBox(fit: BoxFit.scaleDown, child: seg(const ['Suhu', 'Lembap Udara', 'Lembap Tanah', 'pH'], env, (i) => setState(() => env = i))),
+                  FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: seg([tr('Suhu', 'Temp'), tr('Lembap Udara', 'Air Humidity'), tr('Lembap Tanah', 'Soil Moisture'), 'pH'], env, (i) => setState(() => env = i))),
                 ]),
                 const SizedBox(height: 8),
-                Row(children: [Text(envNow, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold)), const SizedBox(width: 8), Text(envOn ? trend : 'sensor tidak tersedia', style: TextStyle(color: envOn ? kGreen : Colors.black54))]),
+                Row(children: [
+                  Text(envNow, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold)),
+                  const SizedBox(width: 8),
+                  Text(envOn ? trend : tr('sensor tidak tersedia', 'sensor unavailable'), style: TextStyle(color: envOn ? kGreen : Colors.black54)),
+                ]),
                 SizedBox(
                   height: 120, width: double.infinity,
-                  child: pts.length < 2 ? const Center(child: Text('Mengumpulkan data sensor…', style: TextStyle(color: Colors.black54))) : CustomPaint(painter: _LinePainter(pts)),
+                  child: pts.length < 2
+                      ? Center(child: Text(tr('Mengumpulkan data sensor…', 'Collecting sensor data…'), style: const TextStyle(color: Colors.black54)))
+                      : CustomPaint(painter: _LinePainter(pts)),
                 ),
                 if (sensorLog.length >= 2) Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(fmtHm(sensorLog.first.$2)), Text(t == null ? '' : fmtHm(t))]),
               ])),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
                 child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                  const Text('Data Sensor IoT', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: kDark)),
-                  Text('${app.activeDevices} aktif · geser ›', style: const TextStyle(color: kGreen, fontWeight: FontWeight.w700)),
+                  Text(tr('Data Sensor IoT', 'IoT Sensor Data'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: kDark)),
+                  Text(tr('${app.activeDevices} aktif · geser ›', '${app.activeDevices} active · swipe ›'), style: const TextStyle(color: kGreen, fontWeight: FontWeight.w700)),
                 ]),
               ),
               SizedBox(
@@ -199,7 +227,12 @@ class _MonitorPageState extends State<MonitorPage> {
                   for (final sp in sensorSpecs) _GaugeCard(sp, d.of(sp.key), app.sensorOn(sp.key)),
                 ]),
               ),
-              Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 0), child: Text(t == null ? 'Belum ada pembacaan sensor.' : 'Pembacaan sensor terakhir: ${fmtTime(t)}, ${fmtDate(t)}${app.sensorFresh ? "" : " (belum diperbarui)"}${useFirebase ? "" : " · data simulasi"}', style: const TextStyle(color: Colors.black54, fontSize: 12))),
+              Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 0), child: Text(
+                      t == null
+                          ? tr('Belum ada pembacaan sensor.', 'No sensor readings yet.')
+                          : tr('Pembacaan sensor terakhir: ${fmtTime(t)}, ${fmtDate(t)}${app.sensorFresh ? "" : " (belum diperbarui)"}${useFirebase ? "" : " · data simulasi"}',
+                              'Last sensor reading: ${fmtTime(t)}, ${fmtDate(t)}${app.sensorFresh ? "" : " (not updated)"}${useFirebase ? "" : " · simulated data"}'),
+                      style: const TextStyle(color: Colors.black54, fontSize: 12))),
               const SizedBox(height: 90),
             ]);
           },
@@ -253,8 +286,8 @@ class _GaugeCard extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         on
-            ? pill(ok ? 'Optimal' : 'Perlu cek', bg: ok ? kChip : const Color(0xFFF6DDB0), fg: ok ? kDark : const Color(0xFF8A5A00), size: 14)
-            : pill('Tidak tersedia', bg: const Color(0xFFEEEEEE), fg: Colors.black54, size: 14),
+            ? pill(ok ? 'Optimal' : tr('Perlu cek', 'Check'), bg: ok ? kChip : const Color(0xFFF6DDB0), fg: ok ? kDark : const Color(0xFF8A5A00), size: 14)
+            : pill(tr('Tidak tersedia', 'Unavailable'), bg: const Color(0xFFEEEEEE), fg: Colors.black54, size: 14),
         const SizedBox(height: 8),
         Text('Ideal ${sp.ideal}', style: const TextStyle(color: Colors.black54, fontSize: 12)),
       ]),

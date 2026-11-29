@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n.dart';
 import '../data.dart' show activeModelVersion;
 import '../state.dart';
 import 'auth.dart';
@@ -71,7 +72,7 @@ class AccountPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const metric = 'Metrik (ton, ha, kwintal)', imperial = 'Imperial (°F, ton AS, acre)';
+    final metric = tr('Metrik (ton, ha, kwintal)', 'Metric (ton, ha, quintal)'), imperial = tr('Imperial (°F, ton AS, acre)', 'Imperial (°F, US ton, acre)');
     return AnimatedBuilder(
       animation: app,
       builder: (_, __) => ListView(padding: EdgeInsets.zero, children: [
@@ -100,30 +101,41 @@ class AccountPage extends StatelessWidget {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                     ),
                     icon: const Icon(Icons.edit_outlined, size: 16, color: kGreen),
-                    label: const Text('Edit Profil', style: TextStyle(fontWeight: FontWeight.bold, color: kDark)),
+                    label: Text(tr('Edit Profil', 'Edit Profile'), style: const TextStyle(fontWeight: FontWeight.bold, color: kDark)),
                   ),
                 ]),
               ),
             ]),
           ),
         ),
-        group('Akun Saya', [
-          row(context, Icons.person_outline, 'Data Diri', 'Informasi pribadi dan kontak', () => go(context, const ProfilePage())),
-          row(context, Icons.landscape_outlined, 'Data Lahan', 'Nama, luas, lokasi, dan tanggal tanam', () => go(context, const LandPage()), badge: app.land?.name),
-          row(context, Icons.sensors, 'Perangkat IoT', 'Kelola perangkat dan sensor', () => go(context, const DevicesPage()), badge: '${app.activeDevices} Perangkat Terhubung'),
-          row(context, Icons.history, 'Riwayat Scan', 'Lihat riwayat deteksi dan analisis', () => go(context, const AllRecordsPage())),
+        group(tr('Akun Saya', 'My Account'), [
+          row(context, Icons.person_outline, tr('Data Diri', 'Personal Data'), tr('Informasi pribadi dan kontak', 'Personal and contact information'), () => go(context, const ProfilePage())),
+          row(context, Icons.landscape_outlined, tr('Data Lahan', 'Field Data'), tr('Nama, luas, lokasi, dan tanggal tanam', 'Name, area, location, and planting date'), () => go(context, const LandPage()),
+              badge: app.land?.name),
+          row(context, Icons.sensors, tr('Perangkat IoT', 'IoT Devices'), tr('Kelola perangkat dan sensor', 'Manage devices and sensors'), () => go(context, const DevicesPage()),
+              badge: tr('${app.activeDevices} Perangkat Terhubung', '${app.activeDevices} Devices Connected')),
+          row(context, Icons.history, tr('Riwayat Scan', 'Scan History'), tr('Lihat riwayat deteksi dan analisis', 'View detection and analysis history'), () => go(context, const AllRecordsPage())),
         ]),
-        group('Preferensi', [
-          row(context, Icons.notifications_none, 'Notifikasi', 'Atur preferensi notifikasi', () => go(context, const NotifSettingsPage())),
-          row(context, Icons.language, 'Bahasa', 'Pilih bahasa aplikasi', () => _pick(context, 'Bahasa', ['Bahasa Indonesia', 'English'], app.lang, (v) {
-                app.update(() => app.lang = v);
-                if (v == 'English') ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Terjemahan English belum tersedia, tampilan tetap Bahasa Indonesia.')));
-              }), badge: app.lang),
-          row(context, Icons.straighten, 'Satuan', 'Pilih satuan pengukuran', () => _pick(context, 'Satuan', [metric, imperial], app.metric ? metric : imperial, (v) => app.update(() => app.metric = v == metric)), badge: app.metric ? metric : imperial),
+        group(tr('Preferensi', 'Preferences'), [
+          row(context, Icons.notifications_none, tr('Notifikasi', 'Notifications'), tr('Atur preferensi notifikasi', 'Set notification preferences'), () => go(context, const NotifSettingsPage())),
+          // Bahasa: langsung berganti tanpa restart dan disimpan di perangkat (AppState.setLang).
+          row(context, Icons.language, tr('Bahasa', 'Language'), tr('Pilih bahasa aplikasi', 'Choose the app language'),
+              () => _pick(context, tr('Bahasa', 'Language'), [kLangId, kLangEn], app.lang, app.setLang), badge: app.lang),
+          row(context, Icons.straighten, tr('Satuan', 'Units'), tr('Pilih satuan pengukuran', 'Choose measurement units'),
+              () => _pick(context, tr('Satuan', 'Units'), [metric, imperial], app.metric ? metric : imperial, (v) => app.update(() => app.metric = v == metric)),
+              badge: app.metric ? metric : imperial),
         ]),
-        group('Bantuan', [
-          row(context, Icons.help_outline, 'Pusat Bantuan', 'FAQ, panduan, dan kontak dukungan', () => go(context, const HelpPage())),
-          row(context, Icons.eco_outlined, 'Tentang AgroLens', 'Versi aplikasi dan informasi lainnya', () => showAboutDialog(context: context, applicationName: 'AgroLens', applicationVersion: 'v1.3.0', applicationLegalese: 'Sistem cerdas pemantauan dan diagnosis kesehatan tanaman padi berbasis IoT, Computer Vision, dan Augmented Reality.\nModel: $activeModelVersion\nKelompok 404 not Found · ITH Parepare'), badge: 'v1.3.0'),
+        group(tr('Bantuan', 'Help'), [
+          row(context, Icons.help_outline, tr('Pusat Bantuan', 'Help Center'), tr('FAQ, panduan, dan kontak dukungan', 'FAQ, guides, and support contacts'), () => go(context, const HelpPage())),
+          row(context, Icons.eco_outlined, tr('Tentang AgroLens', 'About AgroLens'), tr('Versi aplikasi dan informasi lainnya', 'App version and other information'),
+              () => showAboutDialog(
+                  context: context,
+                  applicationName: 'AgroLens',
+                  applicationVersion: 'v1.3.0',
+                  applicationLegalese: tr(
+                      'Sistem cerdas pemantauan dan diagnosis kesehatan tanaman padi berbasis IoT, Computer Vision, dan Augmented Reality.\nModel: $activeModelVersion\nKelompok 404 not Found · ITH Parepare',
+                      'Smart rice plant health monitoring and diagnosis system based on IoT, Computer Vision, and Augmented Reality.\nModel: $activeModelVersion\nTeam 404 not Found · ITH Parepare')),
+              badge: 'v1.3.0'),
         ]),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 24, 16, 110),
@@ -140,7 +152,7 @@ class AccountPage extends StatelessWidget {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
             ),
             icon: const Icon(Icons.logout, color: Color(0xFFD32F2F)),
-            label: const Text('Keluar', style: TextStyle(color: Color(0xFFD32F2F), fontWeight: FontWeight.w800, fontSize: 16)),
+            label: Text(tr('Keluar', 'Sign Out'), style: const TextStyle(color: Color(0xFFD32F2F), fontWeight: FontWeight.w800, fontSize: 16)),
           ),
         ),
       ]),

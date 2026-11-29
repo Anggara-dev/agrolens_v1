@@ -1,9 +1,29 @@
 import 'package:flutter/material.dart';
+import '../l10n.dart';
 import '../state.dart';
 import 'chat.dart';
 import 'common.dart';
 import 'pages.dart';
 import 'scan.dart';
+
+/// Membuka halaman tujuan notifikasi (dari daftar Notifikasi atau dari status bar HP).
+/// [fromSystem]: aksi kosong membuka daftar Notifikasi.
+void openNotifAction(NavigatorState nav, String action, {bool fromSystem = false}) {
+  Route<void> page(Widget w) => MaterialPageRoute(builder: (_) => w);
+  switch (action) {
+    case 'monitor':
+      tabIndex.value = 1;
+      nav.popUntil((r) => r.isFirst);
+    case 'scan':
+      nav.push(page(const ScanPage()));
+    case 'devices':
+      nav.push(page(const DevicesPage()));
+    case 'profile':
+      nav.push(page(const ProfilePage()));
+    default:
+      if (fromSystem) nav.push(page(const NotificationsPage()));
+  }
+}
 
 class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key});
@@ -20,17 +40,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   void _open(NotifItem n) {
     app.update(() => n.read = true);
-    switch (n.action) {
-      case 'monitor':
-        tabIndex.value = 1;
-        Navigator.of(context).popUntil((r) => r.isFirst);
-      case 'scan':
-        go(context, const ScanPage());
-      case 'devices':
-        go(context, const DevicesPage());
-      case 'profile':
-        go(context, const ProfilePage());
-    }
+    openNotifAction(Navigator.of(context), n.action);
   }
 
   Widget _badge(String level) {
@@ -56,6 +66,11 @@ class _NotificationsPageState extends State<NotificationsPage> {
         ),
       );
 
+  List<PopupMenuEntry<String>> _menu() => [
+        PopupMenuItem(value: 'read', child: Text(tr('Tandai dibaca', 'Mark as read'))),
+        PopupMenuItem(value: 'del', child: Text(tr('Hapus', 'Delete'))),
+      ];
+
   Widget _notifRow(NotifItem n) => InkWell(
         onTap: () => _open(n),
         child: Padding(
@@ -75,7 +90,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
               PopupMenuButton<String>(
                 icon: const Icon(Icons.more_horiz, color: Colors.black),
                 onSelected: (v) => app.update(() => v == 'read' ? n.read = true : app.notifs.remove(n)),
-                itemBuilder: (_) => const [PopupMenuItem(value: 'read', child: Text('Tandai dibaca')), PopupMenuItem(value: 'del', child: Text('Hapus'))],
+                itemBuilder: (_) => _menu(),
               ),
               if (!n.read) Container(width: 10, height: 10, margin: const EdgeInsets.only(right: 12), decoration: const BoxDecoration(color: Color(0xFFFFD54F), shape: BoxShape.circle)),
             ]),
@@ -100,7 +115,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
           PopupMenuButton<String>(
             icon: const Icon(Icons.more_horiz, color: Colors.black),
             onSelected: (v) => app.update(() => v == 'read' ? t.unread = false : app.threads.remove(t)),
-            itemBuilder: (_) => const [PopupMenuItem(value: 'read', child: Text('Tandai dibaca')), PopupMenuItem(value: 'del', child: Text('Hapus'))],
+            itemBuilder: (_) => _menu(),
           ),
           if (t.unread) Container(width: 10, height: 10, margin: const EdgeInsets.only(right: 4), decoration: const BoxDecoration(color: Color(0xFFFFD54F), shape: BoxShape.circle)),
         ]),
@@ -126,13 +141,17 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 child: Column(children: [
                   Row(children: [
                     GestureDetector(onTap: () => Navigator.pop(context), child: const Padding(padding: EdgeInsets.only(left: 4, right: 8), child: Icon(Icons.chevron_left, size: 30))),
-                    Expanded(child: Container(padding: const EdgeInsets.all(4), decoration: BoxDecoration(color: const Color(0xFFE1EACD), borderRadius: BorderRadius.circular(32)), child: Row(children: [_tabBtn('Notifikasi', 0, app.unreadNotif), _tabBtn('Chat', 1, app.unreadChat)]))),
+                    Expanded(child: Container(padding: const EdgeInsets.all(4), decoration: BoxDecoration(color: const Color(0xFFE1EACD), borderRadius: BorderRadius.circular(32)), child: Row(children: [_tabBtn(tr('Notifikasi', 'Notifications'), 0, app.unreadNotif), _tabBtn('Chat', 1, app.unreadChat)]))),
                   ]),
                   const SizedBox(height: 6),
                   Expanded(
                     child: tab == 0
-                        ? (app.notifs.isEmpty ? const Center(child: Text('Belum ada notifikasi.', style: TextStyle(color: Colors.white))) : ListView(children: [for (final n in app.notifs) _notifRow(n)]))
-                        : (app.threads.isEmpty ? const Center(child: Text('Belum ada percakapan.', style: TextStyle(color: Colors.white))) : ListView(children: [for (final t in app.threads) _chatRow(t)])),
+                        ? (app.notifs.isEmpty
+                            ? Center(child: Text(tr('Belum ada notifikasi.', 'No notifications yet.'), style: const TextStyle(color: Colors.white)))
+                            : ListView(children: [for (final n in app.notifs) _notifRow(n)]))
+                        : (app.threads.isEmpty
+                            ? Center(child: Text(tr('Belum ada percakapan.', 'No conversations yet.'), style: const TextStyle(color: Colors.white)))
+                            : ListView(children: [for (final t in app.threads) _chatRow(t)])),
                   ),
                 ]),
               ),

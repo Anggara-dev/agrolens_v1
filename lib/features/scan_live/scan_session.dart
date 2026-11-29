@@ -8,6 +8,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../../l10n.dart';
 import '../../ml/detection.dart';
 import '../../ml/model_info.dart';
 import '../../ml/plant_health_model.dart';
@@ -118,7 +119,7 @@ class ScanSession extends ChangeNotifier {
       _worker = w;
       error = null;
     } catch (e) {
-      error = 'Model gagal dimuat: $e';
+      error = tr('Model gagal dimuat: $e', 'Model failed to load: $e');
     }
     _notify();
   }
@@ -136,7 +137,7 @@ class ScanSession extends ChangeNotifier {
       if (!_disposed) _consume(out, frame);
     } catch (e) {
       if (!_disposed) {
-        error = 'Inferensi gagal: $e';
+        error = tr('Inferensi gagal: $e', 'Inference failed: $e');
         _notify();
       }
     } finally {
@@ -209,7 +210,7 @@ class ScanSession extends ChangeNotifier {
       _notify();
     } catch (e) {
       if (!_disposed) {
-        error = 'Gagal menyimpan riwayat: $e';
+        error = tr('Gagal menyimpan riwayat: $e', 'Failed to save history: $e');
         _notify();
       }
     }

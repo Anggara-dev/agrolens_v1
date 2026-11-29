@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:firebase_core/firebase_core.dart';
 
+import 'l10n.dart';
 import 'reset_http_stub.dart' if (dart.library.io) 'reset_http_io.dart';
 
 /// Region Cloud Functions (sama dengan functions/index.js).
@@ -31,18 +32,47 @@ class ResetReply {
     } catch (_) {}
     if (m == null || (m['ok'] is! bool)) {
       // Bukan respons fungsi AgroLens (mis. 404 halaman Google = fungsi belum di-deploy).
-      return const ResetReply(ok: false, error: 'unavailable', message: 'Layanan kode verifikasi belum tersedia.', unavailable: true);
+      return ResetReply(ok: false, error: 'unavailable', message: _unavailable, unavailable: true);
     }
     return ResetReply(
       ok: m['ok'] as bool,
       error: m['error'] as String?,
-      message: (m['message'] as String?) ?? (m['ok'] == true ? 'Berhasil.' : 'Terjadi kesalahan. Coba lagi.'),
+      // Server mengirim pesan Bahasa Indonesia; mode English memakai terjemahan per kode error.
+      message: (isEn ? _enMessage(m['ok'] == true, m['error'] as String?) : null) ??
+          (m['message'] as String?) ??
+          (m['ok'] == true ? tr('Berhasil.', 'Success.') : tr('Terjadi kesalahan. Coba lagi.', 'Something went wrong. Try again.')),
       retryAfter: (m['retryAfter'] as num?)?.toInt(),
       remaining: (m['remaining'] as num?)?.toInt(),
       token: m['token'] as String?,
       unavailable: status >= 500 && m['error'] == 'server',
     );
   }
+}
+
+String get _unavailable => tr('Layanan kode verifikasi belum tersedia.', 'The verification code service is not available yet.');
+
+/// Pesan English untuk kode error fungsi passwordReset (functions/reset_logic.js MESSAGES).
+String? _enMessage(bool ok, String? error) {
+  if (ok) return null; // pesan sukses ditulis oleh layar (kode dikirim / terverifikasi / sandi diubah)
+  return switch (error) {
+    'invalid_email' => 'Invalid email format.',
+    'not_found' => 'Email is not registered.',
+    'google_account' => 'This account is registered with Google. Please sign in with the "Sign in with Google" button.',
+    'cooldown' => 'A new code can be sent after the waiting period ends.',
+    'no_request' => 'No code has been requested for this email. Send a verification code first.',
+    'used' => 'This code has already been used. Request a new code.',
+    'expired' => 'The code has expired. Request a new code.',
+    'too_many' => 'Too many wrong code attempts. Request a new code.',
+    'format' => 'Enter the 6-digit code.',
+    'wrong' => 'Wrong code, try again.',
+    'invalid_token' => 'Invalid recovery session. Start over.',
+    'token_expired' => 'The recovery session has ended. Start over.',
+    'weak_password' => 'The password does not meet the requirements.',
+    'send_failed' => 'The verification code email failed to send. Try again in a moment.',
+    'bad_request' => 'Invalid request.',
+    'server' => 'A server error occurred. Try again.',
+    _ => null,
+  };
 }
 
 class PasswordResetService {
@@ -56,11 +86,12 @@ class PasswordResetService {
       final (status, text) = await postJson(_url, body, timeout);
       return ResetReply.fromHttp(status, text);
     } on TimeoutException {
-      return const ResetReply(ok: false, error: 'network', message: 'Server tidak merespons. Periksa koneksi internet lalu coba lagi.');
+      return ResetReply(
+          ok: false, error: 'network', message: tr('Server tidak merespons. Periksa koneksi internet lalu coba lagi.', 'The server is not responding. Check your internet connection and try again.'));
     } on UnsupportedError {
-      return const ResetReply(ok: false, error: 'unavailable', message: 'Layanan kode verifikasi belum tersedia.', unavailable: true);
+      return ResetReply(ok: false, error: 'unavailable', message: _unavailable, unavailable: true);
     } catch (_) {
-      return const ResetReply(ok: false, error: 'network', message: 'Tidak ada koneksi internet.');
+      return ResetReply(ok: false, error: 'network', message: tr('Tidak ada koneksi internet.', 'No internet connection.'));
     }
   }
 

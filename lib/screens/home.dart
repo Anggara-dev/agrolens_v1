@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n.dart';
 import '../data.dart';
 import '../state.dart';
 import 'chat.dart';
@@ -11,13 +12,15 @@ class HomePage extends StatelessWidget {
 
   String get _greet {
     final h = DateTime.now().hour;
-    return h < 11 ? 'Selamat Pagi' : (h < 15 ? 'Selamat Siang' : (h < 18 ? 'Selamat Sore' : 'Selamat Malam'));
+    return h < 11
+        ? tr('Selamat Pagi', 'Good Morning')
+        : (h < 15 ? tr('Selamat Siang', 'Good Afternoon') : (h < 18 ? tr('Selamat Sore', 'Good Afternoon') : tr('Selamat Malam', 'Good Evening')));
   }
 
   /// "Wajo, Sulawesi Selatan · Sawah Utara" dari lahan aktif.
   String get _landLine {
     final l = app.land;
-    if (l == null) return 'Atur data lahan';
+    if (l == null) return tr('Atur data lahan', 'Set up field data');
     return l.location.isEmpty ? '${l.name} · ${l.areaText}' : l.location;
   }
 
@@ -28,7 +31,7 @@ class HomePage extends StatelessWidget {
     var txt = 'Optimal';
     var bg = kChip, fg = kDark, bar = kGreen;
     if (!on) {
-      txt = 'Tidak aktif';
+      txt = tr('Tidak aktif', 'Inactive');
       bg = const Color(0xFFEEEEEE);
       fg = Colors.black54;
     } else if (!online) {
@@ -36,7 +39,7 @@ class HomePage extends StatelessWidget {
       bg = const Color(0xFFEEEEEE);
       fg = Colors.black54;
     } else if (!sp.ok(v)) {
-      txt = 'Perlu cek';
+      txt = tr('Perlu cek', 'Check');
       bg = const Color(0xFFFFE2A8);
       fg = const Color(0xFF8A5A00);
       bar = const Color(0xFFF2A100);
@@ -64,10 +67,18 @@ class HomePage extends StatelessWidget {
   }
 
   ({String label, Color dot, Color bg, Color fg, String text}) _status(ScanRecord? r) => switch (r?.status) {
-        'gangguan' => (label: 'Perlu Penanganan', dot: const Color(0xFFE5393A), bg: const Color(0xFFFBDADA), fg: const Color(0xFFB02A2A), text: 'Terindikasi gangguan. Segera periksa tanaman.'),
-        'pantau' => (label: 'Perlu Perhatian', dot: const Color(0xFFF2A100), bg: const Color(0xFFFFEFCF), fg: const Color(0xFF8A5A00), text: 'Ada indikasi yang perlu diperiksa lebih lanjut.'),
-        null => (label: 'Belum Ada Data', dot: Colors.grey, bg: const Color(0xFFEEEEEE), fg: Colors.black54, text: 'Lakukan scan pertama untuk melihat kondisi padi.'),
-        _ => (label: 'Kondisi Baik', dot: const Color(0xFF2E7D32), bg: kChip, fg: kDark, text: 'Tidak ada masalah terdeteksi pada pemeriksaan terakhir.'),
+        'gangguan' => (
+            label: tr('Perlu Penanganan', 'Needs Treatment'), dot: const Color(0xFFE5393A), bg: const Color(0xFFFBDADA), fg: const Color(0xFFB02A2A),
+            text: tr('Terindikasi gangguan. Segera periksa tanaman.', 'Problem indicated. Inspect the plants soon.')),
+        'pantau' => (
+            label: tr('Perlu Perhatian', 'Needs Attention'), dot: const Color(0xFFF2A100), bg: const Color(0xFFFFEFCF), fg: const Color(0xFF8A5A00),
+            text: tr('Ada indikasi yang perlu diperiksa lebih lanjut.', 'There are signs that need further inspection.')),
+        null => (
+            label: tr('Belum Ada Data', 'No Data Yet'), dot: Colors.grey, bg: const Color(0xFFEEEEEE), fg: Colors.black54,
+            text: tr('Lakukan scan pertama untuk melihat kondisi padi.', 'Run your first scan to see the rice condition.')),
+        _ => (
+            label: tr('Kondisi Baik', 'Good Condition'), dot: const Color(0xFF2E7D32), bg: kChip, fg: kDark,
+            text: tr('Tidak ada masalah terdeteksi pada pemeriksaan terakhir.', 'No problems detected in the last inspection.')),
       };
 
   @override
@@ -123,8 +134,8 @@ class HomePage extends StatelessWidget {
                             child: FittedBox(
                               fit: BoxFit.scaleDown, alignment: Alignment.centerRight,
                               child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                                Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.access_time, color: Colors.white70), const SizedBox(width: 6), Text(app.sensorFresh ? 'Data Terakhir' : 'Data Belum Diperbarui', style: const TextStyle(color: Colors.white, fontSize: 18))]),
-                                Text(t == null ? 'Belum ada data sensor' : '${fmtTime(t)} | ${fmtDate(t)}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                                Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.access_time, color: Colors.white70), const SizedBox(width: 6), Text(app.sensorFresh ? tr('Data Terakhir', 'Latest Data') : tr('Data Belum Diperbarui', 'Data Not Updated'), style: const TextStyle(color: Colors.white, fontSize: 18))]),
+                                Text(t == null ? tr('Belum ada data sensor', 'No sensor data yet') : '${fmtTime(t)} | ${fmtDate(t)}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
                               ]),
                             ),
                           ),
@@ -147,9 +158,13 @@ class HomePage extends StatelessWidget {
                       Row(children: [
                         const CircleAvatar(radius: 24, backgroundColor: kChip, child: Icon(Icons.eco, color: kDark, size: 26)),
                         const SizedBox(width: 12),
-                        const Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('Ringkasan Kondisi Tanaman', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)))),
+                        Expanded(
+                            child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(tr('Ringkasan Kondisi Tanaman', 'Plant Condition Summary'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)))),
                         const SizedBox(width: 8),
-                        Text('${app.activeDevices} sensor aktif', style: const TextStyle(color: kGreen, fontWeight: FontWeight.w700, fontSize: 12)),
+                        Text(tr('${app.activeDevices} sensor aktif', '${app.activeDevices} sensors active'), style: const TextStyle(color: kGreen, fontWeight: FontWeight.w700, fontSize: 12)),
                       ]),
                       const SizedBox(height: 14),
                       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -169,7 +184,11 @@ class HomePage extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(6, 2, 6, 12),
                     child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                      const Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('Status Kesehatan Padi', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: kDark)))),
+                      Flexible(
+                          child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(tr('Status Kesehatan Padi', 'Rice Health Status'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: kDark)))),
                       const SizedBox(width: 10),
                       GestureDetector(
                         onTap: () => go(context, ChatPage(ctx: app.lastResult)),
@@ -183,7 +202,7 @@ class HomePage extends StatelessWidget {
                     child: Column(children: [
                       Container(width: 100, height: 100, decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF3D7A2A), Color(0xFF16361F)])), child: const Center(child: Text('🌾', style: TextStyle(fontSize: 52)))),
                       const SizedBox(height: 14),
-                      const FittedBox(fit: BoxFit.scaleDown, child: Text('Kondisi Padi', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: kDark))),
+                      FittedBox(fit: BoxFit.scaleDown, child: Text(tr('Kondisi Padi', 'Rice Condition'), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: kDark))),
                       const SizedBox(height: 12),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
@@ -193,7 +212,7 @@ class HomePage extends StatelessWidget {
                       const SizedBox(height: 14),
                       Text(st.text, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54, fontSize: 16)),
                       const SizedBox(height: 16),
-                      const Text('Pemeriksaan terakhir', style: TextStyle(color: kGreen)),
+                      Text(tr('Pemeriksaan terakhir', 'Last inspection'), style: const TextStyle(color: kGreen)),
                       const SizedBox(height: 2),
                       Text(last == null ? '-' : '${fmtDate(last.time)}, ${fmtHm(last.time)}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20, color: kDark)),
                     ]),

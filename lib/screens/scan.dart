@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../l10n.dart';
 import '../data.dart';
 import '../features/ar/ar_channel.dart';
 import '../features/ar/ar_scan_page.dart';
@@ -89,7 +90,9 @@ class _ScanPageState extends State<ScanPage> {
     final i = _ml.info;
     if (_ml.ready && i != null) activeModelVersion = '${i.yolo.version} + ${i.cnn.version} · $kPhmVersion';
     if (!_ml.ready && camError == null) {
-      camError = kIsWeb ? 'Model AI hanya tersedia di Android.' : 'Model AI gagal dimuat, memakai analisis warna (cadangan).';
+      camError = kIsWeb
+          ? tr('Model AI hanya tersedia di Android.', 'The AI model is only available on Android.')
+          : tr('Model AI gagal dimuat, memakai analisis warna (cadangan).', 'The AI model failed to load; using color analysis (fallback).');
     }
   }
 
@@ -111,7 +114,7 @@ class _ScanPageState extends State<ScanPage> {
       }
       setState(() => cam = c); // pratinjau kamera tampil, sementara model mungkin masih dimuat
     } catch (_) {
-      if (mounted) setState(() => camError = 'Kamera tidak tersedia, memakai mode simulasi.');
+      if (mounted) setState(() => camError = tr('Kamera tidak tersedia, memakai mode simulasi.', 'Camera unavailable; using simulation mode.'));
     }
     if (!mounted) return;
     await _awaitModel();
@@ -160,7 +163,7 @@ class _ScanPageState extends State<ScanPage> {
       } catch (_) {}
     }
     // Tanpa aliran frame kamera tidak ada objek yang bisa dideteksi: tidak membuat hasil simulasi/statis.
-    if (mounted) _fail('Kamera tidak tersedia atau tidak dapat mengirim gambar, sehingga deteksi tidak dapat dilakukan.');
+    if (mounted) _fail(tr('Kamera tidak tersedia atau tidak dapat mengirim gambar, sehingga deteksi tidak dapat dilakukan.', 'The camera is unavailable or cannot send images, so detection cannot run.'));
   }
 
   void _cancelTimers() {
@@ -442,7 +445,7 @@ class _ScanPageState extends State<ScanPage> {
 
   void _detail(ScanResult r) => showScanDetail(
         context,
-        title: r.label == 'Healthy' ? 'Padi Sehat' : (kNamaPenyakit[r.label] ?? r.headline),
+        title: r.label == 'Healthy' ? tr('Padi Sehat', 'Healthy Rice') : (kNamaPenyakit[r.label] ?? r.headline),
         status: r.phmStatus ?? 'tidak_pasti',
         conf: r.conf,
         level: r.level,
@@ -501,7 +504,11 @@ class _ScanPageState extends State<ScanPage> {
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
         child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           // Judul mengecil bila ruang sempit (tombol AR + Realtime CV), agar tidak overflow.
-          const Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('Scan Tanaman', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)))),
+          Expanded(
+              child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(tr('Scan Tanaman', 'Plant Scan'), style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)))),
           const SizedBox(width: 8),
           if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) ...[
             GestureDetector(
@@ -531,13 +538,16 @@ class _ScanPageState extends State<ScanPage> {
     final l = live;
     return Column(children: [
       topBar(),
-      const Padding(padding: EdgeInsets.fromLTRB(40, 20, 40, 0), child: Text('Arahkan kamera ke bagian tanaman padi yang ingin diperiksa.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 16, shadows: [Shadow(blurRadius: 6, color: Colors.black54)]))),
+      Padding(
+          padding: const EdgeInsets.fromLTRB(40, 20, 40, 0),
+          child: Text(tr('Arahkan kamera ke bagian tanaman padi yang ingin diperiksa.', 'Point the camera at the part of the rice plant you want to check.'),
+              textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 16, shadows: [Shadow(blurRadius: 6, color: Colors.black54)]))),
       if (camError != null) Padding(padding: const EdgeInsets.only(top: 10), child: pill(camError!, bg: Colors.black54, fg: Colors.white)),
-      if (!camChecked && camError == null && !kIsWeb) Padding(padding: const EdgeInsets.only(top: 10), child: pill('Menyiapkan model AI dan kamera…', bg: Colors.black54, fg: Colors.white)),
+      if (!camChecked && camError == null && !kIsWeb) Padding(padding: const EdgeInsets.only(top: 10), child: pill(tr('Menyiapkan model AI dan kamera…', 'Preparing the AI model and camera…'), bg: Colors.black54, fg: Colors.white)),
       if (_attempt != null)
         Padding(
           padding: const EdgeInsets.only(top: 10),
-          child: pill('Batas deteksi ${_mmss(_attempt!.remaining(DateTime.now()))}', bg: Colors.black54, fg: Colors.white),
+          child: pill(tr('Batas deteksi ${_mmss(_attempt!.remaining(DateTime.now()))}', 'Detection limit ${_mmss(_attempt!.remaining(DateTime.now()))}'), bg: Colors.black54, fg: Colors.white),
         ),
       Expanded(
         child: Center(
@@ -556,7 +566,12 @@ class _ScanPageState extends State<ScanPage> {
       if (frames == 0) const SizedBox(height: 104) else Container(
         margin: const EdgeInsets.fromLTRB(10, 0, 10, 104), padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(30)),
-        child: Column(children: [s(0, 'Kamera smartphone aktif'), s(1, 'Deteksi tanaman padi'), s(2, 'Analisis malai & daun'), s(3, 'Membuat AR overlay')]),
+        child: Column(children: [
+          s(0, tr('Kamera smartphone aktif', 'Smartphone camera active')),
+          s(1, tr('Deteksi tanaman padi', 'Detecting rice plants')),
+          s(2, tr('Analisis malai & daun', 'Analyzing panicles & leaves')),
+          s(3, tr('Membuat AR overlay', 'Building the AR overlay')),
+        ]),
       ),
     ]);
   }
@@ -573,10 +588,10 @@ class _ScanPageState extends State<ScanPage> {
             borderRadius: BorderRadius.circular(20),
             boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 12, offset: Offset(0, 4))],
           ),
-          child: const Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.warning_amber_rounded, color: Color(0xFFF2A100), size: 28),
-            SizedBox(width: 10),
-            Flexible(child: Text('Arahkan kamera ke arah padi', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF1F2E1F)))),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.warning_amber_rounded, color: Color(0xFFF2A100), size: 28),
+            const SizedBox(width: 10),
+            Flexible(child: Text(tr('Arahkan kamera ke arah padi', 'Point the camera at rice'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF1F2E1F)))),
           ]),
         ),
       );
@@ -586,10 +601,10 @@ class _ScanPageState extends State<ScanPage> {
         Container(
           width: 108, height: 108, alignment: Alignment.center,
           decoration: BoxDecoration(color: kLime.withOpacity(.92), shape: BoxShape.circle),
-          child: const Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('🌾', style: TextStyle(fontSize: 28)),
-            SizedBox(height: 4),
-            Text('MENGANALISIS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('🌾', style: TextStyle(fontSize: 28)),
+            const SizedBox(height: 4),
+            Text(tr('MENGANALISIS', 'ANALYZING'), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
           ]),
         ),
         if (_hint(l) != null) ...[
@@ -604,9 +619,9 @@ class _ScanPageState extends State<ScanPage> {
 
   /// Arahan singkat dari hasil frame terakhir agar objek lebih cepat tervalidasi.
   String? _hint(ScanResult? l) {
-    if (l == null) return 'Tanaman padi belum terlihat';
-    if (l.phmStatus == 'tidak_pasti') return 'Dekatkan kamera ke daun';
-    if (l.detections.isNotEmpty) return 'Daun padi terdeteksi · tahan kamera';
+    if (l == null) return tr('Tanaman padi belum terlihat', 'No rice plant visible yet');
+    if (l.phmStatus == 'tidak_pasti') return tr('Dekatkan kamera ke daun', 'Move the camera closer to the leaves');
+    if (l.detections.isNotEmpty) return tr('Daun padi terdeteksi · tahan kamera', 'Rice leaves detected · hold the camera');
     return null;
   }
 
@@ -623,20 +638,23 @@ class _ScanPageState extends State<ScanPage> {
       const Spacer(),
       cardBox(
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Row(children: [
-            CircleAvatar(backgroundColor: Color(0xFFFBDADA), child: Icon(Icons.search_off, color: Color(0xFFB02A2A))),
-            SizedBox(width: 12),
-            Expanded(child: Text('Deteksi belum berhasil', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
+          Row(children: [
+            const CircleAvatar(backgroundColor: Color(0xFFFBDADA), child: Icon(Icons.search_off, color: Color(0xFFB02A2A))),
+            const SizedBox(width: 12),
+            Expanded(child: Text(tr('Deteksi belum berhasil', 'Detection not successful yet'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
           ]),
           const SizedBox(height: 10),
           Text(_failReason ?? '', style: const TextStyle(fontSize: 14)),
           if (a != null && a.timedOut) ...[
             const SizedBox(height: 6),
-            Text('Batas waktu ${a.limit.inSeconds} detik tercapai · ${a.frames} frame dianalisis. Hasil tidak disimpan ke Riwayat.',
+            Text(
+                tr('Batas waktu ${a.limit.inSeconds} detik tercapai · ${a.frames} frame dianalisis. Hasil tidak disimpan ke Riwayat.',
+                    'Time limit of ${a.limit.inSeconds} seconds reached · ${a.frames} frames analyzed. The result was not saved to History.'),
                 style: const TextStyle(fontSize: 12, color: Colors.black54)),
           ],
           const SizedBox(height: 10),
-          const Text('Dekatkan kamera ke daun padi, pastikan cahaya cukup, dan tahan kamera tetap stabil.', style: TextStyle(fontSize: 13)),
+          Text(tr('Dekatkan kamera ke daun padi, pastikan cahaya cukup, dan tahan kamera tetap stabil.', 'Bring the camera close to the rice leaves, make sure there is enough light, and hold the camera steady.'),
+              style: const TextStyle(fontSize: 13)),
           const SizedBox(height: 14),
           SizedBox(
             width: double.infinity,
@@ -644,7 +662,7 @@ class _ScanPageState extends State<ScanPage> {
               onPressed: _retry,
               style: FilledButton.styleFrom(backgroundColor: const Color(0xFF16210F), padding: const EdgeInsets.symmetric(vertical: 16)),
               icon: const Icon(Icons.refresh),
-              label: const Text('Pindai ulang', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              label: Text(tr('Pindai ulang', 'Rescan'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
             ),
           ),
         ]),
@@ -665,18 +683,24 @@ class _ScanPageState extends State<ScanPage> {
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
         child: Row(children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Padi · Oryza sativa', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
-            Text('Fase ${r.phase.toLowerCase()} · ±${app.daysSincePlanting} HST · sawah 2 ha', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 12)),
+            Text(tr('Padi · Oryza sativa', 'Rice · Oryza sativa'), style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+            Text(
+                tr('Fase ${r.phase.toLowerCase()} · ±${app.daysSincePlanting} HST · ${app.land == null ? 'sawah 2 ha' : 'sawah ${app.land!.areaText}'}',
+                    '${r.phase} phase · ±${app.daysSincePlanting} DAP · ${app.land == null ? '2 ha field' : '${app.land!.areaText} field'}'), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 12)),
           ])),
           const SizedBox(width: 10),
           GestureDetector(
             onTap: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const DonePage())),
-            child: Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24)), child: const Row(mainAxisSize: MainAxisSize.min, children: [CircleAvatar(radius: 6, backgroundColor: Color(0xFF2E7D32)), SizedBox(width: 8), Text('Selesai', style: TextStyle(fontWeight: FontWeight.w800))])),
+            child: Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24)), child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const CircleAvatar(radius: 6, backgroundColor: Color(0xFF2E7D32)),
+                  const SizedBox(width: 8),
+                  Text(tr('Selesai', 'Done'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                ])),
           ),
         ]),
       ),
       const SizedBox(height: 10),
-      label('Malai ${ripe ? "masak" : "belum masak"} · ${r.maturity}%'),
+      label(tr('Malai ${ripe ? "masak" : "belum masak"} · ${r.maturity}%', 'Panicle ${ripe ? "ripe" : "not ripe"} · ${r.maturity}%')),
       Container(width: 2, height: 10, color: Colors.white),
       Expanded(
         child: LayoutBuilder(builder: (_, c) {
@@ -696,14 +720,14 @@ class _ScanPageState extends State<ScanPage> {
                   width: 110, padding: const EdgeInsets.symmetric(vertical: 16),
                   decoration: BoxDecoration(color: kLime, borderRadius: BorderRadius.circular(30)),
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    stat(const Icon(Icons.favorite_border), 'KESEHATAN', Text('${r.health}%', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900))),
+                    stat(const Icon(Icons.favorite_border), tr('KESEHATAN', 'HEALTH'), Text('${r.health}%', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900))),
                     const SizedBox(height: 12),
-                    stat(const Text('🌾', style: TextStyle(fontSize: 22)), 'KEMATANGAN', Text('${r.maturity}%', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900))),
+                    stat(const Text('🌾', style: TextStyle(fontSize: 22)), tr('KEMATANGAN', 'MATURITY'), Text('${r.maturity}%', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900))),
                     const SizedBox(height: 12),
                     if (r.phmStatus == null)
-                      stat(const Text('🐛', style: TextStyle(fontSize: 22)), 'HAMA', Text(r.pest ? 'ADA' : 'TIDAK\nADA', textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, height: 1.05)))
+                      stat(const Text('🐛', style: TextStyle(fontSize: 22)), tr('HAMA', 'PESTS'), Text(r.pest ? tr('ADA', 'YES') : tr('TIDAK\nADA', 'NONE'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, height: 1.05)))
                     else
-                      stat(const Text('🦠', style: TextStyle(fontSize: 22)), 'PENYAKIT', Text(kNamaPendek[r.label] ?? 'TIDAK\nADA', textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, height: 1.05))),
+                      stat(const Text('🦠', style: TextStyle(fontSize: 22)), tr('PENYAKIT', 'DISEASE'), Text(kNamaPendek[r.label] ?? tr('TIDAK\nADA', 'NONE'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, height: 1.05))),
                   ]),
                 ),
               ),
@@ -712,8 +736,8 @@ class _ScanPageState extends State<ScanPage> {
                 right: w * .02,
                 bottom: 0,
                 child: label(r.phmStatus == null
-                    ? (ripe ? 'Daun bendera mulai mengering' : 'Daun masih hijau')
-                    : '${r.detections.length} area terdeteksi · ${kNamaPenyakit[r.label] ?? '-'}')),
+                    ? (ripe ? tr('Daun bendera mulai mengering', 'Flag leaf starting to dry') : tr('Daun masih hijau', 'Leaves still green'))
+                    : tr('${r.detections.length} area terdeteksi · ${kNamaPenyakit[r.label] ?? '-'}', '${r.detections.length} areas detected · ${kNamaPenyakit[r.label] ?? '-'}'))),
           ]);
         }),
       ),
@@ -724,13 +748,15 @@ class _ScanPageState extends State<ScanPage> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 6, children: [
                 Text(r.headline, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
-                pill(r.level == null ? r.harvest : 'Keyakinan ${r.level}', bg: kLime, fg: Colors.black, size: 13),
+                pill(r.level == null ? r.harvest : tr('Keyakinan ${levelName(r.level)}', '${levelName(r.level)} confidence'), bg: kLime, fg: Colors.black, size: 13),
               ]),
               const SizedBox(height: 6),
               Text(r.note, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.black54, fontSize: 14)),
               if (_attempt?.detectionTime != null) ...[
                 const SizedBox(height: 4),
-                Text('Objek padi tervalidasi dalam ${(_attempt!.detectionTime!.inMilliseconds / 1000).toStringAsFixed(1).replaceAll('.', ',')} detik (batas ${_attempt!.limit.inSeconds} detik)',
+                Text(
+                    tr('Objek padi tervalidasi dalam ${decStr(_attempt!.detectionTime!.inMilliseconds / 1000)} detik (batas ${_attempt!.limit.inSeconds} detik)',
+                        'Rice object validated in ${decStr(_attempt!.detectionTime!.inMilliseconds / 1000)} s (limit ${_attempt!.limit.inSeconds} s)'),
                     style: const TextStyle(color: kGreen, fontSize: 12, fontWeight: FontWeight.w700)),
               ],
               if (r.check case final c?) ...[
@@ -741,13 +767,13 @@ class _ScanPageState extends State<ScanPage> {
                 if (c.others.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
-                    child: Text('Kemungkinan lain: ${othersText(c)}',
+                    child: Text('${tr('Kemungkinan lain', 'Other possibilities')}: ${othersText(c)}',
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.black54)),
                   ),
               ],
               if (r.advice != null && r.advice!.isNotEmpty) ...[
                 const SizedBox(height: 6),
-                Text('Saran: ${_advice.isNotEmpty ? _advice.first : r.advice}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+                Text('${tr('Saran', 'Advice')}: ${_advice.isNotEmpty ? _advice.first : r.advice}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
                 if (r.phmStatus != null)
                   Align(
                     alignment: Alignment.centerLeft,
@@ -755,15 +781,15 @@ class _ScanPageState extends State<ScanPage> {
                       onPressed: () => _detail(r),
                       style: TextButton.styleFrom(padding: EdgeInsets.zero, foregroundColor: kGreen),
                       icon: const Icon(Icons.fact_check_outlined, size: 18),
-                      label: const Text('Lihat validasi sensor & semua saran', style: TextStyle(fontWeight: FontWeight.w800)),
+                      label: Text(tr('Lihat validasi sensor & semua saran', 'View sensor validation & all advice'), style: const TextStyle(fontWeight: FontWeight.w800)),
                     ),
                   ),
-                const Text('Tersimpan otomatis ke Riwayat', style: TextStyle(color: kGreen, fontSize: 12, fontWeight: FontWeight.w700)),
+                Text(tr('Tersimpan otomatis ke Riwayat', 'Automatically saved to History'), style: const TextStyle(color: kGreen, fontSize: 12, fontWeight: FontWeight.w700)),
               ],
               const SizedBox(height: 12),
               Center(child: FilledButton(onPressed: () => _ask(r), style: FilledButton.styleFrom(backgroundColor: const Color(0xFF16210F), padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 16)), child: const Text('✨ Ask AgroLens', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)))),
               const SizedBox(height: 8),
-              Text('Informasi pendukung, bukan pengganti pemeriksaan ahli · AR hanya visualisasi · $modelVersion', textAlign: TextAlign.center, style: const TextStyle(color: Colors.black38, fontSize: 10.5)),
+              Text(tr('Informasi pendukung, bukan pengganti pemeriksaan ahli · AR hanya visualisasi · $modelVersion', 'Supporting information, not a substitute for expert examination · AR is visualization only · $modelVersion'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.black38, fontSize: 10.5)),
             ]),
           ),
           margin: const EdgeInsets.fromLTRB(12, 8, 12, 100),

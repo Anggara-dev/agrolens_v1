@@ -86,7 +86,7 @@ namespace AgroLens.AR
             _sheet.AskPressed += r =>
             {
                 Send("ask", r?.id);
-                if (Demo) _hud.Toast("Ask AgroLens dibuka di aplikasi Flutter");
+                if (Demo) _hud.Toast(Loc.T("Tanya AgroLens dibuka di aplikasi Flutter", "Ask AgroLens opens in the Flutter app"));
             };
             _sheet.Closed += () => { if (streamer != null) streamer.Streaming = true; };
 
@@ -258,7 +258,7 @@ namespace AgroLens.AR
             if (label != null)
             {
                 label.Apply(r);
-                info = "Label diperbarui";
+                info = Loc.T("Label diperbarui", "Label updated");
             }
             else
             {
@@ -285,14 +285,14 @@ namespace AgroLens.AR
                     _labels.RemoveAt(0);
                 }
                 var d = Vector3.Distance(cam.position, pos);
-                info = $"Label ditempel ({MethodText(method)}, ±{Theme.Num(d, 2)} m)";
+                info = $"{Loc.T("Label ditempel", "Label placed")} ({MethodText(method)}, ±{Theme.Num(d, 2)} m)";
                 _bridge?.Send(new OutMsg { type = "placed", id = r.id, method = method, distance = d });
             }
             if (method != "instant") _lastDepth = Mathf.Clamp(Vector3.Dot(pos - cam.position, cam.forward), 0.15f, 3f);
 
-            var title = !string.IsNullOrEmpty(r.title) ? r.title : Theme.NameOf(r.label);
+            var title = PlantLabel.TitleOf(r);
             _hud.MarkPlaced(r.check != null && !string.IsNullOrEmpty(r.check.h) ? $"{title} · {r.check.h}" : title);
-            _hud.Toast(info + (r.saved ? " · tersimpan ke Riwayat" : ""));
+            _hud.Toast(info + (r.saved ? Loc.T(" · tersimpan ke Riwayat", " · saved to History") : ""));
             _hud.SetLabelCount(_labels.Count);
         }
 
@@ -403,10 +403,10 @@ namespace AgroLens.AR
 
         static string MethodText(string m) => m switch
         {
-            "plane" => "permukaan",
-            "depth" => "kedalaman",
-            "point" => "titik fitur",
-            _ => "perkiraan jarak",
+            "plane" => Loc.T("permukaan", "surface"),
+            "depth" => Loc.T("kedalaman", "depth"),
+            "point" => Loc.T("titik fitur", "feature point"),
+            _ => Loc.T("perkiraan jarak", "estimated distance"),
         };
 
         /// <summary>
@@ -445,7 +445,7 @@ namespace AgroLens.AR
             _pending.Clear();
             _hud.ResetAnalysis();
             _hud.SetLabelCount(0);
-            _hud.Toast("Label dibersihkan");
+            _hud.Toast(Loc.T("Label dibersihkan", "Labels cleared"));
             Send("clear");
         }
 
@@ -513,23 +513,23 @@ namespace AgroLens.AR
             bool ok;
             if (Demo && ARSession.state <= ARSessionState.Ready)
             {
-                (text, ok) = ("Mode demo", true);
+                (text, ok) = (Loc.T("Mode demo", "Demo mode"), true);
             }
             else
             {
                 (text, ok) = ARSession.state switch
                 {
-                    ARSessionState.SessionTracking => ("AR siap", true),
+                    ARSessionState.SessionTracking => (Loc.T("AR siap", "AR ready"), true),
                     ARSessionState.SessionInitializing => (ARSession.notTrackingReason switch
                     {
-                        NotTrackingReason.InsufficientLight => "Kurang cahaya",
-                        NotTrackingReason.ExcessiveMotion => "Gerakan terlalu cepat",
-                        NotTrackingReason.InsufficientFeatures => "Arahkan ke area bertekstur",
-                        _ => "Gerakkan HP perlahan",
+                        NotTrackingReason.InsufficientLight => Loc.T("Kurang cahaya", "Too dark"),
+                        NotTrackingReason.ExcessiveMotion => Loc.T("Gerakan terlalu cepat", "Moving too fast"),
+                        NotTrackingReason.InsufficientFeatures => Loc.T("Arahkan ke area bertekstur", "Aim at a textured area"),
+                        _ => Loc.T("Gerakkan HP perlahan", "Move the phone slowly"),
                     }, false),
-                    ARSessionState.Unsupported => ("ARCore tidak didukung", false),
-                    ARSessionState.NeedsInstall or ARSessionState.Installing => ("Memasang ARCore…", false),
-                    _ => ("Menyiapkan AR…", false),
+                    ARSessionState.Unsupported => (Loc.T("ARCore tidak didukung", "ARCore not supported"), false),
+                    ARSessionState.NeedsInstall or ARSessionState.Installing => (Loc.T("Memasang ARCore…", "Installing ARCore…"), false),
+                    _ => (Loc.T("Menyiapkan AR…", "Preparing AR…"), false),
                 };
             }
             if (text == _lastTracking) return;

@@ -67,7 +67,36 @@ namespace AgroLens.AR
         float _toastUntil;
         TextMeshProUGUI _countText;
 
-        static readonly string[] StepNames = { "Deteksi tanaman", "Klasifikasi penyakit", "Validasi sensor IoT", "Tempel label AR" };
+        static readonly (string id, string en)[] StepNames =
+        {
+            ("Deteksi tanaman", "Detect plant"), ("Klasifikasi penyakit", "Classify disease"),
+            ("Validasi sensor IoT", "IoT sensor check"), ("Tempel label AR", "Place AR label"),
+        };
+
+        // teks tetap yang ditulis ulang saat bahasa berganti (Loc.Changed)
+        readonly List<(TextMeshProUGUI t, string id, string en)> _texts = new List<(TextMeshProUGUI, string, string)>();
+        SensorMsg _lastSensor;
+        int _lastCount;
+
+        TextMeshProUGUI Tr(TextMeshProUGUI t, string id, string en)
+        {
+            _texts.Add((t, id, en));
+            t.text = Loc.T(id, en);
+            return t;
+        }
+
+        string DefaultHint => Loc.T("Arahkan kamera ke daun padi", "Point the camera at rice leaves");
+
+        void Relabel()
+        {
+            if (Canvas == null) return;
+            foreach (var (t, id, en) in _texts) t.text = Loc.T(id, en);
+            SetSensor(_lastSensor);
+            SetLabelCount(_lastCount);
+            if (_stage == "idle") _hint.text = DefaultHint;
+        }
+
+        void OnDestroy() => Loc.Changed -= Relabel;
 
         class BoxView
         {
@@ -127,13 +156,16 @@ namespace AgroLens.AR
 
             _demoChip = Ui.Panel(Root, "DemoChip", new Color(1f, 0.85f, 0.2f, 0.95f), 10).gameObject;
             ((RectTransform)_demoChip.transform).Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -140), new Vector2(150, 22));
-            var demoText = Ui.Text(_demoChip.transform, "Text", "MODE DEMO · tanpa Flutter", 10, Theme.Ink, FontStyles.Bold, TextAlignmentOptions.Center);
+            var demoText = Tr(Ui.Text(_demoChip.transform, "Text", "", 10, Theme.Ink, FontStyles.Bold, TextAlignmentOptions.Center),
+                "MODE DEMO · tanpa Flutter", "DEMO MODE · no Flutter");
             demoText.rectTransform.Fill();
             _demoChip.SetActive(demo);
 
-            SetTracking(false, "Menyiapkan AR…");
+            SetTracking(false, Loc.T("Menyiapkan AR…", "Preparing AR…"));
             SetSensor(null);
             SetLabelCount(0);
+            Loc.Changed -= Relabel;
+            Loc.Changed += Relabel;
             _panelGroup.alpha = 0;
             _toastGroup.alpha = 0;
         }
@@ -175,7 +207,7 @@ namespace AgroLens.AR
             _iotText.characterSpacing = 6;
             _iotText.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 0.5f), new Vector2(26, -15), new Vector2(300, 14));
 
-            string[] names = { "Suhu", "Udara", "Tanah", "pH" };
+            (string id, string en)[] names = { ("Suhu", "Temp"), ("Udara", "Air"), ("Tanah", "Soil"), ("pH", "pH") };
             _sensorVals = new TextMeshProUGUI[4];
             for (var i = 0; i < 4; i++)
             {
@@ -188,7 +220,7 @@ namespace AgroLens.AR
                 var v = Ui.Text(cell, "Value", "–", 16, Color.white, FontStyles.Bold, TextAlignmentOptions.Left);
                 v.rectTransform.Fill(14, 0, 2, 16);
                 v.enableWordWrapping = false;
-                var n = Ui.Text(cell, "Name", names[i], 10, Theme.Muted, FontStyles.Normal, TextAlignmentOptions.Left);
+                var n = Tr(Ui.Text(cell, "Name", "", 10, Theme.Muted, FontStyles.Normal, TextAlignmentOptions.Left), names[i].id, names[i].en);
                 n.rectTransform.Fill(14, 22, 2, 2);
                 _sensorVals[i] = v;
                 if (i > 0)
@@ -231,7 +263,7 @@ namespace AgroLens.AR
             var dot = Ui.Image(_reticle, "Center", Sprites.Circle, new Color(1, 1, 1, 0.9f));
             dot.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(6, 6));
 
-            _hint = Ui.Text(_reticle, "Hint", "Arahkan kamera ke daun padi", 13, Color.white, FontStyles.Bold, TextAlignmentOptions.Center);
+            _hint = Ui.Text(_reticle, "Hint", DefaultHint, 13, Color.white, FontStyles.Bold, TextAlignmentOptions.Center);
             _hint.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 1), new Vector2(0, -16), new Vector2(320, 22));
         }
 
@@ -273,7 +305,7 @@ namespace AgroLens.AR
                 halo.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -8), new Vector2(18, 18));
                 var dot = Ui.Image(cell, "Dot", Sprites.Circle, Color.white);
                 dot.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -8), new Vector2(9, 9));
-                var t = Ui.Text(cell, "Text", StepNames[i], 9.5f, Theme.Muted, FontStyles.Normal, TextAlignmentOptions.Top);
+                var t = Tr(Ui.Text(cell, "Text", "", 9.5f, Theme.Muted, FontStyles.Normal, TextAlignmentOptions.Top), StepNames[i].id, StepNames[i].en);
                 t.rectTransform.Fill(2, 18, 2, 0);
                 _steps[i] = new StepView { dot = dot, halo = halo, text = t };
                 if (i < StepNames.Length - 1)
@@ -300,9 +332,11 @@ namespace AgroLens.AR
         void BuildBottomBar()
         {
             var bar = Ui.Node("BottomBar", Root).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 26), new Vector2(358, 48));
-            var clear = Ui.Button(bar, "Clear", "Bersihkan", Theme.Glass, Color.white, 24, 13, () => ClearPressed?.Invoke());
+            var clear = Ui.Button(bar, "Clear", "", Theme.Glass, Color.white, 24, 13, () => ClearPressed?.Invoke());
+            Tr(clear.GetComponentInChildren<TextMeshProUGUI>(), "Bersihkan", "Clear");
             ((RectTransform)clear.transform).Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), Vector2.zero, new Vector2(112, 46));
-            var to2d = Ui.Button(bar, "Scan2D", "Scan 2D", Color.white, Theme.Ink, 24, 13, () => Scan2dPressed?.Invoke());
+            var to2d = Ui.Button(bar, "Scan2D", "", Color.white, Theme.Ink, 24, 13, () => Scan2dPressed?.Invoke());
+            Tr(to2d.GetComponentInChildren<TextMeshProUGUI>(), "Scan 2D", "2D Scan");
             ((RectTransform)to2d.transform).Place(new Vector2(1, 0.5f), new Vector2(1, 0.5f), Vector2.zero, new Vector2(112, 46));
 
             var count = Ui.Panel(bar, "Count", new Color(Theme.Lime.r, Theme.Lime.g, Theme.Lime.b, 0.22f), 18);
@@ -310,8 +344,8 @@ namespace AgroLens.AR
             _countText = Ui.Text(count.transform, "Text", "", 12, Color.white, FontStyles.Bold, TextAlignmentOptions.Center);
             _countText.rectTransform.Fill();
 
-            var note = Ui.Text(Root, "Disclaimer", "AR hanya visualisasi · diagnosis dari Computer Vision", 9.5f, new Color(1, 1, 1, 0.55f),
-                FontStyles.Normal, TextAlignmentOptions.Center);
+            var note = Tr(Ui.Text(Root, "Disclaimer", "", 9.5f, new Color(1, 1, 1, 0.55f), FontStyles.Normal, TextAlignmentOptions.Center),
+                "AR hanya visualisasi · diagnosis dari Computer Vision", "AR is visualization only · diagnosis from Computer Vision");
             note.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 6), new Vector2(358, 14));
         }
 
@@ -347,6 +381,7 @@ namespace AgroLens.AR
 
         public void SetSensor(SensorMsg s)
         {
+            _lastSensor = s;
             string F(float v, string unit, int d = 1) => SensorMsg.Has(v) ? Theme.Num(v, d) + unit : "–";
             _sensorVals[0].text = s == null ? "–" : F(s.temp, "°C");
             _sensorVals[1].text = s == null ? "–" : F(s.hum, "%", 0);
@@ -354,11 +389,16 @@ namespace AgroLens.AR
             _sensorVals[3].text = s == null ? "–" : F(s.ph, "");
             var live = s != null && s.live;
             _iotDot.color = s == null ? new Color(1, 1, 1, 0.35f) : live ? Theme.Lime : Theme.Hex("#FFB74D");
-            _iotText.text = s == null ? "SENSOR IoT · MENUNGGU DATA" :
-                live ? "SENSOR IoT · LIVE" : "SENSOR IoT · DATA TERAKHIR" + (string.IsNullOrEmpty(s.time) ? "" : " " + s.time);
+            _iotText.text = s == null ? Loc.T("SENSOR IoT · MENUNGGU DATA", "IoT SENSOR · WAITING FOR DATA") :
+                live ? Loc.T("SENSOR IoT · LIVE", "IoT SENSOR · LIVE") :
+                Loc.T("SENSOR IoT · DATA TERAKHIR", "IoT SENSOR · LAST DATA") + (string.IsNullOrEmpty(s.time) ? "" : " " + s.time);
         }
 
-        public void SetLabelCount(int n) => _countText.text = n == 0 ? "Belum ada label" : n + " label AR";
+        public void SetLabelCount(int n)
+        {
+            _lastCount = n;
+            _countText.text = n == 0 ? Loc.T("Belum ada label", "No labels yet") : n + Loc.T(" label AR", n == 1 ? " AR label" : " AR labels");
+        }
 
         public void Toast(string text, float seconds = 2.4f)
         {
@@ -384,10 +424,10 @@ namespace AgroLens.AR
             if (_stage != "idle") _panelHoldUntil = Time.unscaledTime + 0.8f;
             _panelText.text = !string.IsNullOrEmpty(r.hint) ? r.hint : _stage switch
             {
-                "detect" => "Mendeteksi tanaman…",
-                "classify" => "Mengenali gejala penyakit…",
-                "validate" => "Memastikan hasil stabil…",
-                _ => "Arahkan kamera ke daun padi",
+                "detect" => Loc.T("Mendeteksi tanaman…", "Detecting the plant…"),
+                "classify" => Loc.T("Mengenali gejala penyakit…", "Recognizing disease symptoms…"),
+                "validate" => Loc.T("Memastikan hasil stabil…", "Making sure the result is stable…"),
+                _ => DefaultHint,
             };
             if (!string.IsNullOrEmpty(r.hint)) _hint.text = r.hint;
             UpdateBoxes(screenBoxes);
@@ -526,7 +566,7 @@ namespace AgroLens.AR
             _progressShown = Mathf.MoveTowards(_progressShown, _progress, dt * 1.6f);
             _ring.fillAmount = _progressShown;
             _ringPct.text = Mathf.RoundToInt(_progressShown * 100) + "%";
-            _panelTitle.text = _stage == "placed" ? "HASIL TERVALIDASI" : "MENGANALISIS";
+            _panelTitle.text = _stage == "placed" ? Loc.T("HASIL TERVALIDASI", "VALIDATED RESULT") : Loc.T("MENGANALISIS", "ANALYZING");
             var active = _stage switch { "detect" => 0, "classify" => 1, "validate" => 2, "placed" => 4, _ => -1 };
             for (var i = 0; i < _steps.Length; i++)
             {

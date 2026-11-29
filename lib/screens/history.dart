@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import '../l10n.dart';
 import '../data.dart';
 import '../features/scan_live/app_bridge.dart';
 import '../features/scan_live/detection_painter.dart';
 import '../features/scan_live/scan_detail_sheet.dart';
-import '../ml/plant_health_model.dart' show PlantHealthConfig;
+import '../ml/plant_health_model.dart' show PlantHealthConfig, kNamaPenyakit;
 import '../state.dart';
 import 'common.dart';
 import 'scan.dart';
@@ -25,10 +26,19 @@ Widget? scanImageOf(ScanRecord r) {
 String adviceFor(ScanRecord r) =>
     r.advice ??
     (switch (r.status) {
-      'gangguan' => 'Terindikasi gangguan. Periksa batang dan daun, lakukan pengendalian hama terpadu, dan scan ulang dalam 2–3 hari.',
-      'pantau' => 'Ada tanda ringan. Pantau kondisi dan scan ulang besok.',
-      _ => 'Kondisi baik. Lanjutkan perlakuan dan periksa ulang besok.',
+      'gangguan' => tr('Terindikasi gangguan. Periksa batang dan daun, lakukan pengendalian hama terpadu, dan scan ulang dalam 2–3 hari.',
+          'Problem indicated. Check stems and leaves, apply integrated pest management, and rescan in 2–3 days.'),
+      'pantau' => tr('Ada tanda ringan. Pantau kondisi dan scan ulang besok.', 'Mild signs. Monitor the condition and rescan tomorrow.'),
+      _ => tr('Kondisi baik. Lanjutkan perlakuan dan periksa ulang besok.', 'Good condition. Continue the current care and check again tomorrow.'),
     });
+
+/// Judul rekaman Riwayat. Hasil model (ada label kelas) dinamai ulang sesuai bahasa aktif, jadi
+/// rekaman lama pun ikut berganti; rekaman tanpa label memakai judul yang tersimpan.
+String recordTitle(ScanRecord r) {
+  final l = r.label;
+  if (l == null || !kNamaPenyakit.containsKey(l)) return r.title;
+  return l == 'Healthy' ? tr('Padi Sehat', 'Healthy Rice') : kNamaPenyakit[l]!;
+}
 
 class RecordTile extends StatelessWidget {
   final ScanRecord r;
@@ -44,8 +54,8 @@ class RecordTile extends StatelessWidget {
           Container(width: 48, height: 48, decoration: BoxDecoration(color: kChip, borderRadius: BorderRadius.circular(14)), child: Icon(r.pest ? Icons.bug_report : Icons.eco, color: kGreen)),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(r.title, style: const TextStyle(fontWeight: FontWeight.w600)),
-            Text('${fmtDate(r.time)} • Skor ${r.score}%${r.fromAr ? ' • Scan AR' : ''}', style: const TextStyle(color: Colors.black54, fontSize: 12)),
+            Text(recordTitle(r), style: const TextStyle(fontWeight: FontWeight.w600)),
+            Text('${fmtDate(r.time)} • ${tr('Skor', 'Score')} ${r.score}%${r.fromAr ? ' • Scan AR' : ''}', style: const TextStyle(color: Colors.black54, fontSize: 12)),
           ])),
           pill(st.label, bg: st.bg, fg: st.fg, size: 11),
         ]),
@@ -77,8 +87,8 @@ class RecordCard extends StatelessWidget {
         ),
         const SizedBox(width: 14),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(r.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-          Text('🕒 ${fmtTime(r.time)} · Skor ${r.score}%${r.fromAr ? ' · Scan AR' : ''}', style: const TextStyle(color: Colors.black54, fontSize: 12)),
+          Text(recordTitle(r), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          Text('🕒 ${fmtTime(r.time)} · ${tr('Skor', 'Score')} ${r.score}%${r.fromAr ? ' · Scan AR' : ''}', style: const TextStyle(color: Colors.black54, fontSize: 12)),
         ])),
         pill(st.label, bg: st.bg, fg: st.fg, size: 11),
       ]),
@@ -87,35 +97,43 @@ class RecordCard extends StatelessWidget {
         ClipRRect(borderRadius: BorderRadius.circular(18), child: img),
         const SizedBox(height: 4),
       ],
-      _cap('HASIL COMPUTER VISION'),
-      _metric('Area bebas bercak', r.spot),
-      _metric('Kematangan malai', r.maturity),
+      _cap(tr('HASIL COMPUTER VISION', 'COMPUTER VISION RESULT')),
+      _metric(tr('Area bebas bercak', 'Spot-free area'), r.spot),
+      _metric(tr('Kematangan malai', 'Panicle maturity'), r.maturity),
       const SizedBox(height: 6),
       Text(r.note, style: const TextStyle(fontSize: 12, color: Colors.black54)),
       _cap('HEALTH ASSESSMENT'),
-      _metric('Skor kesehatan tanaman', r.score),
-      if (r.conf != null) _metric('Skor keyakinan${r.level == null ? '' : ' (${r.level})'}', r.conf!),
-      _cap('DATA SENSOR SAAT PEMERIKSAAN'),
+      _metric(tr('Skor kesehatan tanaman', 'Plant health score'), r.score),
+      if (r.conf != null) _metric('${tr('Skor keyakinan', 'Confidence score')}${r.level == null ? '' : ' (${levelName(r.level)})'}', r.conf!),
+      _cap(tr('DATA SENSOR SAAT PEMERIKSAAN', 'SENSOR DATA AT INSPECTION')),
       const SizedBox(height: 8),
-      Wrap(spacing: 8, runSpacing: 8, children: [_chip('Suhu', app.temp(r.temp)), _chip('Kelembapan Udara', '${r.hum.round()}%'), _chip('pH', r.ph.toStringAsFixed(1)), _chip('Kelembapan Tanah', '${r.soil.round()}%')]),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        _chip(tr('Suhu', 'Temperature'), app.temp(r.temp)),
+        _chip(tr('Kelembapan Udara', 'Air Humidity'), '${r.hum.round()}%'),
+        _chip('pH', decStr(r.ph)),
+        _chip(tr('Kelembapan Tanah', 'Soil Moisture'), '${r.soil.round()}%'),
+      ]),
       const SizedBox(height: 8),
       // FR-32 / NFR-09: waktu pembacaan sensor, ditandai bila bukan data terkini saat pemeriksaan.
       if (r.sensorAt != null)
-        Text('Data sensor dibaca ${fmtDate(r.sensorAt!)}, ${fmtTime(r.sensorAt!)}${r.time.difference(r.sensorAt!) > const PlantHealthConfig().sensorMaxAge ? ' · bukan data terkini' : ''}',
+        Text(
+            '${tr('Data sensor dibaca', 'Sensor data read')} ${fmtDate(r.sensorAt!)}, ${fmtTime(r.sensorAt!)}${r.time.difference(r.sensorAt!) > const PlantHealthConfig().sensorMaxAge ? tr(' · bukan data terkini', ' · not current data') : ''}',
             style: const TextStyle(fontSize: 11, color: Colors.black54)),
       if (r.check case final c?) ...[
-        _cap('VALIDASI SENSOR IoT'),
+        _cap(tr('VALIDASI SENSOR IoT', 'IoT SENSOR VALIDATION')),
         const SizedBox(height: 8),
         SensorCheckView(c),
         const SizedBox(height: 8),
       ],
-      Text('Diperiksa ${fmtDate(r.time)}, ${fmtTime(r.time)}${r.validSec == null ? "" : " · tervalidasi dalam ${r.validSec!.toStringAsFixed(1).replaceAll('.', ',')} detik"}${r.fromAr ? ' · Scan AR' : ''} · ${r.model}', style: const TextStyle(fontSize: 11, color: Colors.black45)),
-      _cap('REKOMENDASI AI'),
+      Text(
+          '${tr('Diperiksa', 'Inspected')} ${fmtDate(r.time)}, ${fmtTime(r.time)}${r.validSec == null ? "" : tr(" · tervalidasi dalam ${decStr(r.validSec!)} detik", " · validated in ${decStr(r.validSec!)} s")}${r.fromAr ? ' · Scan AR' : ''} · ${r.model}',
+          style: const TextStyle(fontSize: 11, color: Colors.black45)),
+      _cap(tr('REKOMENDASI AI', 'AI RECOMMENDATION')),
       const SizedBox(height: 8),
       Container(
         width: double.infinity, padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), gradient: const LinearGradient(colors: [Color(0xFFF6F8D8), Color(0xFFF3E4F6)])),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('✨ Saran tindakan', style: TextStyle(fontWeight: FontWeight.bold)), const SizedBox(height: 4), Text(adviceFor(r))]),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(tr('✨ Saran tindakan', '✨ Suggested actions'), style: const TextStyle(fontWeight: FontWeight.bold)), const SizedBox(height: 4), Text(adviceFor(r))]),
       ),
     ]));
   }
@@ -126,7 +144,7 @@ class RecordDetailPage extends StatelessWidget {
   const RecordDetailPage(this.r, {super.key});
   @override
   Widget build(BuildContext context) => SubPage(
-        title: 'Detail Pemeriksaan',
+        title: tr('Detail Pemeriksaan', 'Inspection Detail'),
         action: IconButton(
           icon: const Icon(Icons.delete_outline),
           onPressed: () {
@@ -143,11 +161,11 @@ class RecordDetailPage extends StatelessWidget {
 class AllRecordsPage extends StatelessWidget {
   const AllRecordsPage({super.key});
   @override
-  Widget build(BuildContext context) => SubPage(title: 'Semua Pemeriksaan', children: [
+  Widget build(BuildContext context) => SubPage(title: tr('Semua Pemeriksaan', 'All Inspections'), children: [
         AnimatedBuilder(
           animation: app,
           builder: (_, __) => cardBox(app.records.isEmpty
-              ? const Padding(padding: EdgeInsets.all(20), child: Center(child: Text('Belum ada riwayat.')))
+              ? Padding(padding: const EdgeInsets.all(20), child: Center(child: Text(tr('Belum ada riwayat.', 'No history yet.'))))
               : Column(children: [for (final r in app.records) RecordTile(r)])),
         ),
       ]);
@@ -161,7 +179,7 @@ class HistoryPage extends StatefulWidget {
 
 class _HistoryPageState extends State<HistoryPage> {
   DateTime sel = DateTime.now();
-  static const names = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+  static List<String> get names => isEn ? const ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : const ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 
   Widget _bar(String l, double v, Color c) => Padding(
         padding: const EdgeInsets.only(bottom: 14),
@@ -211,7 +229,7 @@ class _HistoryPageState extends State<HistoryPage> {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                     GestureDetector(onTap: () => tabIndex.value = 0, child: const CircleAvatar(backgroundColor: Colors.white, child: Icon(Icons.chevron_left, color: Colors.black))),
-                    const Text('Riwayat', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    Text(tr('Riwayat', 'History'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                     PopupMenuButton<String>(
                       onSelected: (v) {
                         if (v == 'all') {
@@ -220,12 +238,19 @@ class _HistoryPageState extends State<HistoryPage> {
                           app.update(() => app.records.clear());
                         }
                       },
-                      itemBuilder: (_) => const [PopupMenuItem(value: 'all', child: Text('Lihat semua')), PopupMenuItem(value: 'clear', child: Text('Hapus semua riwayat'))],
+                      itemBuilder: (_) => [
+                        PopupMenuItem(value: 'all', child: Text(tr('Lihat semua', 'View all'))),
+                        PopupMenuItem(value: 'clear', child: Text(tr('Hapus semua riwayat', 'Delete all history'))),
+                      ],
                       child: const CircleAvatar(backgroundColor: Colors.white, child: Icon(Icons.more_vert, color: Colors.black)),
                     ),
                   ]),
                 ),
-                const Padding(padding: EdgeInsets.fromLTRB(20, 12, 20, 8), child: Text('Lahan Sawah · Padi · 2 ha', style: TextStyle(color: Colors.black54))),
+                Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+                    child: Text(
+                        app.land == null ? tr('Lahan Sawah · Padi · 2 ha', 'Rice Field · Rice · 2 ha') : '${app.land!.name} · ${tr('Padi', 'Rice')} · ${app.land!.areaText}',
+                        style: const TextStyle(color: Colors.black54))),
                 Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [for (final d in days) day(d)])),
                 const SizedBox(height: 20),
                 Padding(
@@ -235,14 +260,18 @@ class _HistoryPageState extends State<HistoryPage> {
                       width: 170, height: 170,
                       child: Stack(alignment: Alignment.center, children: [
                         SizedBox(width: 170, height: 170, child: CircularProgressIndicator(value: score / 100, strokeWidth: 16, color: const Color(0xFF8DC21F), backgroundColor: const Color(0xFFD99A1E))),
-                        Column(mainAxisSize: MainAxisSize.min, children: [const Text('Skor terbaru', style: TextStyle(fontSize: 12)), Text('$score', style: const TextStyle(fontSize: 46, fontWeight: FontWeight.w800)), const Text('dari 100', style: TextStyle(fontSize: 12))]),
+                        Column(mainAxisSize: MainAxisSize.min, children: [
+                          Text(tr('Skor terbaru', 'Latest score'), style: const TextStyle(fontSize: 12)),
+                          Text('$score', style: const TextStyle(fontSize: 46, fontWeight: FontWeight.w800)),
+                          Text(tr('dari 100', 'out of 100'), style: const TextStyle(fontSize: 12)),
+                        ]),
                       ]),
                     ),
                     const SizedBox(width: 20),
                     Expanded(child: Column(children: [
-                      _bar('${app.temp(s.temp)} Suhu', (s.temp - 20) / 15, const Color(0xFF8DC21F)),
-                      _bar('${s.soil.round()}% Kelembapan tanah', s.soil / 100, Colors.orange),
-                      _bar('${s.ph.toStringAsFixed(1)} pH tanah', s.ph / 14, Colors.purple),
+                      _bar('${app.temp(s.temp)} ${tr('Suhu', 'Temperature')}', (s.temp - 20) / 15, const Color(0xFF8DC21F)),
+                      _bar('${s.soil.round()}% ${tr('Kelembapan tanah', 'Soil moisture')}', s.soil / 100, Colors.orange),
+                      _bar('${decStr(s.ph)} ${tr('pH tanah', 'Soil pH')}', s.ph / 14, Colors.purple),
                     ])),
                   ]),
                 ),
@@ -251,22 +280,25 @@ class _HistoryPageState extends State<HistoryPage> {
                   child: Container(
                     margin: const EdgeInsets.fromLTRB(16, 20, 16, 14), padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), border: Border.all(color: Colors.black12)),
-                    child: const Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('Periksa daun sekarang', style: TextStyle(color: Colors.black54, fontSize: 16)), Icon(Icons.camera_alt)]),
+                    child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                      Text(tr('Periksa daun sekarang', 'Check leaves now'), style: const TextStyle(color: Colors.black54, fontSize: 16)),
+                      const Icon(Icons.camera_alt),
+                    ]),
                   ),
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Row(children: [
-                    Expanded(child: Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Konsistensi periksa'), const SizedBox(height: 8), Text('${app.streak} hari ✓', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF7DB51A)))]))),
+                    Expanded(child: Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(tr('Konsistensi periksa', 'Inspection streak')), const SizedBox(height: 8), Text(tr('${app.streak} hari ✓', '${app.streak} days ✓'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF7DB51A)))]))),
                     const SizedBox(width: 12),
-                    Expanded(child: Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Total bulan ini'), const SizedBox(height: 8), Text('${app.monthCount} pemeriksaan', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))]))),
+                    Expanded(child: Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(tr('Total bulan ini', 'Total this month')), const SizedBox(height: 8), Text(tr('${app.monthCount} pemeriksaan', '${app.monthCount} inspections'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))]))),
                   ]),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 22, 20, 8),
                   child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    const Text('Pemeriksaan', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                    Text('${sameDay(sel, now) ? "Hari ini, " : ""}${fmtDate(sel)} · ${dayRecs.length} data', style: const TextStyle(color: Colors.black54)),
+                    Text(tr('Pemeriksaan', 'Inspections'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    Text('${sameDay(sel, now) ? tr("Hari ini, ", "Today, ") : ""}${fmtDate(sel)} · ${dayRecs.length} data', style: const TextStyle(color: Colors.black54)),
                   ]),
                 ),
                 if (shown != null)
@@ -274,15 +306,15 @@ class _HistoryPageState extends State<HistoryPage> {
                 else
                   cardBox(Column(children: [
                     const SizedBox(height: 8),
-                    const Text('Belum ada pemeriksaan di tanggal ini.', style: TextStyle(color: Colors.black54)),
-                    TextButton.icon(onPressed: () => go(context, const ScanPage()), icon: const Icon(Icons.center_focus_strong), label: const Text('Scan sekarang')),
+                    Text(tr('Belum ada pemeriksaan di tanggal ini.', 'No inspections on this date.'), style: const TextStyle(color: Colors.black54)),
+                    TextButton.icon(onPressed: () => go(context, const ScanPage()), icon: const Icon(Icons.center_focus_strong), label: Text(tr('Scan sekarang', 'Scan now'))),
                   ])),
                 cardBox(Column(children: [
                   Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    const Text('Riwayat Pemeriksaan', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-                    GestureDetector(onTap: () => go(context, const AllRecordsPage()), child: const Text('Lihat semua ›', style: TextStyle(color: kGreen))),
+                    Text(tr('Riwayat Pemeriksaan', 'Inspection History'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                    GestureDetector(onTap: () => go(context, const AllRecordsPage()), child: Text(tr('Lihat semua ›', 'View all ›'), style: const TextStyle(color: kGreen))),
                   ]),
-                  if (app.records.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('Belum ada riwayat.')),
+                  if (app.records.isEmpty) Padding(padding: const EdgeInsets.all(16), child: Text(tr('Belum ada riwayat.', 'No history yet.'))),
                   for (final r in app.records.take(3)) RecordTile(r),
                 ])),
               ]),

@@ -2,6 +2,8 @@
 // Tanggal tanam disimpan bersama lahan karena dipakai untuk hari setelah tanam (HST) dan jadwal panen.
 // Disimpan di perangkat dan di Realtime Database `users/{uid}/lands/{id}` (database.rules.json).
 
+import 'l10n.dart';
+
 /// Umur panen yang dipakai aplikasi (hari setelah tanam), sama dengan bar "hari menuju panen" di Monitor.
 const kHarvestDays = 110;
 
@@ -32,7 +34,7 @@ class Land {
   /// "2 ha", "0,5 ha", "1,25 ha".
   String get areaText {
     final s = area == area.roundToDouble() ? area.toStringAsFixed(0) : area.toStringAsFixed(2).replaceFirst(RegExp(r'0+$'), '');
-    return '${s.replaceAll('.', ',')} ha';
+    return '${isEn ? s : s.replaceAll('.', ',')} ha';
   }
 
   /// Hari setelah tanam (0..kHarvestDays); null bila tanggal tanam belum diisi.
@@ -55,13 +57,13 @@ String dateKey(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.to
 
 /// Validasi formulir lahan. null = valid; selain itu pesan kesalahan (FR-08: pesan jelas).
 String? validateLand({required String name, required String area, String location = '', String desc = ''}) {
-  if (name.trim().isEmpty) return 'Nama lahan wajib diisi.';
-  if (name.trim().length > 80) return 'Nama lahan maksimal 80 karakter.';
+  if (name.trim().isEmpty) return tr('Nama lahan wajib diisi.', 'Field name is required.');
+  if (name.trim().length > 80) return tr('Nama lahan maksimal 80 karakter.', 'Field name can be at most 80 characters.');
   final a = parseArea(area);
-  if (a == null) return 'Luas lahan harus berupa angka (hektare), mis. 2 atau 0,5.';
-  if (a <= 0 || a > 10000) return 'Luas lahan harus lebih dari 0 dan paling besar 10.000 ha.';
-  if (location.trim().length > 120) return 'Lokasi maksimal 120 karakter.';
-  if (desc.trim().length > 300) return 'Deskripsi maksimal 300 karakter.';
+  if (a == null) return tr('Luas lahan harus berupa angka (hektare), mis. 2 atau 0,5.', 'Field area must be a number (hectares), e.g. 2 or 0.5.');
+  if (a <= 0 || a > 10000) return tr('Luas lahan harus lebih dari 0 dan paling besar 10.000 ha.', 'Field area must be greater than 0 and at most 10,000 ha.');
+  if (location.trim().length > 120) return tr('Lokasi maksimal 120 karakter.', 'Location can be at most 120 characters.');
+  if (desc.trim().length > 300) return tr('Deskripsi maksimal 300 karakter.', 'Description can be at most 300 characters.');
   return null;
 }
 

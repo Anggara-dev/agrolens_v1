@@ -47,6 +47,7 @@ sendToUnity('AgroBridge', 'OnFlutterMessage', jsonEncode(msg)); // flutter_embed
 | `validated` | `id`, `u`, `v` (titik tanaman 0..1), `seq` (frame yang tervalidasi), `bx1`,`by1`,`bx2`,`by2` (kotak objek 0..1), `label`, `title`, `status`, `level`, `color`, `score` 0..1, `advice[]`, `check` (= `SensorValidation.toJson()`, termasuk `o[]` = kemungkinan penyakit lain: `l`, `sc`, `v`, `h`, `s`), `saved` | Setelah hasil stabil dan tersimpan ke Riwayat |
 | `clear` / `pause` / `resume` | — | Perintah |
 | `eco` / `normal` | — | Mode hemat saat HP panas atau memori menipis (frame tiap 0,75 detik, 24 fps) / kembali normal (0,3 detik, 30 fps) |
+| `lang` | `lang` (`id`/`en`) | Saat Unity siap (sebelum `resume`) dan setiap bahasa aplikasi diganti. Unity (`Loc.SetLang`) menulis ulang HUD, label 3D, dan lembar detail. Teks dari Flutter (`title`, `advice`, `check`, `hint`) sudah dalam bahasa terpilih; label yang sudah tertempel menyimpan teks saat ditempel. |
 
 **Unity → Flutter** (lewat `SendToFlutter.Send` milik flutter_embed_unity, diterima `EmbedUnity(onMessageFromUnity: ...)`)
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n.dart';
 import '../state.dart';
 import 'auth.dart';
 import 'common.dart';
@@ -31,9 +32,9 @@ class _LandingPageState extends State<LandingPage> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 22),
             decoration: BoxDecoration(color: const Color(0xFFC8DBA0), borderRadius: BorderRadius.circular(34)),
-            child: const Row(children: [
-              Expanded(child: Center(child: Text('Mulai Sekarang', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)))),
-              Icon(Icons.keyboard_double_arrow_right),
+            child: Row(children: [
+              Expanded(child: Center(child: Text(tr('Mulai Sekarang', 'Get Started'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)))),
+              const Icon(Icons.keyboard_double_arrow_right),
             ]),
           ),
         ),
@@ -52,6 +53,7 @@ class _LandingPageState extends State<LandingPage> {
                   Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Image.asset('assets/images/logo.png', height: 72, errorBuilder: (_, __, ___) => const Text('AgroLens', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Color(0xFF6B8E3A)))),
                     const Spacer(),
+                    const Padding(padding: EdgeInsets.only(top: 6, right: 10), child: LangToggle()),
                     Padding(
                       padding: const EdgeInsets.only(top: 14),
                       child: Row(children: [
@@ -62,9 +64,9 @@ class _LandingPageState extends State<LandingPage> {
                     ),
                   ]),
                   const SizedBox(height: 18),
-                  const Text('Lihat Kondisinya', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+                  Text(tr('Lihat Kondisinya', 'See the Condition'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 6),
-                  const Text('Pahami Masalahnya, Jaga Padinya.', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, height: 1.4)),
+                  Text(tr('Pahami Masalahnya, Jaga Padinya.', 'Understand the Problem, Protect Your Rice.'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700, height: 1.4)),
                 ]),
               ),
               Positioned(left: 40, right: 40, bottom: 56, child: _button()),

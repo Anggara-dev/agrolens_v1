@@ -193,6 +193,10 @@ Map<String, dynamic> validatedMsg({
 /// Perintah sederhana Flutter -> Unity: clear | pause | resume | demo | eco (mode hemat) | normal.
 Map<String, dynamic> commandMsg(String type) => {'type': type};
 
+/// Flutter -> Unity: bahasa tampilan ('id' | 'en'). Dikirim saat Unity siap dan setiap bahasa diganti;
+/// Unity (AgroBridge -> Loc.SetLang) mengganti teks HUD, label 3D, dan lembar detail.
+Map<String, dynamic> langMsg(String code) => {'type': 'lang', 'lang': code == 'en' ? 'en' : 'id'};
+
 /// Kotak objek untuk label: keyakinan tertinggi (selain kotak kanopi). null bila tidak ada.
 Detection? anchorBox(List<Detection> dets) {
   Detection? best;

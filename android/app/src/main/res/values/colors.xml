@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Warna aksen notifikasi (sama dengan warna utama aplikasi 0xFF2E6B34) -->
+    <color name="agrolens_green">#2E6B34</color>
+</resources>

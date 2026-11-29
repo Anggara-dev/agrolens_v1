@@ -32,7 +32,7 @@ namespace AgroLens.AR
         Canvas _canvas;
         Image _ring, _ringTrack, _statusChip, _verdictDot, _pole, _accent, _shadow;
         static readonly Vector3[] Corners = new Vector3[4];
-        TextMeshProUGUI _pct, _title, _status, _distance, _advice, _verdict, _detail;
+        TextMeshProUGUI _pct, _title, _status, _distance, _advice, _verdict, _detail, _cap;
         GameObject _body;
         RectTransform _groundPulse, _groundRing;
         Image _groundPulseImg, _groundRingImg, _groundDot;
@@ -170,7 +170,7 @@ namespace AgroLens.AR
             Ui.Size(div, h: 1);
             var adviceBox = Ui.Panel(_body.transform, "Advice", Theme.PaperTint, 12);
             Ui.Column(adviceBox.gameObject, 2, new RectOffset(10, 10, 8, 8));
-            var cap = Ui.Text(adviceBox.transform, "Cap", "SARAN TINDAKAN", 9.5f, Theme.Leaf, FontStyles.Bold);
+            var cap = _cap = Ui.Text(adviceBox.transform, "Cap", "", 9.5f, Theme.Leaf, FontStyles.Bold);
             cap.characterSpacing = 6;
             _advice = Ui.Text(adviceBox.transform, "Text", "", 13, Theme.Ink);
             var foot = Ui.Node("Foot", _body.transform);
@@ -180,16 +180,34 @@ namespace AgroLens.AR
             _verdict = Ui.Text(foot, "Verdict", "", 12, Theme.Ink, FontStyles.Bold);
             _verdict.enableWordWrapping = false;
             Ui.Size(_verdict, flexW: 1);
-            _detail = Ui.Text(foot, "Detail", "Detail  >", 12, Theme.Leaf, FontStyles.Bold, TextAlignmentOptions.Right);
+            _detail = Ui.Text(foot, "Detail", "", 12, Theme.Leaf, FontStyles.Bold, TextAlignmentOptions.Right);
             _detail.enableWordWrapping = false;
-            Ui.Size(_detail, 58);
+            Ui.Size(_detail, 66);
+        }
+
+        /// <summary>Judul dari label kelas (ikut bahasa tampilan); bila label tidak dikenal, judul dari Flutter.</summary>
+        public static string TitleOf(ResultMsg r) =>
+            r.label == "Healthy" ? Loc.T("Padi Sehat", "Healthy Rice") :
+            Theme.IsKnown(r.label) ? Theme.NameOf(r.label) :
+            !string.IsNullOrEmpty(r.title) ? r.title : Theme.NameOf(r.label);
+
+        void OnEnable() => Loc.Changed += Relabel;
+        void OnDisable() => Loc.Changed -= Relabel;
+
+        // Bahasa berganti: teks tetap dan nama/status ditulis ulang. Saran dan hasil validasi sensor
+        // berasal dari Flutter, sehingga label yang sudah tertempel tetap memakai bahasa saat ditempel.
+        void Relabel()
+        {
+            if (Result != null) Apply(Result);
         }
 
         public void Apply(ResultMsg r)
         {
             Result = r;
+            _cap.text = Loc.T("SARAN TINDAKAN", "RECOMMENDED ACTION");
+            _detail.text = Loc.T("Detail  >", "Details  >");
             var color = !string.IsNullOrEmpty(r.color) ? Theme.Hex(r.color) : Theme.ForLabel(r.label);
-            var title = !string.IsNullOrEmpty(r.title) ? r.title : r.label == "Healthy" ? "Padi Sehat" : Theme.NameOf(r.label);
+            var title = TitleOf(r);
             var pct = Mathf.RoundToInt(Mathf.Clamp01(r.score) * 100);
 
             _ring.color = color;
@@ -206,7 +224,7 @@ namespace AgroLens.AR
             _groundPulseImg.color = color;
 
             var tip = r.advice != null && r.advice.Length > 0 ? r.advice[0] : null;
-            _advice.text = Shorten(tip ?? "Tidak ada saran khusus.", 96);
+            _advice.text = Shorten(tip ?? Loc.T("Tidak ada saran khusus.", "No specific advice."), 96);
             if (r.check != null && !string.IsNullOrEmpty(r.check.h))
             {
                 var (_, fg) = Theme.Verdict(r.check.v);
@@ -218,7 +236,7 @@ namespace AgroLens.AR
             {
                 _verdictDot.color = new Color(0, 0, 0, 0.3f);
                 _verdict.color = Theme.Sub;
-                _verdict.text = "Belum divalidasi sensor";
+                _verdict.text = Loc.T("Belum divalidasi sensor", "Not sensor-validated yet");
             }
             LayoutRebuilder.ForceRebuildLayoutImmediate(_card);
             FitShadow();

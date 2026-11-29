@@ -14,6 +14,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../l10n.dart';
 import '../../data.dart' show ScanResult, scanService;
 import '../../ml/detection.dart';
 import '../../ml/frame_input.dart';
@@ -258,7 +259,7 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
     if (!mounted || saved == null) return;
     if (_key(_ml.backend, _ml.backendThreads) == saved) {
       _tuned = true;
-      _engineNote = 'Mesin tersimpan: ${_engineLabel(_ml.backend, _ml.backendThreads)}';
+      _engineNote = '${tr('Mesin tersimpan', 'Saved engine')}: ${_engineLabel(_ml.backend, _ml.backendThreads)}';
     }
   }
 
@@ -280,7 +281,7 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
     if (b.startsWith('nnapi')) return 'NNAPI';
     final th = threads == null ? '' : ' $threads thread';
     if (b.startsWith('xnnpack')) return 'CPU XNNPack$th';
-    return b.contains('cadangan') ? 'CPU (cadangan$th)' : 'CPU$th';
+    return b.contains('cadangan') ? 'CPU (${tr('cadangan', 'fallback')}$th)' : 'CPU$th';
   }
 
   void _autoTune(InferenceOutput out) {
@@ -318,7 +319,7 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
         _measured[k] = double.infinity;
         continue;
       }
-      setState(() => _engineNote = 'Mengukur mesin: ${_engineLabel(d, th)}… (${_measured.length + 1}/${_candidates.length})');
+      setState(() => _engineNote = '${tr('Mengukur mesin', 'Measuring engine')}: ${_engineLabel(d, th)}… (${_measured.length + 1}/${_candidates.length})');
       unawaited(
         _ml.switchDelegate(d, threads: th).then((ok) {
           _skip = 1;
@@ -342,9 +343,9 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
     if (best.key != _key(_ml.backend, _ml.backendThreads)) unawaited(_ml.switchDelegate(d, threads: th));
     final all = [
       for (final e in _measured.entries)
-        '${_engineLabel(_parseKey(e.key).$1, _parseKey(e.key).$2)} ${e.value.isFinite ? '${e.value.round()} ms' : 'gagal'}',
+        '${_engineLabel(_parseKey(e.key).$1, _parseKey(e.key).$2)} ${e.value.isFinite ? '${e.value.round()} ms' : tr('gagal', 'failed')}',
     ];
-    _engineNote = 'Tercepat: ${_engineLabel(d, th)}${all.length > 1 ? ' (YOLO: ${all.join(', ')})' : ' (YOLO ±${best.value.round()} ms)'}';
+    _engineNote = '${tr('Tercepat', 'Fastest')}: ${_engineLabel(d, th)}${all.length > 1 ? ' (YOLO: ${all.join(', ')})' : ' (YOLO ±${best.value.round()} ms)'}';
     unawaited(SharedPreferences.getInstance().then((p) => p.setString(_prefKey, best.key)).catchError((_) => false));
   }
 
@@ -359,7 +360,7 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
       _yoloSamples.clear();
       _tuned = false;
       _skip = 1;
-      _engineNote = 'Mengukur ulang mesin…';
+      _engineNote = tr('Mengukur ulang mesin…', 'Re-measuring engine…');
     });
   }
 
@@ -391,7 +392,7 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
       final check = sensorCheckFor(h, maturity);
       final advice = combinedAdvice(describeHealth(h, cfg: _ml.config).recommendations, check);
       final label = _ArLabel(
-        h.label == 'Healthy' ? 'Padi Sehat' : (kNamaPenyakit[h.label] ?? describeHealth(h).title),
+        h.label == 'Healthy' ? tr('Padi Sehat', 'Healthy Rice') : (kNamaPenyakit[h.label] ?? describeHealth(h).title),
         h.status,
         h.score,
         kWarnaKelas[h.label] ?? Colors.white,
@@ -418,7 +419,7 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
         final old = _labels[near]!;
         setState(() {
           _labels[near!] = label.withMethod(old.method);
-          _placeInfo = 'Label diperbarui';
+          _placeInfo = tr('Label diperbarui', 'Label updated');
         });
         await save(near);
         return;
@@ -434,22 +435,22 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
           // Titik 3D sama dengan label yang sudah ada (tanaman yang sama): perbarui label itu saja.
           final old = _labels[m];
           _labels[m] = label.withMethod(old?.method ?? r.method ?? '');
-          _placeInfo = 'Label diperbarui';
+          _placeInfo = tr('Label diperbarui', 'Label updated');
         } else if (r.ok) {
           _labels[id] = label.withMethod(r.method ?? '');
           if (_labels.length > 6) _labels.remove(_labels.keys.first);
-          _placeInfo = 'Label ditempel (${_methodText(r.method)}, ±${(r.distance ?? 0).toStringAsFixed(2)} m)';
+          _placeInfo = tr('Label ditempel (${_methodText(r.method)}, ±${decStr(r.distance ?? 0, 2)} m)', 'Label placed (${_methodText(r.method)}, ±${decStr(r.distance ?? 0, 2)} m)');
         } else {
           _placeInfo = switch (r.reason) {
-            'tracking' => 'Belum bisa menempel label: gerakkan HP perlahan agar AR mengenali sekitar',
-            _ => 'Belum menemukan titik pada tanaman, coba dekatkan HP',
+            'tracking' => tr('Belum bisa menempel label: gerakkan HP perlahan agar AR mengenali sekitar', 'Cannot place the label yet: move the phone slowly so AR can recognize the surroundings'),
+            _ => tr('Belum menemukan titik pada tanaman, coba dekatkan HP', 'No point found on the plant yet, try moving the phone closer'),
           };
         }
       });
       // Diagnosis tetap sah walau label gagal menempel (AR hanya visualisasi), jadi tetap disimpan.
       await save(key);
     } catch (e) {
-      if (mounted) setState(() => _placeInfo = 'Gagal menempel label: $e');
+      if (mounted) setState(() => _placeInfo = tr('Gagal menempel label: $e', 'Failed to place the label: $e'));
     } finally {
       _placing = false;
       _ml.resetValidation(); // siap memvalidasi tanaman berikutnya
@@ -499,7 +500,7 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
     if (mounted) {
       setState(() {
         _savedCount++;
-        _placeInfo = '${_placeInfo ?? 'Hasil tervalidasi'} · tersimpan ke Riwayat';
+        _placeInfo = '${_placeInfo ?? tr('Hasil tervalidasi', 'Result validated')} · ${tr('tersimpan ke Riwayat', 'saved to History')}';
       });
     }
     return true;
@@ -641,7 +642,7 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
           onPressed: _to2d,
           style: TextButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.black),
           icon: const Icon(Icons.crop_free, size: 18),
-          label: const Text('Mode 2D'),
+          label: Text(tr('Mode 2D', '2D Mode')),
         ),
       ],
     ),
@@ -649,24 +650,25 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
 
   Widget _setupCard() {
     final (IconData icon, String title, String body, Widget? action) = switch (_phase) {
-      _Phase.checking => (Icons.hourglass_top, 'Memeriksa dukungan AR…', 'Sebentar, memeriksa ARCore di HP ini.', null),
+      _Phase.checking => (Icons.hourglass_top, tr('Memeriksa dukungan AR…', 'Checking AR support…'), tr('Sebentar, memeriksa ARCore di HP ini.', 'One moment, checking ARCore on this phone.'), null),
       _Phase.needsInstall => (
         Icons.download,
-        'Perlu Google Play Services for AR',
-        'Mode AR memakai ARCore dari Google. Pasang atau perbarui dari Play Store, lalu kembali ke aplikasi.',
-        FilledButton(onPressed: _install, child: const Text('Pasang sekarang')),
+        tr('Perlu Google Play Services for AR', 'Google Play Services for AR required'),
+        tr('Mode AR memakai ARCore dari Google. Pasang atau perbarui dari Play Store, lalu kembali ke aplikasi.',
+            'AR mode uses ARCore from Google. Install or update it from the Play Store, then return to the app.'),
+        FilledButton(onPressed: _install, child: Text(tr('Pasang sekarang', 'Install now'))),
       ),
       _Phase.noPermission => (
         Icons.no_photography,
-        'Izin kamera diperlukan',
-        'Mode AR membutuhkan kamera untuk menampilkan label pada tanaman.',
-        FilledButton(onPressed: _ensurePermission, child: const Text('Izinkan kamera')),
+        tr('Izin kamera diperlukan', 'Camera permission required'),
+        tr('Mode AR membutuhkan kamera untuk menampilkan label pada tanaman.', 'AR mode needs the camera to show labels on plants.'),
+        FilledButton(onPressed: _ensurePermission, child: Text(tr('Izinkan kamera', 'Allow camera'))),
       ),
       _ => (
         Icons.view_in_ar,
-        'HP ini belum mendukung AR',
-        'ARCore tidak tersedia di perangkat ini. Gunakan Scan 2D; hasil analisisnya sama.',
-        FilledButton(onPressed: _to2d, child: const Text('Buka Scan 2D')),
+        tr('HP ini belum mendukung AR', 'This phone does not support AR yet'),
+        tr('ARCore tidak tersedia di perangkat ini. Gunakan Scan 2D; hasil analisisnya sama.', 'ARCore is not available on this device. Use 2D Scan; the analysis result is the same.'),
+        FilledButton(onPressed: _to2d, child: Text(tr('Buka Scan 2D', 'Open 2D Scan'))),
       ),
     };
     return Container(
@@ -694,10 +696,10 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
   Widget _panel() {
     final h = _ml.health;
     final det = _ml.detections.isEmpty
-        ? (_ml.ready ? 'Arahkan kamera ke tanaman padi' : 'Memuat model AI…')
+        ? (_ml.ready ? tr('Arahkan kamera ke tanaman padi', 'Point the camera at rice plants') : tr('Memuat model AI…', 'Loading the AI model…'))
         : h == null
-        ? 'Menganalisis…'
-        : 'Terdeteksi: ${kNamaPenyakit[h.label] ?? '-'} ${(h.score * 100).round()}%';
+        ? tr('Menganalisis…', 'Analyzing…')
+        : '${tr('Terdeteksi', 'Detected')}: ${kNamaPenyakit[h.label] ?? '-'} ${(h.score * 100).round()}%';
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
@@ -728,27 +730,27 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
           ),
           const SizedBox(height: 6),
           Text(
-            _placeInfo ?? 'Tahan HP ±1,5 detik pada tanaman sampai label menempel.',
+            _placeInfo ?? tr('Tahan HP ±1,5 detik pada tanaman sampai label menempel.', 'Hold the phone on the plant for ±1.5 seconds until the label sticks.'),
             style: const TextStyle(fontSize: 12.5, color: Colors.black87),
           ),
           if (_error != null) Text('ARCore: $_error', style: const TextStyle(fontSize: 12, color: Colors.red)),
           const SizedBox(height: 4),
           Text(
-            '${_labels.length} label · Depth ${_depth == null ? '…' : (_depth! ? 'ya' : 'tidak')} · '
+            '${_labels.length} label · Depth ${_depth == null ? '…' : (_depth! ? tr('ya', 'yes') : tr('tidak', 'no'))} · '
             '${_ml.fps.toStringAsFixed(1)} fps · ${(_ml.lastOutput?.totalMs ?? 0).toStringAsFixed(0)} ms/frame',
             style: const TextStyle(fontSize: 11, color: Colors.black54),
           ),
           if (_ml.lastOutput != null)
             Text(
-              'Mesin ${_engineLabel(_ml.backend, _ml.backendThreads)} · pra-proses ${_ml.lastOutput!.preprocessMs.round()} · '
+              '${tr('Mesin', 'Engine')} ${_engineLabel(_ml.backend, _ml.backendThreads)} · ${tr('pra-proses', 'preprocess')} ${_ml.lastOutput!.preprocessMs.round()} · '
               'YOLO ${_ml.lastOutput!.yoloMs.round()} · CNN ${_ml.lastOutput!.cnnMs.round()} ms'
               '${_engineNote == null ? '' : '\n$_engineNote'}'
-              '${_ml.delegateError == null ? '' : '\nGagal: ${_shorten(_ml.delegateError!)}'}',
+              '${_ml.delegateError == null ? '' : '\n${tr('Gagal', 'Failed')}: ${_shorten(_ml.delegateError!)}'}',
               style: const TextStyle(fontSize: 11, color: Colors.black54),
             ),
           Text(
-            'AR hanya visualisasi; diagnosis dari Computer Vision. Hasil tervalidasi tersimpan ke Riwayat'
-            '${_savedCount == 0 ? '' : ' ($_savedCount di sesi ini)'}.',
+            tr('AR hanya visualisasi; diagnosis dari Computer Vision. Hasil tervalidasi tersimpan ke Riwayat${_savedCount == 0 ? '' : ' ($_savedCount di sesi ini)'}.',
+                'AR is visualization only; the diagnosis comes from Computer Vision. Validated results are saved to History${_savedCount == 0 ? '' : ' ($_savedCount this session)'}.'),
             style: const TextStyle(fontSize: 11, color: Colors.black54),
           ),
           Wrap(
@@ -757,10 +759,10 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
               TextButton.icon(
                 onPressed: () => setState(() => _glass = !_glass),
                 icon: Icon(_glass ? Icons.blur_on : Icons.crop_square, size: 18),
-                label: Text(_glass ? 'Transparan' : 'Putih'),
+                label: Text(_glass ? tr('Transparan', 'Transparent') : tr('Putih', 'White')),
               ),
-              TextButton(onPressed: _tuned ? _retune : null, child: const Text('Ukur ulang')),
-              TextButton(onPressed: _labels.isEmpty ? null : _clear, child: const Text('Hapus label')),
+              TextButton(onPressed: _tuned ? _retune : null, child: Text(tr('Ukur ulang', 'Re-measure'))),
+              TextButton(onPressed: _labels.isEmpty ? null : _clear, child: Text(tr('Hapus label', 'Clear labels'))),
             ],
           ),
         ],
@@ -771,21 +773,21 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
   static String _shorten(String s) => s.length <= 110 ? s : '${s.substring(0, 110)}…';
 
   String _trackingText() {
-    if (_tracking == 'TRACKING') return 'AR aktif: label akan tetap di tanaman saat HP digeser';
+    if (_tracking == 'TRACKING') return tr('AR aktif: label akan tetap di tanaman saat HP digeser', 'AR active: labels stay on the plant when the phone moves');
     return switch (_trackReason) {
-      'INSUFFICIENT_LIGHT' => 'Cahaya kurang terang',
-      'EXCESSIVE_MOTION' => 'Gerakkan HP lebih pelan',
-      'INSUFFICIENT_FEATURES' => 'Arahkan ke area yang lebih bertekstur',
-      'CAMERA_UNAVAILABLE' || 'BAD_STATE' => 'Kamera AR bermasalah, coba buka ulang',
-      _ => 'Gerakkan HP perlahan ke kiri-kanan untuk memulai AR',
+      'INSUFFICIENT_LIGHT' => tr('Cahaya kurang terang', 'Not enough light'),
+      'EXCESSIVE_MOTION' => tr('Gerakkan HP lebih pelan', 'Move the phone more slowly'),
+      'INSUFFICIENT_FEATURES' => tr('Arahkan ke area yang lebih bertekstur', 'Point at a more textured area'),
+      'CAMERA_UNAVAILABLE' || 'BAD_STATE' => tr('Kamera AR bermasalah, coba buka ulang', 'AR camera problem, try reopening'),
+      _ => tr('Gerakkan HP perlahan ke kiri-kanan untuk memulai AR', 'Move the phone slowly left and right to start AR'),
     };
   }
 
   static String _methodText(String? m) => switch (m) {
-    'depth' => 'kedalaman',
-    'plane' => 'bidang',
-    'point' => 'titik fitur',
-    'instant' => 'perkiraan jarak',
+    'depth' => tr('kedalaman', 'depth'),
+    'plane' => tr('bidang', 'plane'),
+    'point' => tr('titik fitur', 'feature point'),
+    'instant' => tr('perkiraan jarak', 'estimated distance'),
     _ => '-',
   };
 }
@@ -938,10 +940,10 @@ class _AnchorLabel extends StatelessWidget {
 
   Widget _face(double r) {
     final status = switch (label.status) {
-      'terindikasi' => ('Terindikasi', Icons.warning_amber_rounded),
-      'sehat' => ('Sehat', Icons.check_circle_rounded),
-      'waspada' => ('Waspada', Icons.error_outline_rounded),
-      _ => ('Tidak pasti', Icons.help_outline_rounded),
+      'terindikasi' => (tr('Terindikasi', 'Indicated'), Icons.warning_amber_rounded),
+      'sehat' => (tr('Sehat', 'Healthy'), Icons.check_circle_rounded),
+      'waspada' => (tr('Waspada', 'Caution'), Icons.error_outline_rounded),
+      _ => (tr('Tidak pasti', 'Uncertain'), Icons.help_outline_rounded),
     };
     final fg = glass ? Colors.white : const Color(0xFF1B1F1A);
     final sub = glass ? Colors.white.withValues(alpha: 0.85) : Colors.black54;
@@ -1078,7 +1080,7 @@ class _AnchorLabel extends StatelessWidget {
               ] else
                 const Spacer(),
               Text(
-                'Ketuk detail ›',
+                tr('Ketuk detail ›', 'Tap for details ›'),
                 style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: sub, shadows: shadow),
               ),
             ],

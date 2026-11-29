@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n.dart';
 import '../cloud.dart' show useFirebase, deviceId;
 import '../data.dart';
 import '../land.dart';
@@ -27,11 +28,11 @@ class _ProfilePageState extends State<ProfilePage> {
       );
 
   @override
-  Widget build(BuildContext context) => SubPage(title: 'Data Diri', children: [
+  Widget build(BuildContext context) => SubPage(title: tr('Data Diri', 'Personal Data'), children: [
         cardBox(Column(children: [
-          _f('Nama', n, TextInputType.name),
+          _f(tr('Nama', 'Name'), n, TextInputType.name),
           _f('Email', e, TextInputType.emailAddress),
-          _f('No. HP', p, TextInputType.phone),
+          _f(tr('No. HP', 'Phone No.'), p, TextInputType.phone),
           SizedBox(
             width: double.infinity, height: 50,
             child: FilledButton(
@@ -42,7 +43,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
                 Navigator.pop(context);
               },
-              child: const Text('Simpan'),
+              child: Text(tr('Simpan', 'Save')),
             ),
           ),
         ])),
@@ -52,7 +53,7 @@ class _ProfilePageState extends State<ProfilePage> {
 class DevicesPage extends StatelessWidget {
   const DevicesPage({super.key});
   @override
-  Widget build(BuildContext context) => SubPage(title: 'Perangkat IoT', children: [
+  Widget build(BuildContext context) => SubPage(title: tr('Perangkat IoT', 'IoT Devices'), children: [
         AnimatedBuilder(
           animation: app,
           builder: (_, __) => cardBox(Column(children: [
@@ -60,15 +61,17 @@ class DevicesPage extends StatelessWidget {
               SwitchListTile(
                 value: d.on, activeColor: kGreen,
                 onChanged: (v) => app.setDevice(d, v),
-                title: Text(d.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Text('${d.type} • ${d.on ? "Terhubung · data ${sensorTime.value == null ? "belum tersedia" : "terakhir ${fmtHm(sensorTime.value!)}"}" : "Terputus · data tidak diperbarui"}'),
+                title: Text(AppState.deviceName(d), style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text('${d.type} • ${d.on ? (sensorTime.value == null ? tr("Terhubung · data belum tersedia", "Connected · no data yet") : tr("Terhubung · data terakhir ${fmtHm(sensorTime.value!)}", "Connected · last data ${fmtHm(sensorTime.value!)}")) : tr("Terputus · data tidak diperbarui", "Disconnected · data not updated")}'),
               ),
           ])),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
           child: Text(
-            useFirebase ? 'Data dibaca dari alat ESP32 lewat Firebase (devices/$deviceId).' : 'Versi web: data sensor masih simulasi.',
+            useFirebase
+                ? tr('Data dibaca dari alat ESP32 lewat Firebase (devices/$deviceId).', 'Data is read from the ESP32 device via Firebase (devices/$deviceId).')
+                : tr('Versi web: data sensor masih simulasi.', 'Web version: sensor data is simulated.'),
             style: const TextStyle(color: Colors.black54, fontSize: 12),
           ),
         ),
@@ -80,20 +83,37 @@ class DevicesPage extends StatelessWidget {
 class NotifSettingsPage extends StatelessWidget {
   const NotifSettingsPage({super.key});
   @override
-  Widget build(BuildContext context) => SubPage(title: 'Notifikasi', children: [
+  Widget build(BuildContext context) => SubPage(title: tr('Notifikasi', 'Notifications'), children: [
         AnimatedBuilder(
           animation: app,
           builder: (_, __) => cardBox(Column(children: [
-            for (final k in app.notif.keys) SwitchListTile(value: app.notif[k]!, activeColor: kGreen, title: Text(k), onChanged: (v) => app.update(() => app.notif[k] = v)),
+            for (final k in app.notif.keys)
+              SwitchListTile(value: app.notif[k]!, activeColor: kGreen, title: Text(AppState.notifLabel(k)), onChanged: (v) => app.setNotif(k, v)),
           ])),
         ),
-        const Padding(padding: EdgeInsets.symmetric(horizontal: 24), child: Text('Notifikasi tampil di dalam aplikasi (ikon lonceng). Notifikasi push saat aplikasi tertutup belum aktif.', style: TextStyle(color: Colors.black54, fontSize: 12))),
+        Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Text(
+                tr('Notifikasi tampil di dalam aplikasi (ikon lonceng) dan di status bar HP saat aplikasi di latar belakang atau ditutup. '
+                        'Pengingat scan dan jadwal panen muncul sekitar pukul 07.00. Bila notifikasi tidak muncul, izinkan notifikasi dan matikan pembatasan baterai untuk AgroLens di pengaturan HP.',
+                    'Notifications appear inside the app (bell icon) and in the phone status bar when the app is in the background or closed. '
+                        'Scan and harvest reminders appear around 07:00. If notifications do not appear, allow notifications and turn off battery restrictions for AgroLens in the phone settings.'),
+                style: const TextStyle(color: Colors.black54, fontSize: 12))),
       ]);
 }
 
 class HelpPage extends StatelessWidget {
   const HelpPage({super.key});
-  static const faq = [
+  static List<(String, String)> get faq => isEn ? _faqEn : _faqId;
+  static const _faqEn = [
+    ('How do I scan a plant?', 'Tap the Detect button and the camera turns on right away. Point the camera at rice panicles or leaves; analysis runs automatically without taking or uploading a photo. The result appears as an AR overlay after it is stable for ±1.5 seconds.'),
+    ('How accurate are the results?', 'Scan uses two on-device AI models: YOLO26n (locates disease symptoms) and MobileNetV3 (classifies leaf/field condition) for 5 classes: blast, bacterial leaf blight, brown spot, tungro, and healthy. The Plant Health Model combines them; in field photo tests its accuracy is ±88% for field photos and ±84% for leaf close-ups. When the models are unsure, the result is marked “uncertain”. The result is supporting information, not a substitute for an examination by an extension officer/agricultural expert.'),
+    ('Does AR diagnose the plant?', 'No. AR is only a way to visualize the analysis result on the camera view.'),
+    ('Where does the sensor data come from?', 'From the AgroLens IoT device (ESP32) in the field. The device sends air temperature, air humidity, soil pH, and soil moisture over the internet to Firebase every ±20 seconds, so the phone does not need to be near the device. If no new data arrives for 60 seconds, "IoT device not connected" appears and the last values are marked as not updated.'),
+    ('Can Scan be used without internet?', 'Yes. Analysis runs on the phone. The last stored sensor data is still used and shown together with its reading time, with a note when it is not current.'),
+    ('Where is my data stored?', 'History, notifications, chats, and field data are stored on the device and synced to your cloud account (Firebase) when there is internet. Camera images are never sent to a server.'),
+  ];
+  static const _faqId = [
     ('Bagaimana cara scan tanaman?', 'Ketuk tombol Deteksi, kamera langsung aktif. Arahkan kamera ke malai atau daun padi; analisis berjalan otomatis tanpa perlu mengambil atau mengunggah foto. Hasil muncul sebagai overlay AR setelah stabil ±1,5 detik.'),
     ('Seberapa akurat hasilnya?', 'Scan memakai dua model AI di perangkat: YOLO26n (mendeteksi letak gejala penyakit) dan MobileNetV3 (mengklasifikasi kondisi daun/sawah) untuk 5 kelas: blas, hawar daun bakteri, bercak cokelat, tungro, dan sehat. Plant Health Model menggabungkannya; pada uji foto lapangan ketepatannya ±88% untuk foto sawah dan ±84% untuk close-up daun. Bila model ragu, hasil ditandai “tidak pasti”. Hasilnya informasi pendukung, bukan pengganti pemeriksaan penyuluh/ahli pertanian.'),
     ('Apakah AR mendiagnosis tanaman?', 'Tidak. AR hanya media visualisasi hasil analisis pada tampilan kamera.'),
@@ -102,7 +122,7 @@ class HelpPage extends StatelessWidget {
     ('Di mana data saya disimpan?', 'Riwayat, notifikasi, chat, dan data lahan disimpan di perangkat lalu disinkronkan ke akun Anda di cloud (Firebase) saat ada internet. Gambar kamera tidak pernah dikirim ke server.'),
   ];
   @override
-  Widget build(BuildContext context) => SubPage(title: 'Pusat Bantuan', children: [
+  Widget build(BuildContext context) => SubPage(title: tr('Pusat Bantuan', 'Help Center'), children: [
         cardBox(Column(children: [
           for (final f in faq) ExpansionTile(title: Text(f.$1, style: const TextStyle(fontWeight: FontWeight.w600)), childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12), children: [Text(f.$2)]),
         ])),
@@ -118,18 +138,21 @@ class LandPage extends StatelessWidget {
   Widget build(BuildContext context) => AnimatedBuilder(
         animation: app,
         builder: (_, __) => SubPage(
-          title: 'Data Lahan',
-          action: IconButton(tooltip: 'Tambah lahan', icon: const Icon(Icons.add_circle_outline, color: kGreen, size: 28), onPressed: () => go(context, const LandFormPage())),
+          title: tr('Data Lahan', 'Field Data'),
+          action: IconButton(tooltip: tr('Tambah lahan', 'Add field'), icon: const Icon(Icons.add_circle_outline, color: kGreen, size: 28), onPressed: () => go(context, const LandFormPage())),
           children: [
             if (app.lands.isEmpty)
               cardBox(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Belum ada data lahan', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: kDark)),
+                Text(tr('Belum ada data lahan', 'No field data yet'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: kDark)),
                 const SizedBox(height: 6),
-                const Text('Tambahkan lahan agar lokasi, luas, umur tanaman (HST), dan jadwal panen sesuai dengan sawah Anda.', style: TextStyle(color: Colors.black54)),
+                Text(
+                    tr('Tambahkan lahan agar lokasi, luas, umur tanaman (HST), dan jadwal panen sesuai dengan sawah Anda.',
+                        'Add a field so the location, area, plant age (DAP), and harvest schedule match your rice field.'),
+                    style: const TextStyle(color: Colors.black54)),
                 const SizedBox(height: 14),
                 SizedBox(
                   width: double.infinity, height: 50,
-                  child: FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: kGreen), onPressed: () => go(context, const LandFormPage()), icon: const Icon(Icons.add), label: const Text('Tambah Lahan')),
+                  child: FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: kGreen), onPressed: () => go(context, const LandFormPage()), icon: const Icon(Icons.add), label: Text(tr('Tambah Lahan', 'Add Field'))),
                 ),
               ]))
             else
@@ -142,16 +165,19 @@ class LandPage extends StatelessWidget {
                     subtitle: Text([
                       l.areaText,
                       if (l.location.isNotEmpty) l.location,
-                      if (l.plant != null) 'Tanam ${fmtDate(l.plant!)} · ${l.daysSincePlanting(DateTime.now())} HST',
+                      if (l.plant != null) tr('Tanam ${fmtDate(l.plant!)} · ${l.daysSincePlanting(DateTime.now())} HST', 'Planted ${fmtDate(l.plant!)} · ${l.daysSincePlanting(DateTime.now())} DAP'),
                     ].join(' • ')),
-                    trailing: IconButton(tooltip: 'Ubah', icon: const Icon(Icons.edit_outlined), onPressed: () => go(context, LandFormPage(land: l))),
+                    trailing: IconButton(tooltip: tr('Ubah', 'Edit'), icon: const Icon(Icons.edit_outlined), onPressed: () => go(context, LandFormPage(land: l))),
                     onTap: () => app.setActiveLand(l.id),
                   ),
               ])),
             if (app.lands.isNotEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 24),
-                child: Text('Lahan yang dipilih dipakai di halaman Utama, Monitor, dan Scan. Ketuk lahan untuk memilihnya.', style: TextStyle(color: Colors.black54, fontSize: 12)),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Text(
+                    tr('Lahan yang dipilih dipakai di halaman Utama, Monitor, dan Scan. Ketuk lahan untuk memilihnya.',
+                        'The selected field is used on the Home, Monitor, and Scan pages. Tap a field to select it.'),
+                    style: const TextStyle(color: Colors.black54, fontSize: 12)),
               ),
           ],
         ),
@@ -196,9 +222,9 @@ class _LandFormPageState extends State<LandFormPage> {
       initialDate: plant ?? now,
       firstDate: now.subtract(const Duration(days: 365)),
       lastDate: now,
-      helpText: 'Tanggal tanam',
-      cancelText: 'Batal',
-      confirmText: 'Pilih',
+      helpText: tr('Tanggal tanam', 'Planting date'),
+      cancelText: tr('Batal', 'Cancel'),
+      confirmText: tr('Pilih', 'Select'),
     );
     if (d != null) setState(() => plant = d);
   }
@@ -214,7 +240,7 @@ class _LandFormPageState extends State<LandFormPage> {
       desc: desc.text.trim(),
       plant: plant,
     ));
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Data lahan disimpan')));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Data lahan disimpan', 'Field data saved'))));
     Navigator.pop(context);
   }
 
@@ -224,11 +250,11 @@ class _LandFormPageState extends State<LandFormPage> {
     final yes = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Hapus lahan?'),
-        content: Text('Data lahan "${l.name}" akan dihapus. Riwayat pemeriksaan tidak ikut terhapus.'),
+        title: Text(tr('Hapus lahan?', 'Delete field?')),
+        content: Text(tr('Data lahan "${l.name}" akan dihapus. Riwayat pemeriksaan tidak ikut terhapus.', 'Field "${l.name}" will be deleted. Inspection history is not deleted.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')),
-          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Hapus', style: TextStyle(color: Color(0xFFD32F2F)))),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Batal', 'Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Hapus', 'Delete'), style: const TextStyle(color: Color(0xFFD32F2F)))),
         ],
       ),
     );
@@ -239,14 +265,14 @@ class _LandFormPageState extends State<LandFormPage> {
 
   @override
   Widget build(BuildContext context) => SubPage(
-        title: widget.land == null ? 'Tambah Lahan' : 'Ubah Lahan',
-        action: widget.land == null ? null : IconButton(tooltip: 'Hapus', icon: const Icon(Icons.delete_outline, color: Color(0xFFD32F2F)), onPressed: _delete),
+        title: widget.land == null ? tr('Tambah Lahan', 'Add Field') : tr('Ubah Lahan', 'Edit Field'),
+        action: widget.land == null ? null : IconButton(tooltip: tr('Hapus', 'Delete'), icon: const Icon(Icons.delete_outline, color: Color(0xFFD32F2F)), onPressed: _delete),
         children: [
           cardBox(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            _f('Nama lahan', name, TextInputType.text, hint: 'mis. Sawah Utara'),
-            _f('Luas (hektare)', area, const TextInputType.numberWithOptions(decimal: true), hint: 'mis. 2 atau 0,5'),
-            _f('Lokasi', loc, TextInputType.streetAddress, hint: 'mis. Wajo, Sulawesi Selatan'),
-            _f('Deskripsi (opsional)', desc, TextInputType.multiline, hint: 'mis. varietas, sumber air', lines: 2),
+            _f(tr('Nama lahan', 'Field name'), name, TextInputType.text, hint: tr('mis. Sawah Utara', 'e.g. North Field')),
+            _f(tr('Luas (hektare)', 'Area (hectares)'), area, const TextInputType.numberWithOptions(decimal: true), hint: tr('mis. 2 atau 0,5', 'e.g. 2 or 0.5')),
+            _f(tr('Lokasi', 'Location'), loc, TextInputType.streetAddress, hint: tr('mis. Wajo, Sulawesi Selatan', 'e.g. Wajo, South Sulawesi')),
+            _f(tr('Deskripsi (opsional)', 'Description (optional)'), desc, TextInputType.multiline, hint: tr('mis. varietas, sumber air', 'e.g. variety, water source'), lines: 2),
             InkWell(
               onTap: _pickDate,
               borderRadius: BorderRadius.circular(16),
@@ -256,16 +282,19 @@ class _LandFormPageState extends State<LandFormPage> {
                 child: Row(children: [
                   const Icon(Icons.event_outlined, color: kGreen),
                   const SizedBox(width: 10),
-                  Expanded(child: Text(plant == null ? 'Tanggal tanam (opsional)' : 'Tanggal tanam: ${fmtDate(plant!)}', style: TextStyle(color: plant == null ? Colors.black54 : kDark))),
-                  if (plant != null) IconButton(tooltip: 'Kosongkan', icon: const Icon(Icons.close, size: 18), onPressed: () => setState(() => plant = null)),
+                  Expanded(
+                      child: Text(plant == null ? tr('Tanggal tanam (opsional)', 'Planting date (optional)') : tr('Tanggal tanam: ${fmtDate(plant!)}', 'Planting date: ${fmtDate(plant!)}'),
+                          style: TextStyle(color: plant == null ? Colors.black54 : kDark))),
+                  if (plant != null) IconButton(tooltip: tr('Kosongkan', 'Clear'), icon: const Icon(Icons.close, size: 18), onPressed: () => setState(() => plant = null)),
                 ]),
               ),
             ),
             const SizedBox(height: 6),
-            const Text('Tanggal tanam dipakai untuk menghitung HST dan perkiraan panen (±110 hari).', style: TextStyle(color: Colors.black54, fontSize: 12)),
+            Text(tr('Tanggal tanam dipakai untuk menghitung HST dan perkiraan panen (±110 hari).', 'The planting date is used to calculate DAP and the estimated harvest (±110 days).'),
+                style: const TextStyle(color: Colors.black54, fontSize: 12)),
             if (err != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(err!, style: const TextStyle(color: Colors.red, fontSize: 13))),
             const SizedBox(height: 14),
-            SizedBox(width: double.infinity, height: 50, child: FilledButton(style: FilledButton.styleFrom(backgroundColor: kGreen), onPressed: _save, child: const Text('Simpan'))),
+            SizedBox(width: double.infinity, height: 50, child: FilledButton(style: FilledButton.styleFrom(backgroundColor: kGreen), onPressed: _save, child: Text(tr('Simpan', 'Save')))),
           ])),
         ],
       );

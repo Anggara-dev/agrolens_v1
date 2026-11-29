@@ -1,6 +1,7 @@
 // Sumber data dipisah lewat interface agar mudah diganti dari MOCK ke backend/IoT/ML asli.
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
+import 'l10n.dart';
 import 'ml/detection.dart';
 import 'ml/sensor_validation.dart' show SensorValidation;
 
@@ -17,7 +18,7 @@ const kPhmVersion = 'PHM v4';
 String activeModelVersion = modelVersion;
 
 /// Dicatat bila hasil berasal dari mode cadangan analisis warna (model AI gagal dimuat).
-const kFallbackModel = 'Analisis warna (cadangan, tanpa model AI)';
+String get kFallbackModel => tr('Analisis warna (cadangan, tanpa model AI)', 'Color analysis (fallback, no AI model)');
 
 /// temp (°C), hum (% udara), ph, soil (% kelembapan tanah)
 class SensorData {
@@ -28,9 +29,12 @@ class SensorData {
 
 /// Batas ideal tiap sensor (dipakai gauge Monitor, ringkasan Utama, dan notifikasi).
 class Spec {
-  final String key, label, ideal;
+  final String key;
+  final String labelId, labelEn, idealId, idealEn; // teks Indonesia / English
   final double lo, hi, min, max;
-  const Spec(this.key, this.label, this.ideal, this.lo, this.hi, this.min, this.max);
+  const Spec(this.key, this.labelId, this.labelEn, this.idealId, this.idealEn, this.lo, this.hi, this.min, this.max);
+  String get label => tr(labelId, labelEn);
+  String get ideal => tr(idealId, idealEn);
   bool ok(double v) => v >= lo && v <= hi;
   double frac(double v) => ((v - min) / (max - min)).clamp(0.0, 1.0).toDouble();
 
@@ -43,10 +47,10 @@ class Spec {
 
 /// Tiga parameter utama SRS (suhu udara, pH tanah, kelembapan tanah) + kelembapan udara dari DHT22.
 const sensorSpecs = [
-  Spec('temp', 'Suhu udara', '24–32 °C', 24, 32, 15, 40),
-  Spec('ph', 'pH tanah', '5,5–7,0', 5.5, 7.0, 4, 9),
-  Spec('soil', 'Kelembapan tanah', '50–80 %', 50, 80, 0, 100),
-  Spec('hum', 'Kelembapan udara', '60–90 %', 60, 90, 0, 100),
+  Spec('temp', 'Suhu udara', 'Air temperature', '24–32 °C', '24–32 °C', 24, 32, 15, 40),
+  Spec('ph', 'pH tanah', 'Soil pH', '5,5–7,0', '5.5–7.0', 5.5, 7.0, 4, 9),
+  Spec('soil', 'Kelembapan tanah', 'Soil moisture', '50–80 %', '50–80 %', 50, 80, 0, 100),
+  Spec('hum', 'Kelembapan udara', 'Air humidity', '60–90 %', '60–90 %', 60, 90, 0, 100),
 ];
 Spec specOf(String key) => sensorSpecs.firstWhere((s) => s.key == key);
 
@@ -69,9 +73,12 @@ class ScanResult {
   final SensorValidation? check; // validasi sensor IoT terhadap hasil kamera (lib/ml/sensor_validation.dart)
   const ScanResult(this.health, this.maturity, this.pest, this.note,
       {this.spot = 90, this.title, this.label, this.level, this.advice, this.phmStatus, this.conf, this.detections = const [], this.check});
-  String get phase => maturity >= 85 ? 'Pemasakan' : (maturity >= 50 ? 'Pengisian bulir' : 'Vegetatif');
-  String get harvest => maturity >= 85 ? 'Panen ±7-10 hari' : (maturity >= 50 ? 'Panen ±3-4 minggu' : 'Panen >1 bulan');
-  String get headline => title ?? (maturity >= 85 ? 'Menjelang panen' : (maturity >= 50 ? 'Pengisian bulir' : 'Masa pertumbuhan'));
+  String get phase => maturity >= 85 ? tr('Pemasakan', 'Ripening') : (maturity >= 50 ? tr('Pengisian bulir', 'Grain filling') : tr('Vegetatif', 'Vegetative'));
+  String get harvest => maturity >= 85
+      ? tr('Panen ±7-10 hari', 'Harvest in ±7-10 days')
+      : (maturity >= 50 ? tr('Panen ±3-4 minggu', 'Harvest in ±3-4 weeks') : tr('Panen >1 bulan', 'Harvest in >1 month'));
+  String get headline =>
+      title ?? (maturity >= 85 ? tr('Menjelang panen', 'Nearing harvest') : (maturity >= 50 ? tr('Pengisian bulir', 'Grain filling') : tr('Masa pertumbuhan', 'Growth stage')));
 }
 
 /// Pembacaan sensor beserta waktu pembacaannya (FR-10, NFR-19).
@@ -125,7 +132,9 @@ class HeuristicScanService implements ScanService {
   ScanResult analyzeFrame(Uint8List? rgba) {
     if (rgba == null) {
       final m = 88 + _r.nextInt(4);
-      return ScanResult(87, m, false, 'Bulir menguning merata (±$m%), malai merunduk. Tidak ada bercak penyakit.', spot: 88);
+      return ScanResult(87, m, false,
+          tr('Bulir menguning merata (±$m%), malai merunduk. Tidak ada bercak penyakit.', 'Grains evenly yellowing (±$m%), panicles drooping. No disease spots.'),
+          spot: 88);
     }
     var yellow = 0, green = 0, dark = 0, n = 0;
     for (var i = 0; i + 3 < rgba.length; i += 4) {
@@ -159,11 +168,14 @@ class HeuristicScanService implements ScanService {
     final dk = n == 0 ? 0.0 : dark / n;
     final pest = dk > .12;
     var note = mat >= 85
-        ? 'Bulir menguning merata (±$mat%), malai merunduk. Ujung daun mengering wajar.'
+        ? tr('Bulir menguning merata (±$mat%), malai merunduk. Ujung daun mengering wajar.',
+            'Grains evenly yellowing (±$mat%), panicles drooping. Leaf tips drying normally.')
         : mat >= 50
-            ? 'Sebagian bulir mulai menguning (±$mat%).'
-            : 'Dominan hijau (±${100 - mat}%): tanaman masih fase pertumbuhan.';
-    note += pest ? ' Terdeteksi area gelap/bercak, periksa daun dan malai.' : ' Tidak ada bercak penyakit.';
+            ? tr('Sebagian bulir mulai menguning (±$mat%).', 'Some grains are starting to yellow (±$mat%).')
+            : tr('Dominan hijau (±${100 - mat}%): tanaman masih fase pertumbuhan.', 'Mostly green (±${100 - mat}%): the plant is still in the growth phase.');
+    note += pest
+        ? tr(' Terdeteksi area gelap/bercak, periksa daun dan malai.', ' Dark areas/spots detected, check leaves and panicles.')
+        : tr(' Tidak ada bercak penyakit.', ' No disease spots.');
     return ScanResult(cl(98 - dk * 250, 40, 99), mat, pest, note, spot: cl(100 - dk * 400, 0, 100));
   }
 }
@@ -181,12 +193,14 @@ class PlantHealthModel {
       final sp = specOf(e.key), v = env.of(e.key);
       if (!sp.ok(v)) {
         health -= e.value;
-        issues.add('${sp.label.toLowerCase()} ${v < sp.lo ? "di bawah" : "di atas"} ideal');
+        issues.add(tr('${sp.label.toLowerCase()} ${v < sp.lo ? "di bawah" : "di atas"} ideal', '${sp.label.toLowerCase()} ${v < sp.lo ? "below" : "above"} ideal'));
       }
     }
     final envNote = available.isEmpty
-        ? ' Data sensor tidak tersedia, penilaian hanya dari visual.'
-        : (issues.isEmpty ? ' Lingkungan (sensor) dalam batas ideal.' : ' Lingkungan: ${issues.join(", ")}.');
+        ? tr(' Data sensor tidak tersedia, penilaian hanya dari visual.', ' Sensor data unavailable, assessment is visual only.')
+        : (issues.isEmpty
+            ? tr(' Lingkungan (sensor) dalam batas ideal.', ' Environment (sensors) within ideal limits.')
+            : tr(' Lingkungan: ${issues.join(", ")}.', ' Environment: ${issues.join(", ")}.'));
     return ScanResult(cl(health, 0, 100), visual.maturity, visual.pest, visual.note + envNote, spot: visual.spot);
   }
 }

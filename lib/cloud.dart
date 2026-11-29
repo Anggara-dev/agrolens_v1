@@ -8,12 +8,15 @@
 //   users/{uid}/records/{key}          sesi pemeriksaan + snapshot sensor
 //   users/{uid}/notifs/{id}            notifikasi
 //   users/{uid}/threads/{id}           percakapan Ask AgroLens
+//   pushTokens/{uid}/{key}             token FCM HP + bahasa & preferensi (lib/push_service.dart)
+//   pushState/{deviceId}               status peringatan terakhir (hanya Cloud Functions)
 import 'dart:async';
 import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'l10n.dart';
 import 'data.dart';
 
 /// Android memakai Firebase; web (pratinjau) memakai akun & data lokal.
@@ -117,33 +120,40 @@ String authMessage(Object e) {
     // "[16] Account reauth failed" / "[10]" / DEVELOPER_ERROR: Google menolak aplikasi karena
     // SHA-1 kunci penanda tangan APK belum terdaftar di Firebase (bukan dibatalkan pengguna).
     if (d.contains('[16]') || d.contains('reauth') || d.contains('[10]') || d.contains('developer_error')) {
-      return 'Masuk dengan Google ditolak: sidik jari SHA-1 aplikasi ini belum terdaftar di Firebase. '
-          'Tambahkan SHA-1 di Firebase Console lalu perbarui google-services.json.';
+      return tr(
+          'Masuk dengan Google ditolak: sidik jari SHA-1 aplikasi ini belum terdaftar di Firebase. '
+              'Tambahkan SHA-1 di Firebase Console lalu perbarui google-services.json.',
+          "Google sign-in rejected: this app's SHA-1 fingerprint is not registered in Firebase. "
+              'Add the SHA-1 in the Firebase Console and update google-services.json.');
     }
     final userCancel = d.isEmpty || d.contains('cancel') || d.contains('user');
     return switch (e.code) {
       GoogleSignInExceptionCode.canceled || GoogleSignInExceptionCode.interrupted =>
-        userCancel ? 'Masuk dengan Google dibatalkan.' : 'Masuk dengan Google gagal: ${e.description}',
+        userCancel ? tr('Masuk dengan Google dibatalkan.', 'Google sign-in canceled.') : tr('Masuk dengan Google gagal: ${e.description}', 'Google sign-in failed: ${e.description}'),
       GoogleSignInExceptionCode.clientConfigurationError || GoogleSignInExceptionCode.providerConfigurationError =>
-        'Masuk dengan Google belum dikonfigurasi: tambahkan SHA-1 di Firebase lalu perbarui google-services.json.',
-      GoogleSignInExceptionCode.uiUnavailable => 'Akun Google tidak bisa dipilih di perangkat ini. Pastikan ada akun Google di HP.',
-      _ => 'Masuk dengan Google gagal (${e.code.name}). Coba lagi.',
+        tr('Masuk dengan Google belum dikonfigurasi: tambahkan SHA-1 di Firebase lalu perbarui google-services.json.',
+            'Google sign-in is not configured: add the SHA-1 in Firebase and update google-services.json.'),
+      GoogleSignInExceptionCode.uiUnavailable =>
+        tr('Akun Google tidak bisa dipilih di perangkat ini. Pastikan ada akun Google di HP.', 'No Google account can be chosen on this device. Make sure the phone has a Google account.'),
+      _ => tr('Masuk dengan Google gagal (${e.code.name}). Coba lagi.', 'Google sign-in failed (${e.code.name}). Try again.'),
     };
   }
   debugPrint('AgroLens AUTH ERROR: $e');
-  if (e is! FirebaseAuthException) return 'Terjadi kesalahan. Periksa koneksi internet lalu coba lagi.';
+  if (e is! FirebaseAuthException) return tr('Terjadi kesalahan. Periksa koneksi internet lalu coba lagi.', 'Something went wrong. Check your internet connection and try again.');
   return switch (e.code) {
-    'invalid-email' => 'Format email tidak valid.',
-    'user-not-found' || 'wrong-password' || 'invalid-credential' => 'Email atau kata sandi salah.',
-    'user-disabled' => 'Akun ini dinonaktifkan.',
-    'email-already-in-use' => 'Email sudah terdaftar.',
-    'weak-password' => 'Kata sandi terlalu lemah (minimal 8 karakter).',
-    'too-many-requests' => 'Terlalu banyak percobaan. Coba lagi beberapa saat lagi.',
-    'network-request-failed' => 'Tidak ada koneksi internet.',
-    'requires-recent-login' => 'Silakan keluar lalu masuk lagi untuk mengubah data ini.',
-    'operation-not-allowed' => 'Metode masuk ini belum diaktifkan di Firebase Console (Authentication → Sign-in method).',
-    'account-exists-with-different-credential' => 'Email ini sudah terdaftar dengan metode lain. Masuk memakai email dan kata sandi.',
-    _ => 'Gagal (${e.code}). Coba lagi.',
+    'invalid-email' => tr('Format email tidak valid.', 'Invalid email format.'),
+    'user-not-found' || 'wrong-password' || 'invalid-credential' => tr('Email atau kata sandi salah.', 'Wrong email or password.'),
+    'user-disabled' => tr('Akun ini dinonaktifkan.', 'This account has been disabled.'),
+    'email-already-in-use' => tr('Email sudah terdaftar.', 'Email is already registered.'),
+    'weak-password' => tr('Kata sandi terlalu lemah (minimal 8 karakter).', 'Password is too weak (at least 8 characters).'),
+    'too-many-requests' => tr('Terlalu banyak percobaan. Coba lagi beberapa saat lagi.', 'Too many attempts. Try again in a moment.'),
+    'network-request-failed' => tr('Tidak ada koneksi internet.', 'No internet connection.'),
+    'requires-recent-login' => tr('Silakan keluar lalu masuk lagi untuk mengubah data ini.', 'Please sign out and sign in again to change this data.'),
+    'operation-not-allowed' => tr('Metode masuk ini belum diaktifkan di Firebase Console (Authentication → Sign-in method).',
+        'This sign-in method is not enabled in the Firebase Console (Authentication → Sign-in method).'),
+    'account-exists-with-different-credential' => tr('Email ini sudah terdaftar dengan metode lain. Masuk memakai email dan kata sandi.',
+        'This email is registered with another method. Sign in with email and password.'),
+    _ => tr('Gagal (${e.code}). Coba lagi.', 'Failed (${e.code}). Try again.'),
   };
 }
 

@@ -2,6 +2,7 @@
 // Dipakai oleh label Scan AR (diketuk), hasil Scan 2D, dan detail Riwayat.
 import 'package:flutter/material.dart';
 
+import '../../l10n.dart';
 import '../../ml/plant_health_model.dart' show kDisclaimer, kNamaPenyakit;
 import '../../ml/sensor_validation.dart';
 import 'detection_painter.dart' show kWarnaKelas;
@@ -73,7 +74,7 @@ class SensorCheckView extends StatelessWidget {
           ),
         if (v.yellowing) ...[
           const SizedBox(height: 12),
-          Text('Daun menguning (±${v.yellowPct}% area kuning): kemungkinan penyebab',
+          Text(tr('Daun menguning (±${v.yellowPct}% area kuning): kemungkinan penyebab', 'Yellowing leaves (±${v.yellowPct}% yellow area): possible causes'),
               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
           for (final c in v.causes)
             Padding(
@@ -86,10 +87,10 @@ class SensorCheckView extends StatelessWidget {
         ],
         if (v.others.isNotEmpty) ...[
           const SizedBox(height: 14),
-          const Text('Kemungkinan penyakit lain', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+          Text(tr('Kemungkinan penyakit lain', 'Other possible diseases'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
           const SizedBox(height: 2),
-          const Text('Juga terdeteksi kamera dengan keyakinan lebih rendah. Diagnosis utama tetap hasil di atas.',
-              style: TextStyle(fontSize: 12, color: Colors.black54)),
+          Text(tr('Juga terdeteksi kamera dengan keyakinan lebih rendah. Diagnosis utama tetap hasil di atas.', 'Also detected by the camera with lower confidence. The main diagnosis is still the result above.'),
+              style: const TextStyle(fontSize: 12, color: Colors.black54)),
           for (final o in v.others) _AltRow(o),
         ],
       ]);
@@ -192,10 +193,10 @@ class ScanDetailBody extends StatelessWidget {
   });
 
   static String statusText(String s) => switch (s) {
-        'terindikasi' => 'Terindikasi',
-        'sehat' => 'Sehat',
-        'waspada' => 'Waspada',
-        _ => 'Tidak pasti',
+        'terindikasi' => tr('Terindikasi', 'Indicated'),
+        'sehat' => tr('Sehat', 'Healthy'),
+        'waspada' => tr('Waspada', 'Caution'),
+        _ => tr('Tidak pasti', 'Uncertain'),
       };
 
   Widget _cap(String t) => Padding(
@@ -219,20 +220,21 @@ class ScanDetailBody extends StatelessWidget {
         ]),
         const SizedBox(height: 4),
         Text(
-          '${statusText(status)}${conf == null ? '' : ' · keyakinan $conf%'}${level == null ? '' : ' ($level)'}',
+          '${statusText(status)}${conf == null ? '' : tr(' · keyakinan $conf%', ' · confidence $conf%')}${level == null ? '' : ' (${levelName(level)})'}',
           style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 4),
-        const Text(
-          'Diagnosis dari kamera: YOLO dan MobileNetV3 mencocokkan gambar dengan dataset gambar penyakit padi.',
-          style: TextStyle(fontSize: 12, color: Colors.black54),
+        Text(
+          tr('Diagnosis dari kamera: YOLO dan MobileNetV3 mencocokkan gambar dengan dataset gambar penyakit padi.',
+              'Camera diagnosis: YOLO and MobileNetV3 match the image against a dataset of rice disease images.'),
+          style: const TextStyle(fontSize: 12, color: Colors.black54),
         ),
-        _cap('VALIDASI SENSOR IoT'),
+        _cap(tr('VALIDASI SENSOR IoT', 'IoT SENSOR VALIDATION')),
         if (c == null)
-          const Text('Belum ada validasi sensor untuk hasil ini.', style: TextStyle(fontSize: 13))
+          Text(tr('Belum ada validasi sensor untuk hasil ini.', 'No sensor validation for this result yet.'), style: const TextStyle(fontSize: 13))
         else
           SensorCheckView(c),
-        _cap('SARAN TINDAKAN'),
+        _cap(tr('SARAN TINDAKAN', 'SUGGESTED ACTIONS')),
         for (final (i, a) in advice.indexed)
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
@@ -242,7 +244,7 @@ class ScanDetailBody extends StatelessWidget {
             ]),
           ),
         const SizedBox(height: 10),
-        const Text(kDisclaimer, style: TextStyle(fontSize: 11, color: Colors.black45)),
+        Text(kDisclaimer, style: const TextStyle(fontSize: 11, color: Colors.black45)),
       ],
     );
   }

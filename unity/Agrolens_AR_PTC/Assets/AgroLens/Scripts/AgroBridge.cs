@@ -87,6 +87,9 @@ namespace AgroLens.AR
                     case "validated":
                         ResultReceived?.Invoke(JsonUtility.FromJson<ResultMsg>(json));
                         break;
+                    case "lang":
+                        Loc.SetLang(JsonUtility.FromJson<LangMsg>(json).lang);
+                        break;
                     default:
                         CommandReceived?.Invoke(type);
                         break;

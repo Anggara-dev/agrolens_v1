@@ -5,6 +5,7 @@
 // Faktor lingkungan per penyakit mengacu pada: PhilRice, "Major diseases of the rice plant in the
 // Philippines" (blas: kondisi tanah kering/aerobik; hawar daun bakteri: lahan tergenang terus-menerus;
 // tungro: ditularkan wereng hijau). Ambang pH & kelembapan = NILAI AWAL, wajib dikalibrasi.
+import '../l10n.dart';
 import 'detection.dart';
 import 'sensor_reading.dart';
 
@@ -235,17 +236,27 @@ PlantHealthResult evaluatePlantHealth(
   );
 }
 
-// ------------------------------------------------------------------ teks untuk pengguna (NFR-05)
-const Map<String, String> kNamaPenyakit = {
+/// ------------------------------------------------------------------ teks untuk pengguna (NFR-05)
+const Map<String, String> _namaId = {
   'Blast': 'Blas',
   'Blight': 'Hawar Daun Bakteri',
   'Brown Spot': 'Bercak Cokelat',
   'Tungro': 'Tungro',
   'Healthy': 'Sehat',
 };
+const Map<String, String> _namaEn = {
+  'Blast': 'Blast',
+  'Blight': 'Bacterial Leaf Blight',
+  'Brown Spot': 'Brown Spot',
+  'Tungro': 'Tungro',
+  'Healthy': 'Healthy',
+};
 
-const String kDisclaimer =
-    'Hasil ini adalah informasi pendukung, bukan pengganti pemeriksaan oleh ahli/penyuluh pertanian.';
+/// Nama penyakit untuk pengguna, mengikuti bahasa aktif.
+Map<String, String> get kNamaPenyakit => isEn ? _namaEn : _namaId;
+
+String get kDisclaimer => tr('Hasil ini adalah informasi pendukung, bukan pengganti pemeriksaan oleh ahli/penyuluh pertanian.',
+    'This result is supporting information, not a substitute for an examination by an agricultural expert/extension officer.');
 
 class HealthDescription {
   final String title;
@@ -255,10 +266,18 @@ class HealthDescription {
   const HealthDescription(this.title, this.subtitle, this.notes, this.recommendations);
 }
 
-String _fmt(double? v, [int digits = 1]) => v == null ? '-' : v.toStringAsFixed(digits).replaceAll('.', ',');
+String _fmt(double? v, [int digits = 1]) => v == null ? '-' : decStr(v, digits);
 
 /// Waktu pembacaan sensor untuk keterangan FR-32, mis. "08.05, 2/11".
 String _when(DateTime t) => '${t.hour.toString().padLeft(2, '0')}.${t.minute.toString().padLeft(2, '0')}, ${t.day}/${t.month}';
+
+/// Jumlah bercak ('sedikit' | 'sedang' | 'banyak').
+String _lesionName(String l) => switch (l) {
+      'sedikit' => tr('sedikit', 'few'),
+      'sedang' => tr('sedang', 'moderate'),
+      'banyak' => tr('banyak', 'many'),
+      _ => l,
+    };
 
 HealthDescription describeHealth(PlantHealthResult r, {PlantHealthConfig cfg = const PlantHealthConfig()}) {
   final name = r.label == null ? null : kNamaPenyakit[r.label] ?? r.label!;
@@ -266,63 +285,84 @@ HealthDescription describeHealth(PlantHealthResult r, {PlantHealthConfig cfg = c
   String title;
   switch (r.status) {
     case 'terindikasi':
-      title = 'Terindikasi $name';
+      title = tr('Terindikasi $name', '$name indicated');
       break;
     case 'sehat':
-      title = 'Tanaman tampak sehat';
+      title = tr('Tanaman tampak sehat', 'Plant looks healthy');
       break;
     case 'waspada':
-      title = 'Perlu diperiksa lebih lanjut';
+      title = tr('Perlu diperiksa lebih lanjut', 'Needs further inspection');
       break;
     default:
-      title = 'Belum dapat dipastikan';
+      title = tr('Belum dapat dipastikan', 'Not yet conclusive');
   }
   // v4: sebutkan sumber angka agar sama dengan yang terlihat (label kotak = confidence YOLO)
-  final src = r.scene == 'kanopi' ? 'klasifikasi kanopi oleh CNN' : 'deteksi YOLO';
+  final src = r.scene == 'kanopi' ? tr('klasifikasi kanopi oleh CNN', 'CNN canopy classification') : tr('deteksi YOLO', 'YOLO detection');
   final subtitle = r.status == 'tidak_pasti'
-      ? (r.visualNotes.contains('menunggu_cnn') ? 'Menganalisis kondisi kanopi…' : 'Arahkan kamera lebih dekat ke daun')
-      : 'Keyakinan ${r.level} ($pct dari $src)';
+      ? (r.visualNotes.contains('menunggu_cnn')
+          ? tr('Menganalisis kondisi kanopi…', 'Analyzing canopy condition…')
+          : tr('Arahkan kamera lebih dekat ke daun', 'Move the camera closer to the leaves'))
+      : tr('Keyakinan ${levelName(r.level)} ($pct dari $src)', '${levelName(r.level)} confidence ($pct from $src)');
 
   final s = r.sensor;
   final notes = <String>[];
   if (r.status == 'waspada') {
-    notes.add('Sebagian besar daun tampak sehat, tetapi terdeteksi gejala penyakit pada sebagian area.');
+    notes.add(tr('Sebagian besar daun tampak sehat, tetapi terdeteksi gejala penyakit pada sebagian area.',
+        'Most leaves look healthy, but disease symptoms were detected in some areas.'));
   }
   if (r.visualNotes.contains('hanya_cnn')) {
-    notes.add('Model deteksi belum menemukan gejala pada daun; hasil klasifikasi saja belum cukup.');
+    notes.add(tr('Model deteksi belum menemukan gejala pada daun; hasil klasifikasi saja belum cukup.',
+        'The detection model has not found symptoms on the leaves; classification alone is not enough.'));
   }
   if (r.scene == 'kanopi' && r.status != 'tidak_pasti') {
-    notes.add('Foto sawah (kanopi): YOLO memastikan ada tanaman padi, jenis kondisinya ditentukan CNN '
-        'yang dilatih pada foto sawah.');
+    notes.add(tr(
+        'Foto sawah (kanopi): YOLO memastikan ada tanaman padi, jenis kondisinya ditentukan CNN '
+            'yang dilatih pada foto sawah.',
+        'Field photo (canopy): YOLO confirms rice plants are present; the condition is determined by a CNN '
+            'trained on field photos.'));
   }
   if (r.lesionLevel != null && r.lesionCount > 0) {
-    notes.add('Terdeteksi ${r.lesionCount} bercak pada tampilan kamera (${r.lesionLevel}).');
+    notes.add(tr('Terdeteksi ${r.lesionCount} bercak pada tampilan kamera (${_lesionName(r.lesionLevel!)}).',
+        '${r.lesionCount} lesions detected in the camera view (${_lesionName(r.lesionLevel!)}).'));
   }
   for (final n in r.envNotes) {
     switch (n) {
       case 'sensor_tidak_tersedia':
-        notes.add('Data sensor IoT tidak tersedia — penilaian hanya berdasarkan analisis visual.');
+        notes.add(tr('Data sensor IoT tidak tersedia — penilaian hanya berdasarkan analisis visual.',
+            'IoT sensor data unavailable — assessment is based on visual analysis only.'));
         break;
       case 'sensor_kedaluwarsa':
-        notes.add('Data sensor bukan data terkini${s == null ? '' : ' (dibaca ${_when(s.timestamp)})'}; '
-            'dipakai sebagai data terakhir yang tersimpan.');
+        notes.add(tr(
+            'Data sensor bukan data terkini${s == null ? '' : ' (dibaca ${_when(s.timestamp)})'}; '
+                'dipakai sebagai data terakhir yang tersimpan.',
+            'Sensor data is not current${s == null ? '' : ' (read ${_when(s.timestamp)})'}; '
+                'used as the last stored data.'));
         break;
       case 'ph_rendah':
-        notes.add('pH tanah ${_fmt(s?.soilPh)} di bawah nilai acuan ${_fmt(cfg.phLow)}.');
+        notes.add(tr('pH tanah ${_fmt(s?.soilPh)} di bawah nilai acuan ${_fmt(cfg.phLow)}.',
+            'Soil pH ${_fmt(s?.soilPh)} is below the reference value ${_fmt(cfg.phLow)}.'));
         break;
       case 'ph_tinggi':
-        notes.add('pH tanah ${_fmt(s?.soilPh)} di atas nilai acuan ${_fmt(cfg.phHigh)}.');
+        notes.add(tr('pH tanah ${_fmt(s?.soilPh)} di atas nilai acuan ${_fmt(cfg.phHigh)}.',
+            'Soil pH ${_fmt(s?.soilPh)} is above the reference value ${_fmt(cfg.phHigh)}.'));
         break;
       case 'blast_tanah_kering':
-        notes.add('Kelembapan tanah rendah (${_fmt(s?.soilMoisturePct, 0)}%). Tanah kering/aerobik termasuk '
-            'kondisi yang mendukung penyakit blas.');
+        notes.add(tr(
+            'Kelembapan tanah rendah (${_fmt(s?.soilMoisturePct, 0)}%). Tanah kering/aerobik termasuk '
+                'kondisi yang mendukung penyakit blas.',
+            'Low soil moisture (${_fmt(s?.soilMoisturePct, 0)}%). Dry/aerobic soil is a condition '
+                'that favors blast disease.'));
         break;
       case 'blight_tergenang':
-        notes.add('Kelembapan tanah sangat tinggi (${_fmt(s?.soilMoisturePct, 0)}%). Lahan yang terus-menerus '
-            'tergenang mendukung hawar daun bakteri.');
+        notes.add(tr(
+            'Kelembapan tanah sangat tinggi (${_fmt(s?.soilMoisturePct, 0)}%). Lahan yang terus-menerus '
+                'tergenang mendukung hawar daun bakteri.',
+            'Very high soil moisture (${_fmt(s?.soilMoisturePct, 0)}%). Continuously flooded fields '
+                'favor bacterial leaf blight.'));
         break;
       case 'tungro_vektor':
-        notes.add('Tungro ditularkan oleh wereng hijau; data sensor tidak menentukan risiko tungro.');
+        notes.add(tr('Tungro ditularkan oleh wereng hijau; data sensor tidak menentukan risiko tungro.',
+            'Tungro is transmitted by green leafhoppers; sensor data does not determine tungro risk.'));
         break;
     }
   }
@@ -331,41 +371,45 @@ HealthDescription describeHealth(PlantHealthResult r, {PlantHealthConfig cfg = c
   switch (r.status == 'tidak_pasti' ? null : r.label) {
     case 'Blast':
       rec.addAll([
-        'Hindari pemupukan nitrogen berlebih.',
-        'Atur pengairan dan hindari jarak tanam terlalu rapat.',
-        'Musnahkan sisa tanaman yang terinfeksi.',
-        'Konsultasikan penggunaan fungisida dan varietas tahan dengan penyuluh.',
+        tr('Hindari pemupukan nitrogen berlebih.', 'Avoid excessive nitrogen fertilization.'),
+        tr('Atur pengairan dan hindari jarak tanam terlalu rapat.', 'Manage irrigation and avoid planting too densely.'),
+        tr('Musnahkan sisa tanaman yang terinfeksi.', 'Destroy infected plant residues.'),
+        tr('Konsultasikan penggunaan fungisida dan varietas tahan dengan penyuluh.',
+            'Consult an extension officer about fungicide use and resistant varieties.'),
       ]);
       break;
     case 'Blight':
       rec.addAll([
-        'Hindari genangan terus-menerus; pertahankan tinggi air sekitar 2–3 cm.',
-        'Gunakan pupuk sesuai dosis (hindari nitrogen berlebih).',
-        'Kurangi pelukaan tanaman dan bersihkan gulma secara rutin.',
-        'Gunakan benih sehat atau varietas tahan pada musim berikutnya.',
+        tr('Hindari genangan terus-menerus; pertahankan tinggi air sekitar 2–3 cm.',
+            'Avoid continuous flooding; keep the water level around 2–3 cm.'),
+        tr('Gunakan pupuk sesuai dosis (hindari nitrogen berlebih).', 'Apply fertilizer at the recommended dose (avoid excess nitrogen).'),
+        tr('Kurangi pelukaan tanaman dan bersihkan gulma secara rutin.', 'Minimize plant injury and remove weeds regularly.'),
+        tr('Gunakan benih sehat atau varietas tahan pada musim berikutnya.', 'Use healthy seed or resistant varieties next season.'),
       ]);
       break;
     case 'Tungro':
       rec.addAll([
-        'Cabut dan musnahkan tanaman bergejala sedini mungkin.',
-        'Waspadai populasi wereng hijau sebagai penular.',
-        'Terapkan tanam serempak dan masa bera di area terdampak.',
-        'Gunakan varietas tahan pada musim berikutnya.',
+        tr('Cabut dan musnahkan tanaman bergejala sedini mungkin.', 'Uproot and destroy symptomatic plants as early as possible.'),
+        tr('Waspadai populasi wereng hijau sebagai penular.', 'Watch green leafhopper populations, the disease vector.'),
+        tr('Terapkan tanam serempak dan masa bera di area terdampak.', 'Practice synchronized planting and a fallow period in affected areas.'),
+        tr('Gunakan varietas tahan pada musim berikutnya.', 'Use resistant varieties next season.'),
       ]);
       break;
     case 'Brown Spot':
       rec.addAll([
-        'Lakukan uji kondisi hara tanah.',
-        'Konsultasikan langkah pengendalian bercak cokelat dengan penyuluh pertanian.',
+        tr('Lakukan uji kondisi hara tanah.', 'Test the soil nutrient status.'),
+        tr('Konsultasikan langkah pengendalian bercak cokelat dengan penyuluh pertanian.',
+            'Consult an agricultural extension officer about brown spot control.'),
       ]);
       break;
     case 'Healthy':
       rec.add(r.status == 'waspada'
-          ? 'Periksa daun di sekitar area yang terdeteksi bergejala.'
-          : 'Lanjutkan pemantauan rutin.');
+          ? tr('Periksa daun di sekitar area yang terdeteksi bergejala.', 'Inspect leaves around the area where symptoms were detected.')
+          : tr('Lanjutkan pemantauan rutin.', 'Continue routine monitoring.'));
       break;
     default:
-      rec.add('Dekatkan kamera ke daun (±20–30 cm), pastikan cahaya cukup, dan tahan kamera tetap stabil.');
+      rec.add(tr('Dekatkan kamera ke daun (±20–30 cm), pastikan cahaya cukup, dan tahan kamera tetap stabil.',
+          'Bring the camera close to the leaves (±20–30 cm), make sure there is enough light, and hold the camera steady.'));
   }
   return HealthDescription(title, subtitle, notes, rec);
 }

@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../l10n.dart';
+import '../state.dart' show app;
 
 const kDark = Color(0xFF1F4D2B);
 const kGreen = Color(0xFF2E6B34);
@@ -34,11 +36,43 @@ class AppImage extends StatelessWidget {
 Widget gradientBox(List<Color> colors) => Container(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: colors)));
 
 ({String label, Color bg, Color fg}) statusStyle(String s) => switch (s) {
-      'gangguan' => (label: 'Terindikasi Gangguan', bg: const Color(0xFFF8D0D0), fg: const Color(0xFFB02A2A)),
-      'pantau' => (label: 'Perlu Dipantau', bg: const Color(0xFFF6DDB0), fg: const Color(0xFF8A5A00)),
+      'gangguan' => (label: tr('Terindikasi Gangguan', 'Problem Indicated'), bg: const Color(0xFFF8D0D0), fg: const Color(0xFFB02A2A)),
+      'pantau' => (label: tr('Perlu Dipantau', 'Needs Monitoring'), bg: const Color(0xFFF6DDB0), fg: const Color(0xFF8A5A00)),
       'normal' => (label: 'Normal', bg: const Color(0xFF8DC21F), fg: Colors.white),
-      _ => (label: 'Kondisi Baik', bg: kChip, fg: kDark),
+      _ => (label: tr('Kondisi Baik', 'Good Condition'), bg: kChip, fg: kDark),
     };
+
+/// Tombol kecil "ID | EN" untuk mengganti bahasa sebelum masuk (Landing, Login). Di dalam aplikasi:
+/// Akun → Preferensi → Bahasa.
+class LangToggle extends StatelessWidget {
+  const LangToggle({super.key});
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<AppLang>(valueListenable: appLang, builder: (context, _, _) => _build());
+
+  Widget _build() {
+    Widget opt(String code, String name) {
+      final on = langCode == code;
+      return InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: on ? null : () => app.setLang(name),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(color: on ? kGreen : Colors.transparent, borderRadius: BorderRadius.circular(14)),
+          child: Text(code.toUpperCase(), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: on ? Colors.white : kDark)),
+        ),
+      );
+    }
+
+    return Semantics(
+      label: tr('Bahasa', 'Language'),
+      child: Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(color: Colors.white.withValues(alpha: .85), borderRadius: BorderRadius.circular(17)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [opt('id', kLangId), opt('en', kLangEn)]),
+      ),
+    );
+  }
+}
 
 void go(BuildContext c, Widget w) => Navigator.push(c, MaterialPageRoute(builder: (_) => w));
 
@@ -103,11 +137,11 @@ class BottomBar extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 12),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(30), boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 12)]),
               child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                item(0, '', Icons.home_outlined, 'Utama'),
+                item(0, '', Icons.home_outlined, tr('Utama', 'Home')),
                 item(1, 'nav_monitor', Icons.analytics_outlined, 'Monitor'),
-                const Expanded(child: Text('Deteksi', textAlign: TextAlign.center, maxLines: 1, style: TextStyle(fontSize: 11, color: Colors.black54))),
-                item(3, 'nav_history', Icons.history, 'Riwayat'),
-                item(4, '', Icons.person_outline, 'Akun'),
+                Expanded(child: Text(tr('Deteksi', 'Detect'), textAlign: TextAlign.center, maxLines: 1, style: const TextStyle(fontSize: 11, color: Colors.black54))),
+                item(3, 'nav_history', Icons.history, tr('Riwayat', 'History')),
+                item(4, '', Icons.person_outline, tr('Akun', 'Account')),
               ]),
             ),
           ),
