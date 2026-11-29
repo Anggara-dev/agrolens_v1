@@ -580,14 +580,10 @@ class AppState extends ChangeNotifier {
         phone = p;
       });
 
-  /// Dijalankan sebelum keluar akun selagi sesi masih aktif (mis. menghapus token FCM perangkat ini).
-  Future<void> Function()? beforeLogout;
-
   Future<void> logout() async {
-    await systemNotifier.clear();
+    await systemNotifier.clear(); // jadwal pengingat & notifikasi di status bar milik akun ini
     if (useFirebase) {
       _sync?.cancel();
-      await beforeLogout?.call().timeout(const Duration(seconds: 5), onTimeout: () {}).catchError((_) {});
       await _pushNow().timeout(const Duration(seconds: 5), onTimeout: () {}); // kirim perubahan terakhir
       await fbAuth.signOut().catchError((_) {});
       await signOutGoogle();

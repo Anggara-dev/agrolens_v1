@@ -105,40 +105,6 @@
     "passwordResets": {
       ".read": false,
       ".write": false
-    },
-    "pushTokens": {
-      "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid",
-        "$key": {
-          ".validate": "newData.hasChildren(['token', 'lang'])",
-          "token": {
-            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 4096"
-          },
-          "lang": {
-            ".validate": "newData.val() === 'id' || newData.val() === 'en'"
-          },
-          "sensor": {
-            ".validate": "newData.isBoolean()"
-          },
-          "sensors": {
-            ".validate": "newData.isString() && newData.val().length <= 64"
-          },
-          "device": {
-            ".validate": "newData.isString() && newData.val().length <= 64"
-          },
-          "t": {
-            ".validate": "newData.isNumber()"
-          },
-          "$other": {
-            ".validate": false
-          }
-        }
-      }
-    },
-    "pushState": {
-      ".read": false,
-      ".write": false
     }
   }
 }

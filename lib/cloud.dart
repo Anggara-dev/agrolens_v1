@@ -8,8 +8,6 @@
 //   users/{uid}/records/{key}          sesi pemeriksaan + snapshot sensor
 //   users/{uid}/notifs/{id}            notifikasi
 //   users/{uid}/threads/{id}           percakapan Ask AgroLens
-//   pushTokens/{uid}/{key}             token FCM HP + bahasa & preferensi (lib/push_service.dart)
-//   pushState/{deviceId}               status peringatan terakhir (hanya Cloud Functions)
 import 'dart:async';
 import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart';

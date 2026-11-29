@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
@@ -10,7 +8,6 @@ import 'data.dart';
 import 'firebase_options.dart';
 import 'l10n.dart';
 import 'nlp/nlp_chat_service.dart';
-import 'push_service.dart';
 import 'state.dart';
 import 'system_notifications.dart';
 import 'screens/landing.dart';
@@ -28,19 +25,13 @@ Future<void> main() async {
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: Colors.transparent, statusBarIconBrightness: Brightness.dark, systemNavigationBarColor: Colors.transparent));
   // Notifikasi di status bar HP: disiapkan sebelum app.load agar pengingat bisa langsung dijadwalkan.
   systemNotifier.onOpen = _openFromNotification;
-  pushService.onOpen = _openFromNotification;
   await systemNotifier.init();
   await app.load();
   chatService = NlpChatService(); // Ask AgroLens: NLP on-device (lib/nlp/)
   if (useFirebase) {
-    await pushService.init();
-    app.beforeLogout = pushService.unregister;
     // Data perangkat hanya bisa dibaca pengguna yang masuk: berlangganan ulang tiap status login berubah.
     fbAuth.authStateChanges().listen((u) {
-      if (u != null) {
-        startSensors();
-        unawaited(pushService.register(u.uid));
-      }
+      if (u != null) startSensors();
     });
   } else {
     startSensors();
@@ -57,11 +48,10 @@ void _openFromNotification(String action) {
   openNotifAction(nav, action, fromSystem: true);
 }
 
-/// Aplikasi dibuka dengan mengetuk notifikasi (lokal atau FCM) saat belum berjalan.
+/// Aplikasi dibuka dengan mengetuk notifikasi saat belum berjalan.
 void openLaunchNotification() {
-  final a = systemNotifier.launchAction ?? pushService.launchAction;
+  final a = systemNotifier.launchAction;
   systemNotifier.launchAction = null;
-  pushService.launchAction = null;
   if (a != null) _openFromNotification(a);
 }
 

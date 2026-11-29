@@ -4,9 +4,10 @@
 //   sedang di latar belakang. Saat aplikasi dibuka, cukup daftar Notifikasi di dalam aplikasi.
 // - Pengingat scan harian dan jadwal panen dijadwalkan ke Android, jadi tetap muncul walaupun
 //   aplikasi sudah ditutup (dijadwalkan ulang tiap kali data berubah, dan setelah HP restart).
-// - Peringatan sensor saat aplikasi ditutup dikirim server lewat FCM (functions/index.js). Tag+id
-//   notifikasinya sama dengan [sensorKey]/[deviceKey], sehingga notifikasi dari aplikasi dan dari
-//   server saling menggantikan, tidak muncul dobel.
+// - Peringatan sensor dan status alat IoT memakai tag tetap ([sensorKey]/[deviceKey]), sehingga
+//   notifikasi baru untuk sensor yang sama menggantikan yang lama, tidak menumpuk.
+// Tanpa server (paket Firebase Spark gratis): peringatan sensor hanya muncul selama aplikasi masih
+// hidup (dibuka atau di latar belakang).
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -19,7 +20,7 @@ import 'land.dart';
 /// Identitas notifikasi sistem. Android mengganti notifikasi dengan tag + id yang sama.
 typedef NotifKey = ({String tag, int id});
 
-/// Peringatan sensor (sama dengan tag FCM dari server; FCM memakai id 0).
+/// Peringatan sensor (satu notifikasi per sensor; yang baru menggantikan yang lama).
 NotifKey sensorKey(String sensor) => (tag: 'sensor_$sensor', id: 0);
 
 /// Status perangkat IoT (terputus / terhubung kembali).
@@ -65,7 +66,7 @@ class SystemNotifier {
   String _plannedSig = '';
   final Set<int> _plannedIds = {};
 
-  /// Dipanggil saat notifikasi (lokal atau FCM) diketuk. [action] = NotifItem.action.
+  /// Dipanggil saat notifikasi diketuk. [action] = NotifItem.action.
   void Function(String action)? onOpen;
 
   /// Aksi dari notifikasi yang membuka aplikasi saat aplikasi belum berjalan.
@@ -74,7 +75,7 @@ class SystemNotifier {
   static const _green = Color(0xFF2E6B34);
   static const _icon = 'ic_stat_agrolens';
 
-  /// Saluran notifikasi Android. 'alerts' juga dipakai FCM (AndroidManifest default channel).
+  /// Saluran notifikasi Android (bisa diatur pengguna di Pengaturan HP → Aplikasi → AgroLens).
   static List<AndroidNotificationChannel> get channels => [
         AndroidNotificationChannel('alerts', tr('Peringatan lahan', 'Field alerts'),
             description: tr('Sensor di luar batas ideal, perangkat IoT terputus, dan hasil Scan yang perlu perhatian',

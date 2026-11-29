@@ -25,10 +25,6 @@ users/
     activeLand:         id lahan yang dipakai di Utama/Monitor/Scan
 passwordResets/
   <sha256(email)>:      hash kode verifikasi 6 digit, masa berlaku, percobaan  ← hanya Cloud Functions
-pushTokens/
-  <uid>/<token>:        { token, lang, sensor, sensors, device, t }  ← token FCM HP (push notification)
-pushState/
-  <deviceId>:           status peringatan sensor/alat terakhir     ← hanya Cloud Functions
 ```
 
 Aplikasi menyinkronkan data `users/<uid>` **per item** (hanya riwayat/notifikasi/chat/lahan yang berubah), bukan menulis ulang seluruh node.
@@ -51,7 +47,6 @@ Aturan ada di [`database.rules.json`](../database.rules.json):
 - Nilai sensor divalidasi (misalnya pH 0–14, kelembapan 0–100).
 - Data lahan divalidasi (nama 1–80 karakter, luas 0–10.000 ha, lokasi ≤ 120, deskripsi ≤ 300).
 - `passwordResets` tidak bisa dibaca maupun ditulis aplikasi; hanya Cloud Functions (Admin SDK) yang mengaksesnya.
-- `pushTokens/<uid>` hanya bisa dibaca dan ditulis pemiliknya; `pushState` hanya diakses Cloud Functions. Lihat [Notifikasi di luar aplikasi](../README.md#notifikasi-di-luar-aplikasi).
 
 Ada dua cara menerapkannya:
 - **Console:** Realtime Database → tab **Rules** → tempel isi file → **Publish**.

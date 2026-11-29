@@ -1,6 +1,6 @@
 {
   "name": "agrolens-functions",
-  "description": "Cloud Functions AgroLens: pemulihan kata sandi dengan kode verifikasi 6 digit (SRS FR-05 s.d. FR-08) dan push notification sensor/alat IoT (FCM)",
+  "description": "Cloud Functions AgroLens: pemulihan kata sandi dengan kode verifikasi 6 digit (SRS FR-05 s.d. FR-08)",
   "private": true,
   "main": "index.js",
   "engines": { "node": "22" },

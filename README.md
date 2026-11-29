@@ -50,7 +50,7 @@ Nomor kebutuhan mengacu pada SRS versi terbaru.
 | **Visualisasi hasil (AR)** | **Scan 2D:** kotak deteksi, nama tanaman, panel Kesehatan, Kematangan, dan Penyakit, serta kartu ringkasan hasil. **Scan AR** (tombol **AR** di halaman Scan): kamera dipegang ARCore; setelah hasil stabil ±1,5 detik, kartu label 3D (penyakit, status, keyakinan, jarak, saran tindakan utama, dan hasil validasi sensor) ditempel pada **Anchor** di titik tanaman, sehingga tetap berada di tanaman saat HP digeser atau diputari. Titik dicari lewat Depth API, titik fitur, atau *Instant Placement*. Label yang berdekatan diringkas agar tidak bertumpuk. **Label dapat diketuk** untuk membuka detail: validasi tiap sensor, penyebab daun menguning, dan semua saran tindakan. Hasil AR ikut tersimpan ke Riwayat dengan tanda Scan AR. HP tanpa ARCore diarahkan ke Scan 2D. Keduanya disertai keterangan bahwa AR bukan alat diagnosis. | FR-33 – FR-36, NFR-13, NFR-21 |
 | **AI Assistant (Ask AgroLens)** | Halaman percakapan dengan konteks hasil scan terbaru, chip pertanyaan cepat (panen, pengairan, risiko), dan tombol **Selesai**. Dapat dibuka dari hasil Scan, Home, dan tab Chat di Notifikasi. Hanya ringkasan teks hasil Scan dan data sensor yang menjadi konteks, bukan citra. Jawaban dihasilkan NLP di perangkat ([`docs/nlp.md`](docs/nlp.md)), tanpa internet. | FR-37 – FR-41 (FR-41 sebagian) |
 | **Riwayat Pemeriksaan** | Strip tanggal mingguan, skor kesehatan dengan ringkasan sensor, konsistensi periksa dan total bulan ini, serta kartu pemeriksaan: hasil Computer Vision, *health assessment*, data sensor saat pemeriksaan (suhu, kelembapan udara, pH, kelembapan tanah), validasi sensor IoT terhadap hasil kamera, waktu validasi, versi model, dan rekomendasi. Disimpan lokal lalu disinkronkan ke cloud. | FR-42 – FR-46 |
-| **Notifikasi** | Tab Notifikasi dan Chat. Pemberitahuan saat parameter sensor keluar atau kembali ke batas ideal, saat perangkat IoT terputus atau tersambung, dan saat kesehatan padi perlu perhatian. Juga muncul di **status bar HP** saat aplikasi di latar belakang atau ditutup (pengingat terjadwal dan push notification FCM). Lihat [Notifikasi di luar aplikasi](#notifikasi-di-luar-aplikasi). | FR-48, FR-50, FR-51, FR-53 |
+| **Notifikasi** | Tab Notifikasi dan Chat. Pemberitahuan saat parameter sensor keluar atau kembali ke batas ideal, saat perangkat IoT terputus atau tersambung, dan saat kesehatan padi perlu perhatian. Juga muncul di **status bar HP** saat aplikasi di latar belakang, dan pengingat terjadwal tetap muncul walau aplikasi ditutup. Lihat [Notifikasi di luar aplikasi](#notifikasi-di-luar-aplikasi). | FR-48, FR-50, FR-51, FR-53 |
 | **Akun dan Pengaturan** | Data diri, kelola perangkat IoT beserta status koneksi, riwayat scan, preferensi notifikasi, bahasa, satuan, pusat bantuan, dan informasi aplikasi. | FR-47 – FR-49, FR-52 – FR-54 |
 | **Bahasa Indonesia / English** | Seluruh tampilan, hasil diagnosis, saran, validasi sensor, notifikasi, dan Scan AR (termasuk HUD dan label Unity) dapat ditampilkan dalam bahasa Inggris. Lihat [Bahasa aplikasi](#bahasa-aplikasi). | Preferensi bahasa (Akun) |
 
@@ -124,7 +124,7 @@ Panduan struktur data, aturan keamanan, akun ESP32, dan cara uji tanpa ESP32 ada
 - **Pemulihan kata sandi** dengan kode 6 digit membutuhkan Cloud Functions yang di-deploy (paket Blaze) dan akun email pengirim (lihat [`docs/REVISI_SRS.md`](docs/REVISI_SRS.md)). Tanpa itu aplikasi memakai tautan pemulihan Firebase.
 - **Validasi sensor** memakai aturan dari literatur (EPIRICE, IRRI), belum dikalibrasi dengan data lahan sendiri. Rata-rata 24 jam baru dipakai bila riwayat sensor ≥ 12 jam; bila kurang, dipakai bacaan saat ini.
 - **Alat IoT** ([`firmware/agrolens_esp32`](firmware/agrolens_esp32/README.md)) sudah mengirim data ke Firebase, tetapi pembacaan pH perlu dicek ulang (nilai 14 muncul bila probe tidak tertancap di tanah lembap) dan belum diuji di lahan. Aplikasi baru membaca satu alat (`agrolens-01`).
-- **Push notification sensor** baru aktif setelah Cloud Functions `sensorAlert` dan `deviceWatch` di-deploy (paket Blaze). Sebelum itu peringatan sensor di status bar hanya muncul selama aplikasi masih hidup di latar belakang; pengingat scan dan panen tetap muncul karena dijadwalkan di HP. Notifikasi yang dikirim server saat aplikasi ditutup tidak masuk daftar Notifikasi di aplikasi; aplikasi membuat ulang peringatan bila sensor masih di luar batas saat dibuka. Semua pengguna menerima peringatan dari alat yang sama (`agrolens-01`).
+- **Peringatan sensor dan alat IoT** di status bar hanya muncul selama aplikasi masih hidup (dibuka atau di latar belakang). Push notification dari server saat aplikasi ditutup total tidak dipakai karena Cloud Functions butuh paket Firebase Blaze (berbayar); proyek memakai paket Spark (gratis). Pengingat scan dan jadwal panen tidak terpengaruh karena dijadwalkan di HP.
 - **Bahasa:** jawaban Ask AgroLens tetap berbahasa Indonesia (NLP hanya dilatih bahasa Indonesia). Riwayat dan notifikasi lama yang tersimpan sebagai teks tetap dalam bahasa saat dibuat; judul Riwayat ikut diterjemahkan karena dibentuk dari label kelas.
 - **iOS** di luar ruang lingkup tahap ini.
 
@@ -143,7 +143,7 @@ agrolens_v1/
 │   └── agrolens_esp32/     # Firmware ESP32: baca sensor, OLED, kirim ke Firebase (lihat README di dalamnya)
 ├── firebase.json
 ├── docs/                   # REVISI_SRS, SCAN_AR, UNITY_SCAN_AR, evaluasi_model, firebase, nlp, screenshot
-├── functions/              # Cloud Functions: kode 6 digit pemulihan kata sandi, push notification sensor (FCM)
+├── functions/              # Cloud Functions: kode 6 digit pemulihan kata sandi
 ├── test/                   # Unit dan widget test (ML, validasi sensor, NLP, Scan, Riwayat, kata sandi, lahan)
 ├── tools/                  # Skrip pendukung (pelatihan NLP, uji gerbang kotak deteksi)
 ├── unity/
@@ -211,7 +211,7 @@ agrolens_v1/
    ```bash
    flutter run --release
    ```
-5. (Untuk pemulihan kata sandi kode 6 digit dan push notification sensor) Terapkan aturan database dan deploy Cloud Functions, lihat langkah lengkapnya di [`docs/REVISI_SRS.md`](docs/REVISI_SRS.md#menjalankan-project) dan [Notifikasi di luar aplikasi](#notifikasi-di-luar-aplikasi):
+5. (Untuk pemulihan kata sandi kode 6 digit) Terapkan aturan database dan deploy Cloud Functions, lihat langkah lengkapnya di [`docs/REVISI_SRS.md`](docs/REVISI_SRS.md#menjalankan-project):
    ```bash
    firebase deploy --only database,functions
    ```
@@ -240,29 +240,19 @@ agrolens_v1/
 
 ## Notifikasi di luar aplikasi
 
-Notifikasi AgroLens muncul di status bar dan layar kunci HP, tidak hanya di daftar Notifikasi.
+Notifikasi AgroLens muncul di status bar dan layar kunci HP, tidak hanya di daftar Notifikasi. Semuanya berjalan di HP ([`lib/system_notifications.dart`](lib/system_notifications.dart), paket `flutter_local_notifications`), tanpa server, sehingga tetap gratis di paket Firebase Spark.
 
-| Jenis | Kapan muncul di status bar | Cara kerja |
-|---|---|---|
-| Pengingat scan harian, jadwal panen (H-14, H-7, hari panen) | Pukul ±07.00, walaupun aplikasi ditutup atau HP baru dinyalakan ulang | Dijadwalkan ke Android oleh aplikasi ([`lib/system_notifications.dart`](lib/system_notifications.dart)), 7 hari ke depan. Jadwal diperbarui setiap kali aplikasi dibuka, preferensi atau bahasa diganti, data lahan berubah, atau scan dilakukan (pengingat hari itu dibatalkan). |
-| Sensor di luar / kembali ke batas ideal, perangkat IoT terputus / tersambung | Saat aplikasi di latar belakang atau ditutup | Aplikasi yang masih hidup menampilkan notifikasinya sendiri. Bila aplikasi sudah ditutup, Cloud Function `sensorAlert` (dipicu tiap ESP32 menulis `devices/{id}/latest`) dan `deviceWatch` (tiap 5 menit) mengirim push notification lewat FCM ([`functions/index.js`](functions/index.js), [`functions/sensor_logic.js`](functions/sensor_logic.js)). |
-| Kesehatan padi perlu perhatian, info akun | Saat aplikasi di latar belakang | Ditampilkan aplikasi. |
+| Jenis | Kapan muncul di status bar |
+|---|---|
+| Pengingat scan harian, jadwal panen (H-14, H-7, hari panen) | Pukul ±07.00, **walaupun aplikasi ditutup** atau HP baru dinyalakan ulang. Dijadwalkan ke Android 7 hari ke depan dan diperbarui setiap kali aplikasi dibuka, preferensi atau bahasa diganti, data lahan berubah, atau scan dilakukan (pengingat hari itu dibatalkan). |
+| Sensor di luar / kembali ke batas ideal, perangkat IoT terputus / tersambung, kesehatan padi perlu perhatian | Saat aplikasi **di latar belakang** (masih hidup). Saat aplikasi ditutup total, tidak ada yang memeriksa data sensor, jadi peringatan baru muncul ketika aplikasi dibuka lagi. |
 
-- **Tidak dobel:** notifikasi dari aplikasi dan dari server memakai tag yang sama (`sensor_ph`, `device`, ...), sehingga Android mengganti notifikasi lama alih-alih menambah baru. Saat aplikasi sedang dibuka, notifikasi hanya masuk daftar di aplikasi.
-- **Tidak berulang:** server hanya mengirim saat status sensor berubah (normal → di luar batas → normal), dengan jeda minimal 5 menit per sensor. Status terakhir disimpan di `pushState/{deviceId}` (tidak bisa dibaca aplikasi).
-- **Token HP** disimpan di `pushTokens/{uid}/{key}` beserta bahasa, preferensi *Sensor di luar batas ideal*, dan sensor yang aktif, sehingga notifikasi server mengikuti bahasa dan pengaturan pengguna. Token dihapus saat keluar akun.
+- Saat aplikasi sedang dibuka, notifikasi hanya masuk daftar di aplikasi (tidak dobel di status bar).
+- Satu sensor hanya punya satu notifikasi di status bar; notifikasi baru menggantikan yang lama.
 - **Mengetuk notifikasi** membuka halaman terkait (Monitor, Scan, atau Perangkat IoT).
 - **Izin:** Android 13+ meminta izin notifikasi setelah pengguna masuk. Bila ditolak, aktifkan lewat Pengaturan HP → Aplikasi → AgroLens → Notifikasi.
-- **HP dengan penghemat baterai agresif** (Infinix/XOS, Xiaomi, Oppo, Vivo): aktifkan *Mulai otomatis* (Auto-start) untuk AgroLens dan setel baterai ke *Tidak dibatasi*, supaya pengingat terjadwal dan push notification tidak ditahan sistem.
-
-**Mengaktifkan push notification sensor** (sekali, butuh paket Blaze; Cloud Scheduler gratis untuk 3 job):
-```bash
-cd functions && npm install && npm test && cd ..
-```
-```bash
-firebase deploy --only database,functions
-```
-Perintah ini juga menerapkan aturan `pushTokens` dan `pushState` di [`database.rules.json`](database.rules.json). Fungsi berjalan di `asia-southeast1`, sama dengan lokasi Realtime Database. ESP32 mengirim data tiap 20 detik (±130.000 pemanggilan `sensorAlert` per bulan, masih di dalam kuota gratis).
+- **HP dengan penghemat baterai agresif** (Infinix/XOS, Xiaomi, Oppo, Vivo): aktifkan *Mulai otomatis* (Auto-start) untuk AgroLens dan setel baterai ke *Tidak dibatasi*, supaya pengingat terjadwal tidak ditahan sistem.
+- **Push notification dari server** (peringatan sensor saat aplikasi ditutup total) tidak dipakai karena membutuhkan Cloud Functions di paket Blaze (berbayar).
 
 ---
 

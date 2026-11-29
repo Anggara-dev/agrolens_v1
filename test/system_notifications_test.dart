@@ -1,5 +1,4 @@
 import 'package:agrolens_v1/land.dart';
-import 'package:agrolens_v1/push_service.dart';
 import 'package:agrolens_v1/system_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -46,7 +45,7 @@ void main() {
     });
   });
 
-  test('tag notifikasi sensor dan alat sama dengan pesan FCM dari server', () {
+  test('satu notifikasi per sensor dan alat (tag tetap), pengingat panen punya id sendiri', () {
     expect(sensorKey('ph'), (tag: 'sensor_ph', id: 0));
     expect(deviceKey, (tag: 'device', id: 0));
     expect(harvestKey(7).id, isNot(harvestKey(0).id));
@@ -59,16 +58,5 @@ void main() {
     expect(SystemNotifier.channelFor('alert', null), 'alerts');
     expect(SystemNotifier.channelFor('ok', deviceKey), 'info');
     expect(SystemNotifier.channels.map((c) => c.id), containsAll(['alerts', 'reminders', 'info']));
-  });
-
-  test('token FCM: kunci database aman dan isi sesuai aturan database', () {
-    expect(tokenKey('abc:DEF-1_x.y#z\$a[b]c/d'), 'abc:DEF-1_x_y_z_a_b_c_d');
-    final e = tokenEntry('tok', lang: 'en', sensorAlerts: false, sensors: const ['temp', 'ph']);
-    expect(e['token'], 'tok');
-    expect(e['lang'], 'en');
-    expect(e['sensor'], isFalse);
-    expect(e['sensors'], 'temp,ph');
-    expect(e['device'], 'agrolens-01');
-    expect(e.keys.toSet(), {'token', 'lang', 'sensor', 'sensors', 'device', 't'});
   });
 }
