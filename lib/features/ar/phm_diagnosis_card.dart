@@ -7,6 +7,7 @@
 // lalu catatan dan disclaimer NFR-20.
 import 'package:flutter/material.dart';
 
+import '../../ml/phm_relevance.dart' show kNamaFaktor;
 import '../../ml/plant_health_model.dart';
 
 const _kDark = Color(0xFF1B1F1A);
@@ -126,6 +127,20 @@ class PhmDiagnosisCard extends StatelessWidget {
           // ---- 2. narasi hubungan SC–IoT
           Text(narrative, style: const TextStyle(fontSize: 13, height: 1.35, color: _kDark), maxLines: open ? null : 3, overflow: open ? null : TextOverflow.ellipsis),
           if (open) ...[
+            // ---- dasar analisis: apa yang ditemukan SC, apa yang tercatat IoT, dan apakah relevan digabung
+            _section('DASAR ANALISIS'),
+            _Basis('Temuan visual (SC)', r.relevance.visualFinding),
+            _Basis('Kondisi lingkungan (IoT)', r.relevance.envFinding),
+            _Basis(
+              r.relevance.combined ? 'Dianalisis bersama: ya' : 'Dianalisis bersama: tidak',
+              r.relevance.reasons.join(' '),
+              color: r.relevance.combined ? const Color(0xFF2E7D32) : const Color(0xFF757575),
+            ),
+            if (r.relevance.excluded.isNotEmpty)
+              _Basis(
+                'Data tidak dipakai',
+                r.relevance.excluded.entries.map((e) => '${kNamaFaktor[e.key]} (${e.value})').join('; '),
+              ),
             // ---- 3. faktor lingkungan
             if (links.isNotEmpty || quality.isNotEmpty || values.isNotEmpty) ...[
               _section('FAKTOR LINGKUNGAN'),
@@ -207,5 +222,20 @@ class _Row extends StatelessWidget {
             ),
           ],
         ),
+      );
+}
+
+class _Basis extends StatelessWidget {
+  final String label, text;
+  final Color color;
+  const _Basis(this.label, this.text, {this.color = const Color(0xFF424242)});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Text.rich(TextSpan(children: [
+          TextSpan(text: '$label: ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color)),
+          TextSpan(text: text, style: const TextStyle(fontSize: 12.5, color: _kDark)),
+        ])),
       );
 }

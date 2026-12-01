@@ -1,22 +1,6 @@
-// Plant Health Model v5 (rule-based, Dart murni).
-//
-// PHM v5 MENGHUBUNGKAN hasil Smart Computing (YOLO + CNN) dengan data IoT, bukan menampilkannya terpisah:
-//   1. SC menentukan kondisi/indikasi tanaman (kasus K1–K7, aturan SC-01..SC-03).
-//   2. Data IoT diperiksa kualitas & kesegarannya, lalu dievaluasi terhadap aturan per penyakit
-//      (BL-, HD-, BC-, TG-) untuk menilai apakah lingkungan MENDUKUNG perkembangan penyakit itu.
-//   3. Skor risiko = istilah kondisi + faktor lingkungan yang mendukung + fase rentan + jumlah bercak.
-//   4. Saran tindakan dipilih per penyakit, pemicu aturan, dan fase pertumbuhan.
-// Acuan: PHM_v5_kontrak_data.md dan PHM_v5_matriks_relasi.md (sumber [S1]–[S22]).
-//
-// Prinsip:
-//   - Label penyakit HANYA dari SC. Data IoT tidak pernah mengganti label.
-//   - Tidak menyimpulkan sebab-akibat: lingkungan hanya "mendukung"/"tidak mendukung" perkembangan penyakit.
-//   - Istilah "indikasi" (yakin & model sepakat) atau "dugaan" (belum pasti). Tidak pernah "positif"/"pasti".
-//   - Ketinggian air TIDAK diukur alat; faktor genangan selalu "tidak dapat dinilai".
-//   - Hasil adalah informasi pendukung, bukan pengganti pemeriksaan ahli (SRS NFR-20).
 import 'crop_context.dart';
-import '../l10n.dart';
 import 'detection.dart';
+import 'phm_relevance.dart';
 import 'sensor_reading.dart';
 
 const String kPhmName = 'PHM v5';
@@ -29,7 +13,7 @@ class PlantHealthConfig {
   final double detConfMin; // kotak YOLO minimal yang dihitung (0,25)
   final double uncertainBelow; // di bawah ini = belum dapat dipastikan (0,35)
   final double confHigh, confMid; // 0,70 / 0,50
-  final double cnnMin; // keyakinan CNN minimal untuk K4/K5 (0,60, rancangan)
+  final double cnnMin; // keyakinan CNN minimal untuk K4 "tampak sehat" (0,60, rancangan)
   final double cnnDiseaseMin; // keyakinan CNN minimal untuk K5 (penyakit tanpa kotak YOLO) (0,85, rancangan)
   final double minPlantCoverage; // porsi warna tanaman minimal untuk K4–K6 (0,15, rancangan)
   final int lesionMid, lesionHigh;
@@ -134,6 +118,10 @@ class PlantHealthResult {
   /// Bukti per kelas yang dipakai keputusan (YOLO bila ada kotak, selain itu CNN).
   final Map<String, double> fused;
 
+  /// Gerbang relevansi: apakah temuan SC dan data IoT layak dianalisis bersama, faktor mana yang
+  /// dipakai, dan mengapa (lihat phm_relevance.dart).
+  final PhmRelevance relevance;
+
   // ---- kompatibilitas v4 ----
   final List<String> visualNotes; // menunggu_cnn | hanya_cnn | bukan_tanaman
   String get scene => confidenceSource == 'yolo' ? 'closeup' : (confidenceSource == 'cnn' ? 'kanopi' : 'tidak_ada');
@@ -166,6 +154,7 @@ class PlantHealthResult {
     required this.actions,
     required this.notes,
     required this.fused,
+    required this.relevance,
     required this.visualNotes,
   });
 
@@ -254,7 +243,7 @@ PlantHealthResult evaluatePlantHealth(
     term = 'belum dapat dipastikan';
     caseId = 'K6';
     visualNotes.add('menunggu_cnn');
-    } else if (cnnTop == 'Healthy' && cnnConf >= cfg.cnnMin) {
+  } else if (cnnTop == 'Healthy' && cnnConf >= cfg.cnnMin) {
     label = cnnTop;
     score = cnnConf;
     source = 'cnn';
@@ -328,6 +317,23 @@ PlantHealthResult evaluatePlantHealth(
   final h = sensor?.history;
   final hist = envUsable && h != null && h.enough && now.difference(h.until) <= cfg.lateMax ? h : null;
 
+  // ---------------- 2b. gerbang relevansi: apakah temuan SC dan data IoT layak dianalisis bersama?
+  // PHM tidak mencocokkan semua data secara sembarang: hanya penyakit yang ditemukan SC, faktor sensor
+  // yang berkaitan dengan penyakit itu, dan data yang segar serta layak yang dipakai bersama.
+  final relevance = assessRelevance(
+    term: term,
+    label: label,
+    caseId: caseId,
+    score: score,
+    modelsAgree: hasCnn && label != null && cnnTop == label,
+    freshness: freshness,
+    quality: {for (final e in fields.entries) e.key: e.value.quality},
+    values: {for (final e in fields.entries) e.key: e.value.value},
+    historyUsed: hist != null,
+    historyHours: h?.coverageHours,
+    crop: crop,
+  );
+
   // ---------------- 3. hubungan SC–IoT per penyakit (matriks relasi bagian 5)
   final links = <PhmLink>[];
   final ctx = _Ctx(cfg, hist, cur, crop, fields, envUsable);
@@ -359,7 +365,9 @@ PlantHealthResult evaluatePlantHealth(
   } else {
     riskScore = term == 'indikasi' ? 2 : 1;
     reasons.add(term == 'indikasi' ? 'gejala visual kuat dan kedua model sepakat' : 'gejala masih berupa dugaan');
-    final envSupport = links.where((l) => l.supports && l.factor != 'phase').length;
+    // faktor lingkungan hanya menambah risiko bila lolos gerbang relevansi
+    final envSupport =
+        relevance.combined ? links.where((l) => l.supports && l.factor != 'phase').length : 0;
     if (envSupport >= 1) {
       riskScore += envSupport >= 2 ? 2 : 1;
       reasons.add(envSupport >= 2 ? '$envSupport faktor lingkungan mendukung' : '1 faktor lingkungan mendukung');
@@ -437,6 +445,7 @@ PlantHealthResult evaluatePlantHealth(
     actions: actions,
     notes: notes,
     fused: fused,
+    relevance: relevance,
     visualNotes: visualNotes,
   );
 }
@@ -718,19 +727,12 @@ List<PhmAction> _actions(String term, String caseId, String? label, String phase
 
 // ------------------------------------------------------------------ teks untuk pengguna (NFR-05)
 
-const Map<String, String> _namaId = {
+const Map<String, String> kNamaPenyakit = {
   'Blast': 'Blas',
   'Blight': 'Hawar Daun Bakteri',
   'Brown Spot': 'Bercak Cokelat',
   'Tungro': 'Tungro',
   'Healthy': 'Sehat',
-};
-const Map<String, String> _namaEn = {
-  'Blast': 'Blast',
-  'Blight': 'Bacterial Leaf Blight',
-  'Brown Spot': 'Brown Spot',
-  'Tungro': 'Tungro',
-  'Healthy': 'Healthy',
 };
 
 const Map<String, String> kNamaSensor = {
@@ -747,11 +749,8 @@ const Map<String, String> kNamaRisiko = {
   'tidak_dapat_dinilai': 'Belum dapat dinilai',
 };
 
-/// Nama penyakit untuk pengguna, mengikuti bahasa aktif.
-Map<String, String> get kNamaPenyakit => isEn ? _namaEn : _namaId;
-
-String get kDisclaimer => tr('Hasil ini adalah informasi pendukung, bukan pengganti pemeriksaan oleh ahli/penyuluh pertanian.',
-    'This result is supporting information, not a substitute for an examination by an agricultural expert/extension officer.');
+const String kDisclaimer =
+    'Hasil ini adalah informasi pendukung, bukan pengganti pemeriksaan oleh ahli/penyuluh pertanian.';
 
 String _fmt(double? v, [int digits = 1]) => v == null ? '-' : v.toStringAsFixed(digits).replaceAll('.', ',');
 
@@ -822,14 +821,15 @@ String healthNarrative(PlantHealthResult r) {
   // 2. lingkungan (hanya bila ada kondisi penyakit)
   final disease = r.label != null && kDiseases.contains(r.label) && r.term != 'belum dapat dipastikan';
   if (disease) {
-    if (r.label == 'Tungro') {
-      s.add('Tungro ditularkan wereng hijau; data suhu, kelembapan, dan tanah tidak menentukan risiko tungro.');
-    } else if (!r.envUsable) {
-      s.add(r.freshness == 'usang'
-          ? 'Penilaian tanpa data lingkungan karena data sensor terakhir sudah lebih dari 3 jam.'
-          : 'Penilaian tanpa data lingkungan karena data sensor tidak tersedia.');
+    if (!r.relevance.combined) {
+      // gerbang relevansi menolak penggabungan: sebutkan alasannya
+      s.add(r.relevance.reasons.first);
     } else {
-      final vals = sensorSummaryText(r);
+      // hanya nilai faktor yang relevan dan dipakai (mis. pH tidak disebut untuk blas)
+      final vals = [
+        for (final k in r.relevance.usedFactors)
+          '${kNamaSensor[k]!.toLowerCase()} ${_fmt(r.fields[k]!.value, k == 'ph' || k == 'temp' ? 1 : 0)}${_unit(k)}',
+      ].join(', ');
       final sup = r.links.where((l) => l.supports && l.factor != 'phase').toList();
       final no = r.links.where((l) => l.relation == 'tidak_mendukung').toList();
       final prefix = vals.isEmpty ? '' : 'Data sensor menunjukkan $vals. ';
@@ -875,7 +875,7 @@ class HealthDescription {
   const HealthDescription(this.title, this.subtitle, this.notes, this.recommendations);
 }
 
-/// Teks lengkap untuk Scan AR (label, Riwayat) dan halaman pengembang (live scan).
+/// Teks lengkap untuk tampilan lama (Scan 2D, live scan, Riwayat).
 HealthDescription describeHealth(PlantHealthResult r, {PlantHealthConfig cfg = const PlantHealthConfig()}) {
   final pct = '${(r.score * 100).round()}%';
   final src = r.confidenceSource == 'cnn' ? 'klasifikasi CNN' : 'deteksi YOLO';

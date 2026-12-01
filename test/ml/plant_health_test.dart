@@ -2,10 +2,10 @@
 // Contoh A–D sama dengan PHM_v5_matriks_relasi.md bagian 8.
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:agrolens_v1/ml/crop_context.dart';
-import 'package:agrolens_v1/ml/detection.dart';
-import 'package:agrolens_v1/ml/plant_health_model.dart';
-import 'package:agrolens_v1/ml/sensor_reading.dart';
+import '../../lib/ml/crop_context.dart';
+import '../../lib/ml/detection.dart';
+import '../../lib/ml/plant_health_model.dart';
+import '../../lib/ml/sensor_reading.dart';
 
 final _now = DateTime(2026, 11, 22, 9, 0);
 
@@ -98,6 +98,10 @@ void main() {
       expect(r.label, 'Blight');
       expect(r.actions.first.category, 'pemeriksaan_lanjutan');
       expect(r.actions.first.text, contains('tepi daun'));
+    });
+    test('K5 ketat: CNN penyakit 0,68 tanpa kotak = belum dapat dipastikan', () {
+      final r = evaluatePlantHealth([], _cnn('Blight', 0.68), null, _now, plantCoverage: 0.5);
+      expect(r.term, 'belum dapat dipastikan');
     });
     test('K6: tanpa kotak + CNN < 0,60 = belum dapat dipastikan', () {
       final r = evaluatePlantHealth([], _cnn('Blast', 0.45), null, _now, plantCoverage: 0.5);
@@ -260,6 +264,53 @@ void main() {
         expect(all, isNot(contains('pasti terkena')));
         expect(all, isNot(contains('menyebabkan')));
       }
+    });
+  });
+
+  group('gerbang relevansi SC–IoT', () {
+    test('blas + sensor segar + riwayat cukup = dianalisis bersama; pH tidak dipakai karena tidak berkaitan', () {
+      final r = evaluatePlantHealth([_box('Blast', 0.92)], _cnn('Blast', 0.8), _sensor(hist: _hist()), _now, crop: _inpari32(100));
+      expect(r.relevance.combined, isTrue);
+      expect(r.relevance.usedFactors, containsAll(['hum', 'temp', 'soil']));
+      expect(r.relevance.usedFactors, isNot(contains('ph')));
+      expect(r.relevance.excluded['ph'], contains('tidak berkaitan'));
+      expect(r.relevance.visualFinding, contains('Indikasi blas'));
+      expect(healthNarrative(r), isNot(contains('pH')));
+    });
+    test('R1: tampak sehat tidak dikaitkan dengan lingkungan', () {
+      final r = evaluatePlantHealth([], _cnn('Healthy', 0.9), _sensor(hist: _hist()), _now, plantCoverage: 0.5);
+      expect(r.relevance.combined, isFalse);
+      expect(r.relevance.gate, 'R1');
+    });
+    test('R1: belum dapat dipastikan tidak dikaitkan dengan lingkungan', () {
+      final r = evaluatePlantHealth([_box('Blast', 0.30)], _cnn('Blast', 0.9), _sensor(hist: _hist()), _now);
+      expect(r.relevance.combined, isFalse);
+      expect(r.relevance.gate, 'R1');
+      expect(r.risk, 'tidak_dapat_dinilai');
+    });
+    test('R2: tungro tidak dianalisis bersama sensor', () {
+      final r = evaluatePlantHealth([_box('Tungro', 0.9)], _cnn('Tungro', 0.9), _sensor(hist: _hist()), _now);
+      expect(r.relevance.combined, isFalse);
+      expect(r.relevance.gate, 'R2');
+      expect(r.relevance.reasons.first, contains('wereng hijau'));
+    });
+    test('R3: data usang tidak dipakai dan tidak menambah risiko', () {
+      final r = evaluatePlantHealth([_box('Blast', 0.92)], _cnn('Blast', 0.8),
+          _sensor(age: const Duration(hours: 5), hist: _hist(soilMin: 40)), _now);
+      expect(r.relevance.gate, 'R3');
+      expect(r.riskScore, 2);
+    });
+    test('R4: semua faktor relevan bermasalah = hanya temuan visual', () {
+      final r = evaluatePlantHealth([_box('Blast', 0.92)], _cnn('Blast', 0.8), _sensor(temp: 60, hum: null, soil: 0), _now);
+      expect(r.relevance.combined, isFalse);
+      expect(r.relevance.gate, 'R4');
+      expect(r.relevance.excluded['temp'], contains('di luar rentang'));
+    });
+    test('R5: kelembapan udara sesaat tanpa riwayat 24 jam tidak dipakai, faktor lain tetap dipakai', () {
+      final r = evaluatePlantHealth([_box('Blast', 0.92)], _cnn('Blast', 0.8), _sensor(), _now);
+      expect(r.relevance.combined, isTrue);
+      expect(r.relevance.usedFactors, isNot(contains('hum')));
+      expect(r.relevance.excluded['hum'], contains('riwayat 24 jam'));
     });
   });
 
