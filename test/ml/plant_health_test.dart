@@ -122,6 +122,37 @@ void main() {
       expect(r.alsoDetected, ['Brown Spot']);
       expect(r.notes.join(' '), contains('Juga terdeteksi: Bercak Cokelat'));
     });
+    // Fusi YOLO–CNN v5.1: kasus nyata dari sampel golden model v3 (assets/golden/golden.json).
+    test('veto CNN: golden 08 daun sehat, kotak Tungro 0,71 + CNN sehat 0,99 = belum dapat dipastikan', () {
+      final r = evaluatePlantHealth([_box('Tungro', 0.71)], _cnn('Healthy', 0.99), null, _now);
+      expect(r.caseId, 'K7');
+      expect(r.term, 'belum dapat dipastikan');
+      expect(r.status, 'tidak_pasti');
+      expect(r.label, isNull);
+      expect(r.visualNotes, contains('model_bertentangan'));
+      expect(r.notes.join(' '), contains('model klasifikasi menilai tanaman sehat'));
+      expect(r.notes.join(' '), isNot(contains('Juga terdeteksi')));
+    });
+    test('veto tidak berlaku untuk kotak yakin (>= 0,80) atau bercak banyak', () {
+      expect(evaluatePlantHealth([_box('Blast', 0.85)], _cnn('Healthy', 0.99), null, _now).caseId, 'K2');
+      final many = [for (var i = 0; i < 3; i++) _box('Blast', 0.6, 0.1 + i * 0.2)];
+      expect(evaluatePlantHealth(many, _cnn('Healthy', 0.99), null, _now).caseId, 'K3');
+      // CNN sehat < 0,95: tetap dugaan
+      expect(evaluatePlantHealth([_box('Tungro', 0.71)], _cnn('Healthy', 0.9), null, _now).caseId, 'K2');
+    });
+    test('dikuatkan CNN: golden 00 blas YOLO 0,39 + CNN 1,00 = indikasi, keyakinan rata-rata', () {
+      final r = evaluatePlantHealth([_box('Blast', 0.39)], _cnn('Blast', 0.996), null, _now);
+      expect(r.caseId, 'K1');
+      expect(r.term, 'indikasi');
+      expect(r.label, 'Blast');
+      expect(r.score, closeTo((0.39 + 0.996) / 2, 1e-9));
+      expect(r.visualNotes, contains('dikuatkan_cnn'));
+    });
+    test('dikuatkan CNN hanya bila CNN >= 0,95 dan kelasnya sama', () {
+      expect(evaluatePlantHealth([_box('Blight', 0.65)], _cnn('Blight', 0.9), null, _now).caseId, 'K3');
+      expect(evaluatePlantHealth([_box('Blight', 0.65)], _cnn('Blast', 0.99), null, _now).caseId, 'K3');
+      expect(evaluatePlantHealth([_box('Blight', 0.65)], _cnn('Blight', 0.9999), null, _now).caseId, 'K1');
+    });
     test('kotak Healthy (model lama) tidak dianggap penyakit', () {
       final r = evaluatePlantHealth([const Detection('Healthy', 0.9, 0, 0, 1, 1)], _cnn('Healthy', 0.9), null, _now);
       expect(r.term, 'tampak sehat');

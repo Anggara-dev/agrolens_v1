@@ -1,6 +1,7 @@
 // Label 3D yang menempel pada Anchor ARCore di titik tanaman: kartu (keyakinan, nama penyakit, status, saran
 // utama, hasil validasi sensor), tiang, dan cincin berdenyut di permukaan. Kartu selalu menghadap kamera,
-// ukurannya menyesuaikan jarak agar tetap terbaca, dan dapat diketuk untuk membuka detail.
+// ukurannya menyesuaikan jarak agar tetap terbaca, dan dapat diketuk untuk membuka detail. Saat ditempel atau
+// diperbarui muncul gelombang cincin; bila kedalamannya diperhalus (ScanController.RefineLabels) label bergeser pelan.
 using System;
 using TMPro;
 using UnityEngine;
@@ -24,6 +25,20 @@ namespace AgroLens.AR
 
         /// <summary>Area kartu di layar (piksel), untuk mengatur label yang saling menutupi.</summary>
         public Rect ScreenRect { get; private set; }
+
+        // asal penempatan: posisi kamera, garis pandang, dan kotak tanaman di layar saat foto diambil
+        public Pose PlacedFrom { get; private set; }
+        public Ray PlacedRay { get; private set; }
+        public Rect PlacedBox { get; private set; }
+        public float PlacedAt { get; private set; }
+
+        /// <summary>Jumlah titik fitur yang menentukan kedalaman label (0 = perkiraan / bidang).</summary>
+        public int DepthPoints { get; set; }
+
+        Vector3 _targetLocal;
+        bool _moving;
+        Image _burst;
+        float _burstAt;
 
         Camera _cam;
         Action<PlantLabel> _onTap;
@@ -59,6 +74,8 @@ namespace AgroLens.AR
                 if (_compact == value) return;
                 _compact = value;
                 _body.SetActive(!value);
+                LayoutRebuilder.ForceRebuildLayoutImmediate(_card);
+                FitShadow();
             }
         }
 
@@ -72,6 +89,7 @@ namespace AgroLens.AR
             l._onTap = onTap;
             l.Build();
             l.Apply(r);
+            l._targetLocal = go.transform.localPosition;
             return l;
         }
 
@@ -93,6 +111,9 @@ namespace AgroLens.AR
             _groundRing = _groundRingImg.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(64, 64));
             _groundDot = Ui.Image(ground.transform, "Dot", Sprites.Circle, Color.white);
             _groundDot.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(18, 18));
+            _burst = Ui.Image(ground.transform, "Burst", Sprites.RingThin, Color.white); // gelombang saat ditempel
+            _burst.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(150, 150));
+            _burstAt = Time.unscaledTime;
 
             // kartu (kanvas tegak yang menghadap kamera)
             _pivot = new GameObject("Pivot").transform;
@@ -216,12 +237,13 @@ namespace AgroLens.AR
             _title.text = title;
             _statusChip.color = color;
             _status.color = Theme.OnColor(color);
-            _status.text = Theme.StatusText(r.status); // tingkat keyakinan ada di cincin dan lembar detail
+            _status.text = Theme.TermText(r); // istilah PHM v5; tingkat keyakinan ada di cincin dan lembar detail
             _accent.color = color;
             _pole.color = color;
             _groundRingImg.color = new Color(1, 1, 1, 0.95f);
             _groundDot.color = color;
             _groundPulseImg.color = color;
+            _burst.color = color;
 
             var tip = r.advice != null && r.advice.Length > 0 ? r.advice[0] : null;
             _advice.text = Shorten(tip ?? Loc.T("Tidak ada saran khusus.", "No specific advice."), 96);
@@ -242,8 +264,34 @@ namespace AgroLens.AR
             FitShadow();
         }
 
+        /// <summary>Catat asal penempatan (untuk memperhalus kedalaman label setelah ditempel).</summary>
+        public void SetPlacement(Pose cam, Ray ray, Rect box, string method, int points)
+        {
+            PlacedFrom = cam;
+            PlacedRay = ray;
+            PlacedBox = box;
+            PlacedAt = Time.unscaledTime;
+            Method = method;
+            DepthPoints = points;
+        }
+
+        /// <summary>Geser label pelan ke posisi dunia baru (tetap terikat pada anchor-nya).</summary>
+        public void MoveTo(Vector3 world)
+        {
+            var p = transform.parent;
+            _targetLocal = p != null ? p.InverseTransformPoint(world) : world;
+            _moving = true;
+        }
+
+        /// <summary>Gelombang cincin: label baru saja ditempel atau diperbarui.</summary>
+        public void Pulse()
+        {
+            _burstAt = Time.unscaledTime;
+            _burst.gameObject.SetActive(true);
+        }
+
         /// <summary>Saran pada kartu dibatasi ±2 baris; teks lengkap ada di lembar detail.</summary>
-        static string Shorten(string s, int max)
+        public static string Shorten(string s, int max)
         {
             if (s.Length <= max) return s;
             var cut = s.LastIndexOf(' ', max - 1);
@@ -264,6 +312,16 @@ namespace AgroLens.AR
             var cam = _cam != null ? _cam : Camera.main;
             if (cam == null) return;
             var camPos = cam.transform.position;
+            if (_moving && Application.isPlaying)
+            {
+                var lp = transform.localPosition;
+                transform.localPosition = Vector3.Lerp(lp, _targetLocal, 1f - Mathf.Exp(-5f * Time.unscaledDeltaTime));
+                if ((transform.localPosition - _targetLocal).sqrMagnitude < 1e-6f)
+                {
+                    transform.localPosition = _targetLocal;
+                    _moving = false;
+                }
+            }
             Distance = Vector3.Distance(camPos, transform.position);
 
             // hadap kamera (putaran datar penuh, kemiringan dibatasi ±25°)
@@ -292,13 +350,27 @@ namespace AgroLens.AR
             _groundPulseImg.color = new Color(gc.r, gc.g, gc.b, (1f - p) * 0.9f);
             _groundRing.parent.localScale = Vector3.one * UnitsToMeters * Mathf.Clamp(Distance / 0.6f, 0.8f, 2f) * (Application.isPlaying ? Ui.EaseOutCubic(age / 0.35f) : 1f);
 
+            // gelombang cincin saat ditempel / diperbarui (0,8 detik, lalu dimatikan)
+            if (_burst.gameObject.activeSelf)
+            {
+                var bt = Application.isPlaying ? (now - _burstAt) / 0.8f : 0.45f;
+                if (bt >= 1f)
+                {
+                    _burst.gameObject.SetActive(false);
+                }
+                else
+                {
+                    _burst.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.3f, 2.4f, Ui.EaseOutCubic(bt));
+                    var bc = _burst.color;
+                    _burst.color = new Color(bc.r, bc.g, bc.b, (1f - bt) * 0.95f);
+                }
+            }
+
             if (now - _lastDistText > 0.25f)
             {
                 _lastDistText = now;
                 _distance.text = Theme.Num(Distance, 1) + " m";
             }
-
-            FitShadow();
 
             // area kartu di layar
             var corners = Corners;

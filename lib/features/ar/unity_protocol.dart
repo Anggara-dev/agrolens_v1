@@ -3,7 +3,7 @@
 // Dart murni (tanpa plugin), sehingga bisa diuji dengan `flutter test`.
 import 'dart:convert';
 import 'dart:typed_data';
-import 'dart:ui' show Color;
+import 'dart:ui' show Color, Rect;
 
 import '../../data.dart' show SensorData;
 import '../../l10n.dart';
@@ -49,7 +49,13 @@ class UnityEvent {
 class UnityFrame {
   final int seq, width, height, timeMs;
   final Uint8List jpg;
-  const UnityFrame(this.seq, this.width, this.height, this.timeMs, this.jpg);
+
+  /// Bagian gambar (0..1) yang tampak di layar HP; null = seluruh gambar (Unity versi lama).
+  final Rect? view;
+
+  /// Kecepatan putar kamera (derajat/detik) saat frame diambil, dari pelacakan AR; null = tidak dikirim.
+  final double? motion;
+  const UnityFrame(this.seq, this.width, this.height, this.timeMs, this.jpg, {this.view, this.motion});
 
   static UnityFrame? fromEvent(UnityEvent e) {
     if (e.type != 'frame') return null;
@@ -62,11 +68,29 @@ class UnityFrame {
         (e.data['h'] as num?)?.toInt() ?? 0,
         (e.data['t'] as num?)?.toInt() ?? 0,
         base64Decode(b64),
+        view: _viewOf(e.data),
+        motion: _motionOf(e.data['motion']),
       );
     } catch (_) {
       return null;
     }
   }
+}
+
+/// Kecepatan putar dari Unity; tidak ada, negatif, atau bukan angka hingga -> null.
+double? _motionOf(Object? v) {
+  if (v is! num) return null;
+  final d = v.toDouble();
+  return d.isFinite && d >= 0 ? d : null;
+}
+
+/// vx1..vy2 dari Unity -> Rect 0..1; tidak ada atau tidak masuk akal -> null.
+Rect? _viewOf(Map<String, dynamic> m) {
+  double? n(String k) => (m[k] as num?)?.toDouble();
+  final x1 = n('vx1'), y1 = n('vy1'), x2 = n('vx2'), y2 = n('vy2');
+  if (x1 == null || y1 == null || x2 == null || y2 == null) return null;
+  final r = Rect.fromLTRB(x1.clamp(0.0, 1.0), y1.clamp(0.0, 1.0), x2.clamp(0.0, 1.0), y2.clamp(0.0, 1.0));
+  return r.width >= 0.1 && r.height >= 0.1 ? r : null;
 }
 
 /// Tahap analisis untuk panel HUD Unity.
@@ -161,6 +185,8 @@ Map<String, dynamic> validatedMsg({
   required String? label,
   required String title,
   required String status,
+  String? term,
+  String? risk,
   required String level,
   required Color color,
   required double score,
@@ -183,6 +209,10 @@ Map<String, dynamic> validatedMsg({
       'label': label ?? '',
       'title': title,
       'status': status,
+      // PHM v5: istilah hasil (indikasi | dugaan | tampak sehat | belum dapat dipastikan) dan tingkat risiko
+      // lingkungan (rendah | sedang | tinggi | tidak_dapat_dinilai) untuk chip dan lencana di kartu Unity.
+      if (term != null) 'term': term,
+      if (risk != null) 'risk': risk,
       'level': level,
       'color': colorHex(color),
       'score': _r3(score.clamp(0.0, 1.0)),

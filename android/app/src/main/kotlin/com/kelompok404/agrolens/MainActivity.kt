@@ -1,7 +1,6 @@
 package com.kelompok404.agrolens
 
 import com.kelompok404.agrolens.ar.ArBridge
-import com.kelompok404.agrolens.ar.ArViewFactory
 import com.learntoflutter.flutter_embed_unity_android.unity.FakeUnityPlayerActivity
 import io.flutter.embedding.engine.FlutterEngine
 
@@ -12,21 +11,8 @@ class MainActivity : FakeUnityPlayerActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        // Scan AR (ARCore): tampilan kamera AR + channel ke Dart (lib/features/ar).
-        val bridge = ArBridge(this, flutterEngine.dartExecutor.binaryMessenger)
-        ar = bridge
-        flutterEngine.platformViewsController.registry
-            .registerViewFactory(ArBridge.VIEW_TYPE, ArViewFactory(this, bridge))
-    }
-
-    override fun onResume() {
-        super.onResume()
-        ar?.view?.resume()
-    }
-
-    override fun onPause() {
-        ar?.view?.pause()
-        super.onPause()
+        // Scan AR: cek ARCore, izin kamera, dan kondisi HP (lib/features/ar/ar_channel.dart).
+        ar = ArBridge(this, flutterEngine.dartExecutor.binaryMessenger)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {

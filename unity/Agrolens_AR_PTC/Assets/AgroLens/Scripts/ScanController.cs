@@ -3,15 +3,21 @@
 //
 // Penempatan label (agar label tetap di tanaman yang terdeteksi saat HP digeser):
 // 1. Posisi kamera saat frame yang tervalidasi diambil (FrameStreamer.TryGetPose), bukan saat hasil tiba.
-// 2. Kedalaman tanaman = median titik fitur ARCore yang jatuh di dalam kotak objek; bila belum ada,
-//    raycast ke bidang/titik fitur. Bila keduanya belum ada, ditunggu sebentar (titik fitur bertambah
-//    saat HP bergerak pelan) sebelum memakai perkiraan jarak.
+// 2. Kedalaman tanaman = kelompok titik fitur ARCore terdekat yang jatuh di dalam kotak objek. Titik fitur
+//    dikumpulkan selama ±3 detik terakhir (bukan hanya frame saat itu), jadi titiknya jauh lebih banyak.
+//    Bila belum ada: raycast ke titik fitur, lalu ke bidang tegak (mis. layar/dinding tempat gambar padi).
+//    Bidang datar (tanah, meja) hanya dipakai bila HP menghadap ke bawah, karena garis pandang yang melewati
+//    daun akan menembus ke tanah di belakangnya dan label menjadi terlalu jauh. Bila semuanya belum ada,
+//    ditunggu sebentar (titik fitur bertambah saat HP bergerak pelan) sebelum memakai perkiraan jarak.
 // 3. Label diikat ke ARAnchor (pada bidang bila kena bidang), sehingga ARCore terus mengoreksi posisinya.
-// 4. Hasil baru yang jatuh di dekat label lama memperbarui label itu, bukan membuat label kembar.
-// 5. Saat pelacakan hilang, label disembunyikan (posisinya tidak dapat dipercaya) dan muncul lagi
+// 4. Label yang ditempel dengan perkiraan (atau dengan sedikit titik) diperhalus selama 8 detik: begitu titik
+//    fitur di kotak tanaman cukup, label bergeser pelan ke kedalaman yang benar.
+// 5. Hasil baru yang jatuh di dekat label lama memperbarui label itu, bukan membuat label kembar.
+// 6. Saat pelacakan hilang, label disembunyikan (posisinya tidak dapat dipercaya) dan muncul lagi
 //    di tempatnya setelah pelacakan pulih.
 using System.Collections;
 using System.Collections.Generic;
+using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.XR.ARSubsystems;
@@ -36,8 +42,12 @@ namespace AgroLens.AR
 
         ScanHud _hud;
         DetailSheet _sheet;
+        CoachMarks _coach;
         AgroBridge _bridge;
+        bool _flutterPaused, _userPaused;
         readonly List<PlantLabel> _labels = new List<PlantLabel>();
+        readonly List<PlantLabel> _shown = new List<PlantLabel>();
+        readonly List<Rect> _taken = new List<Rect>();
         static readonly List<ARRaycastHit> Hits = new List<ARRaycastHit>();
         readonly List<(Rect, BoxMsg)> _screenBoxes = new List<(Rect, BoxMsg)>();
         readonly List<float> _depths = new List<float>();
@@ -45,6 +55,29 @@ namespace AgroLens.AR
         Coroutine _demo;
         string _lastTracking;
         float _lastDepth;
+
+        // titik fitur ARCore beberapa detik terakhir (posisi dunia), dikunci dengan id titik dari ARCore
+        struct CloudPoint
+        {
+            public Vector3 pos;
+            public float seen, conf;
+        }
+
+        // diagnostik (status AR diketuk 5 kali)
+        bool _debug;
+        float _debugAt;
+        int _dbgClouds, _dbgFramePts, _dbgNaN, _dbgShown, _dbgFront;
+        string _dbgPlace = "-", _dbgSteps = "-";
+        Vector3 _dbgRaw, _dbgP0Cam;
+        bool _dbgPoseOk = true, _dbgHasP0;
+        ARPlaneManager _planes;
+        Transform _trackables; // XROrigin.TrackablesParent: induk titik fitur, bidang, dan hasil raycast ARCore
+
+        const float CloudKeep = 3f; // detik
+        const int CloudMax = 900;
+        readonly Dictionary<ulong, CloudPoint> _cloud = new Dictionary<ulong, CloudPoint>(1024);
+        readonly List<ulong> _cloudDrop = new List<ulong>();
+        float _cloudPruneAt, _refineAt;
 
         class Pending
         {
@@ -69,6 +102,10 @@ namespace AgroLens.AR
                 if (pointClouds == null) pointClouds = FindObjectOfType<ARPointCloudManager>();
                 if (pointClouds == null) pointClouds = raycaster.gameObject.AddComponent<ARPointCloudManager>();
                 if (anchors == null) anchors = FindObjectOfType<ARAnchorManager>();
+                _planes = FindObjectOfType<ARPlaneManager>();
+                var origin = raycaster.GetComponent<XROrigin>();
+                if (origin == null) origin = FindObjectOfType<XROrigin>();
+                _trackables = origin != null ? origin.TrackablesParent : null;
             }
 
             // Laju gambar tetap (hemat baterai dan panas); vSync dimatikan agar targetFrameRate berlaku.
@@ -79,15 +116,38 @@ namespace AgroLens.AR
             _hud.Build(Demo);
             _sheet = gameObject.AddComponent<DetailSheet>();
             _sheet.Build((RectTransform)_hud.Canvas.transform);
+            _coach = gameObject.AddComponent<CoachMarks>();
+            _coach.Build((RectTransform)_hud.Canvas.transform);
 
             _hud.BackPressed += () => Send("close");
             _hud.ClearPressed += ClearLabels;
+            _hud.HelpPressed += () =>
+            {
+                _coach.Show();
+                UpdateStreaming();
+            };
+            _hud.PausePressed += () =>
+            {
+                _userPaused = !_userPaused;
+                _hud.SetPaused(_userPaused);
+                _hud.Toast(_userPaused ? Loc.T("Analisis dijeda · hemat baterai", "Analysis paused · saving battery") : Loc.T("Analisis dilanjutkan", "Analysis resumed"));
+                UpdateStreaming();
+            };
+            _hud.DetailPressed += OpenResult;
+            _hud.DebugToggled += () =>
+            {
+                _debug = !_debug;
+                _hud.SetDebug(_debug ? "…" : null);
+            };
             _sheet.AskPressed += r =>
             {
                 Send("ask", r?.id);
                 if (Demo) _hud.Toast(Loc.T("Tanya AgroLens dibuka di aplikasi Flutter", "Ask AgroLens opens in the Flutter app"));
             };
-            _sheet.Closed += () => { if (streamer != null) streamer.Streaming = true; };
+            _sheet.Closed += UpdateStreaming;
+            _coach.Closed += UpdateStreaming;
+            if (CoachMarks.FirstRun) _coach.Show();
+            UpdateStreaming();
 
             if (_bridge != null)
             {
@@ -124,9 +184,13 @@ namespace AgroLens.AR
         void Update()
         {
             UpdateTracking();
+            UpdateCloud();
             TryPlacePending();
+            RefineLabels();
             UpdateLabelVisibility();
             LayoutLabels();
+            UpdateSparkles();
+            UpdateDebug();
         }
 
         // ------------------------------------------------------------------ pesan dari Flutter
@@ -139,10 +203,12 @@ namespace AgroLens.AR
                     ClearLabels();
                     break;
                 case "pause":
-                    if (streamer != null) streamer.Streaming = false;
+                    _flutterPaused = true;
+                    UpdateStreaming();
                     break;
                 case "resume":
-                    if (streamer != null) streamer.Streaming = true;
+                    _flutterPaused = false;
+                    UpdateStreaming();
                     break;
                 case "eco": // HP panas / memori menipis: frame lebih jarang, laju gambar lebih rendah
                     if (streamer != null) streamer.Eco = true;
@@ -216,26 +282,69 @@ namespace AgroLens.AR
 
             if (Tracking)
             {
-                // 1. titik fitur ARCore di dalam kotak objek (paling sesuai dengan tanaman yang terdeteksi)
-                if (DepthFromPoints(p.cam, box, 3, out var z))
+                // 1. kelompok titik fitur terdekat di dalam kotak objek (paling sesuai dengan tanaman yang terdeteksi)
+                if (DepthFromPoints(p.cam, box, 4, out var z, out var count))
                 {
+                    _resolvedPoints = count;
                     pos = AtDepth(p.cam, ray, z);
                     method = "point";
+                    _dbgSteps = $"kotak {count}";
                     return true;
                 }
-                // 2. raycast ke bidang / titik fitur sepanjang garis pandang saat frame diambil
-                if (raycaster != null && raycaster.Raycast(ray, Hits, TrackableType.PlaneWithinPolygon | TrackableType.PlaneEstimated | TrackableType.FeaturePoint))
+                var trace = $"kotak {_depths.Count}";
+                // 2. raycast ke titik fitur sepanjang garis pandang saat frame diambil (hit test ARCore native)
+                if (raycaster != null && raycaster.Raycast(ToTrackablesRay(ray), Hits, TrackableType.FeaturePoint))
                 {
+                    trace += $" · garis {Hits.Count}";
                     foreach (var hit in Hits)
                     {
-                        if (hit.distance > 3f) continue;
-                        pos = hit.pose.position;
-                        var isPlane = (hit.hitType & TrackableType.Planes) != 0;
-                        plane = isPlane ? hit.trackable as ARPlane : null;
-                        method = isPlane ? "plane" : "point";
+                        if (hit.distance < 0.08f || hit.distance > 3f) continue;
+                        pos = ToCamWorld(hit.pose.position);
+                        method = "point";
+                        _resolvedPoints = 1;
+                        _dbgSteps = trace;
                         return true;
                     }
                 }
+                else trace += " · garis 0";
+                // 2b. hit test ARCore dari titik layar (titik fitur internal ARCore, tidak bergantung pada
+                //     ARPointCloudManager); hanya bila HP belum bergeser berarti sejak frame diambil
+                var camT = arCamera.transform;
+                var still = Vector3.Distance(camT.position, p.cam.position) < 0.04f &&
+                            Quaternion.Angle(camT.rotation, p.cam.rotation) < 4f;
+                if (!still) trace += " · layar geser";
+                if (raycaster != null && still && raycaster.Raycast(screen, Hits, TrackableType.FeaturePoint))
+                {
+                    trace += $" · layar {Hits.Count}";
+                    _dbgSteps = trace;
+                    foreach (var hit in Hits)
+                    {
+                        if (hit.distance < 0.08f || hit.distance > 3f) continue;
+                        pos = ToCamWorld(hit.pose.position);
+                        method = "point";
+                        _resolvedPoints = 1;
+                        return true;
+                    }
+                }
+                // 3. bidang: tegak selalu (gambar di layar/dinding); datar hanya bila HP menghadap ke bawah
+                if (raycaster != null && raycaster.Raycast(ToTrackablesRay(ray), Hits, TrackableType.PlaneWithinPolygon | TrackableType.PlaneEstimated))
+                {
+                    var lookingDown = Vector3.Dot(ray.direction, Vector3.down) > 0.7f; // > ±45° ke bawah
+                    foreach (var hit in Hits)
+                    {
+                        if (hit.distance < 0.08f || hit.distance > 3f) continue;
+                        var pl = hit.trackable as ARPlane;
+                        var vertical = pl != null && pl.alignment == PlaneAlignment.Vertical;
+                        if (!vertical && !lookingDown) continue;
+                        pos = ToCamWorld(hit.pose.position);
+                        plane = pl;
+                        method = "plane";
+                        _resolvedPoints = 0;
+                        _dbgSteps = trace + " · bidang";
+                        return true;
+                    }
+                }
+                _dbgSteps = trace;
             }
             if (!timedOut)
             {
@@ -244,9 +353,10 @@ namespace AgroLens.AR
                 return false;
             }
             // 3. perkiraan: kedalaman titik fitur yang terlihat di seluruh layar, atau jarak label terakhir
-            var depth = DepthFromPoints(p.cam, new Rect(0, 0, Screen.width, Screen.height), 5, out var zAll) ? zAll : _lastDepth;
+            var depth = DepthFromPoints(p.cam, new Rect(0, 0, Screen.width, Screen.height), 5, out var zAll, out _) ? zAll : _lastDepth;
             pos = AtDepth(p.cam, ray, depth);
             method = "instant";
+            _resolvedPoints = 0;
             return true;
         }
 
@@ -254,15 +364,26 @@ namespace AgroLens.AR
         {
             var label = FindNear(r, pos);
             string info;
+            var screen = ImageToScreen(r.u, r.v);
+            var ray = RayFrom(cam, screen);
+            var box = BoxRect(r, screen);
             if (label != null)
             {
                 label.Apply(r);
+                label.Pulse();
+                // hasil baru dengan kedalaman titik fitur: label yang tadinya hanya perkiraan dipindah ke sana
+                if (method == "point" && label.Method != "point")
+                {
+                    label.MoveTo(pos);
+                    label.SetPlacement(cam, ray, box, method, _resolvedPoints);
+                }
                 info = Loc.T("Label diperbarui", "Label updated");
             }
             else
             {
                 ARAnchor anchor = null;
-                if (!Demo && plane != null && anchors != null) anchor = anchors.AttachAnchor(plane, new Pose(pos, Quaternion.identity));
+                // AttachAnchor memakai ruang trackable; label sendiri tetap di [pos] (ruang kamera) sebagai anak anchor
+                if (!Demo && plane != null && anchors != null) anchor = anchors.AttachAnchor(plane, new Pose(ToTrackables(pos), Quaternion.identity));
                 GameObject anchorGo;
                 if (anchor != null)
                 {
@@ -275,7 +396,7 @@ namespace AgroLens.AR
                     if (!Demo && Tracking) anchor = anchorGo.AddComponent<ARAnchor>();
                 }
                 label = PlantLabel.Create(anchorGo.transform, pos, r, arCamera, OpenDetail);
-                label.Method = method;
+                label.SetPlacement(cam, ray, box, method, method == "point" ? _resolvedPoints : 0);
                 label.Anchor = anchor;
                 _labels.Add(label);
                 while (_labels.Count > maxLabels)
@@ -288,9 +409,11 @@ namespace AgroLens.AR
                 _bridge?.Send(new OutMsg { type = "placed", id = r.id, method = method, distance = d });
             }
             if (method != "instant") _lastDepth = Mathf.Clamp(Vector3.Dot(pos - cam.position, cam.forward), 0.15f, 3f);
+            _dbgPlace = $"{method}·{_resolvedPoints}·{Vector3.Distance(cam.position, pos):0.00}m";
 
             var title = PlantLabel.TitleOf(r);
             _hud.MarkPlaced(r.check != null && !string.IsNullOrEmpty(r.check.h) ? $"{title} · {r.check.h}" : title);
+            _hud.ShowResult(r);
             _hud.Toast(info + (r.saved ? Loc.T(" · tersimpan ke Riwayat", " · saved to History") : ""));
             _hud.SetLabelCount(_labels.Count);
         }
@@ -351,31 +474,222 @@ namespace AgroLens.AR
             return true;
         }
 
+        int _resolvedPoints; // jumlah titik fitur yang menentukan kedalaman label terakhir yang ditemukan
+
         /// <summary>
-        /// Kedalaman tanaman dari titik fitur ARCore yang tampak di dalam [rect] (piksel layar) dari posisi [cam].
-        /// Persentil ke-40 (sedikit ke depan dari median): titik latar di belakang daun tidak menarik label menjauh.
+        /// Kedalaman tanaman dari titik fitur ARCore (beberapa detik terakhir) yang tampak di dalam [rect]
+        /// (piksel layar) dilihat dari posisi [cam]. Dipilih kelompok titik terdekat yang cukup padat (minimal
+        /// seperempat titik): daun di depan menang atas latar di belakangnya (tanah, dinding, meja), dan satu-dua
+        /// titik liar di depan tidak menarik label mendekat.
         /// </summary>
-        bool DepthFromPoints(Pose cam, Rect rect, int minCount, out float z)
+        bool DepthFromPoints(Pose cam, Rect rect, int minCount, out float z, out int count)
         {
             z = 0;
-            if (pointClouds == null) return false;
+            count = 0;
             _depths.Clear();
-            foreach (var pc in pointClouds.trackables)
+            foreach (var kv in _cloud)
             {
-                var positions = pc.positions;
-                if (!positions.HasValue) continue;
-                var t = pc.transform;
-                var pts = positions.Value;
-                for (var i = 0; i < pts.Length; i++)
-                {
-                    if (Project(cam, t.TransformPoint(pts[i]), out var s, out var d) && d < 4f && rect.Contains(s)) _depths.Add(d);
-                }
+                var c = kv.Value;
+                if (c.conf < 0.1f) continue;
+                if (Project(cam, c.pos, out var s, out var d) && d < 4f && rect.Contains(s)) _depths.Add(d);
             }
-            if (_depths.Count < minCount) return false;
+            var n = _depths.Count;
+            if (n < minCount) return false;
             _depths.Sort();
-            z = _depths[(int)(_depths.Count * 0.4f)];
+            var need = Mathf.Max(minCount, Mathf.CeilToInt(n * 0.25f));
+            var j = 0;
+            for (var i = 0; i < n; i++)
+            {
+                var limit = _depths[i] * 1.25f + 0.02f; // satu kelompok: kedalaman berbeda < 25 %
+                if (j < i) j = i;
+                while (j < n && _depths[j] <= limit) j++;
+                if (j - i < need) continue;
+                z = _depths[i + (j - i) / 2]; // median kelompok
+                count = j - i;
+                return true;
+            }
+            z = _depths[(int)(n * 0.4f)]; // tidak ada kelompok padat: persentil ke-40
+            count = n / 4;
             return true;
         }
+
+        /// <summary>
+        /// Titik fitur ARCore frame ini disimpan bersama titik beberapa detik terakhir (id sama = titik yang sama,
+        /// posisinya ikut diperbarui ARCore). Lebih banyak titik = kedalaman tanaman lebih tepat.
+        /// </summary>
+        void UpdateCloud()
+        {
+            _dbgClouds = _dbgFramePts = _dbgNaN = 0;
+            if (pointClouds == null || Demo || !Tracking) return;
+            var now = Time.unscaledTime;
+            // Titik ARCore berada dalam koordinat sesi (pose awan titik ARCore = identitas). Dipetakan lewat induk
+            // kamera (Camera Offset = ruang sesi di dunia kamera); pose awan hanya dipakai bila sah (angka hingga,
+            // rotasi ternormalisasi). Uji di HP: titik yang tidak tampak ternyata berposisi NaN dari ARCore (lihat
+            // di bawah), bukan salah pemetaan.
+            var parent = arCamera.transform.parent;
+            var sessionToCam = parent != null ? parent.localToWorldMatrix : Matrix4x4.identity;
+            _dbgHasP0 = false;
+            foreach (var pc in pointClouds.trackables)
+            {
+                _dbgClouds++;
+                var positions = pc.positions;
+                if (!positions.HasValue) continue;
+                _dbgFramePts += positions.Value.Length;
+                var ids = pc.identifiers;
+                var confs = pc.confidenceValues;
+                var lp = pc.transform.localPosition;
+                var lr = pc.transform.localRotation;
+                var poseOk = Finite(lp) && Finite(new Vector3(lr.x, lr.y, lr.z)) && !float.IsNaN(lr.w) &&
+                             Mathf.Abs(Quaternion.Dot(lr, lr) - 1f) < 0.01f;
+                var m = poseOk ? sessionToCam * Matrix4x4.TRS(lp, lr, Vector3.one) : sessionToCam;
+                var pts = positions.Value;
+                _dbgPoseOk = poseOk;
+                var hasIds = ids.HasValue && ids.Value.Length == pts.Length;
+                var hasConf = confs.HasValue && confs.Value.Length == pts.Length;
+                for (var i = 0; i < pts.Length; i++)
+                {
+                    var id = hasIds ? ids.Value[i] : ((ulong)Time.frameCount << 20) | (ulong)i;
+                    // Uji di HP (ARCore 1.57): sebagian besar titik dari ARCore berisi NaN. Titik seperti itu
+                    // dibuang (dan versi lamanya dihapus) agar tidak mengisi awan titik dengan posisi kosong.
+                    if (!Finite(pts[i]))
+                    {
+                        _dbgNaN++;
+                        _cloud.Remove(id);
+                        continue;
+                    }
+                    var conf = hasConf ? confs.Value[i] : 0.5f;
+                    if (float.IsNaN(conf) || float.IsInfinity(conf)) conf = 0.5f;
+                    _cloud[id] = new CloudPoint { pos = m.MultiplyPoint3x4(pts[i]), seen = now, conf = conf };
+                    if (_debug && !_dbgHasP0)
+                    {
+                        _dbgHasP0 = true;
+                        _dbgRaw = pts[i];
+                        _dbgP0Cam = arCamera.transform.InverseTransformPoint(m.MultiplyPoint3x4(pts[i]));
+                    }
+                }
+            }
+            if (now < _cloudPruneAt && _cloud.Count <= CloudMax) return;
+            _cloudPruneAt = now + 0.5f;
+            var keep = _cloud.Count > CloudMax ? 1f : CloudKeep;
+            _cloudDrop.Clear();
+            foreach (var kv in _cloud)
+                if (now - kv.Value.seen > keep) _cloudDrop.Add(kv.Key);
+            foreach (var id in _cloudDrop) _cloud.Remove(id);
+        }
+
+        /// <summary>
+        /// Label yang ditempel dengan perkiraan jarak / bidang / sedikit titik diperhalus selama 8 detik pertama:
+        /// bila titik fitur di kotak tanaman (dilihat dari posisi kamera saat foto diambil) sudah cukup, label
+        /// bergeser pelan ke kedalaman itu.
+        /// </summary>
+        void RefineLabels()
+        {
+            if (Demo || !Tracking) return;
+            var now = Time.unscaledTime;
+            if (now < _refineAt) return;
+            _refineAt = now + 0.25f;
+            foreach (var l in _labels)
+            {
+                if (l == null || !l.gameObject.activeInHierarchy || now - l.PlacedAt > 8f) continue;
+                if (!DepthFromPoints(l.PlacedFrom, l.PlacedBox, 5, out var z, out var count)) continue;
+                if (l.Method == "point" && count < l.DepthPoints * 1.5f + 3) continue; // bukti baru belum lebih kuat
+                var pos = AtDepth(l.PlacedFrom, l.PlacedRay, z);
+                l.Method = "point";
+                l.DepthPoints = count;
+                l.MoveTo(pos);
+                _lastDepth = Mathf.Clamp(z, 0.15f, 3f);
+                _dbgPlace = $"halus·{count}·{z:0.00}m";
+            }
+        }
+
+        /// <summary>Titik fitur yang sedang tampak digambar di HUD selama analisis berjalan.</summary>
+        void UpdateSparkles()
+        {
+            _dbgShown = _dbgFront = 0;
+            var show = !Demo && Tracking && !_flutterPaused && !_userPaused && !(_sheet != null && _sheet.IsOpen) && !(_coach != null && _coach.IsOpen);
+            _hud.SetSparklesVisible(show);
+            if (!show && !_debug) return; // diagnostik tetap menghitung titik saat dijeda (tanpa menggambar)
+            var sp = _hud.Sparkles;
+            var scale = _hud.Canvas.scaleFactor <= 0 ? 1f : _hud.Canvas.scaleFactor;
+            var now = Time.unscaledTime;
+            var dim = _labels.Count > 0 || _hud.ResultOpen ? 0.55f : 1f; // label tampil: titik meredup
+            if (show) sp.Begin();
+            foreach (var kv in _cloud)
+            {
+                var c = kv.Value;
+                var age = now - c.seen;
+                if (age > 0.5f) continue; // hanya titik yang sedang terlihat
+                var s = arCamera.WorldToScreenPoint(c.pos);
+                if (s.z > 0) _dbgFront++;
+                if (s.z < 0.08f || s.z > 3f || s.x < 0 || s.y < 0 || s.x > Screen.width || s.y > Screen.height) continue;
+                _dbgShown++;
+                if (!show) continue;
+                var size = Mathf.Clamp(10f / s.z, 8f, 18f); // dekat = lebih besar (termasuk pendar)
+                var twinkle = 0.6f + 0.4f * Mathf.Sin(now * 5f + (c.pos.x + c.pos.z) * 37f);
+                var alpha = (1f - age * 2f) * Mathf.Lerp(0.45f, 1f, c.conf) * twinkle * dim;
+                sp.Add(new Vector2(s.x / scale, s.y / scale), size, alpha);
+                if (sp.Full) break;
+            }
+            if (show) sp.End();
+        }
+
+        // ------------------------------------------------------------------ ruang trackable -> ruang kamera
+
+        /// <summary>
+        /// Matriks dari ruang dunia trackable ARCore (titik fitur, bidang, hasil raycast; anak
+        /// XROrigin.TrackablesParent) ke ruang dunia kamera. Seharusnya identitas, karena XR Origin menyamakan
+        /// TrackablesParent dengan induk kamera (Camera Offset) di Application.onBeforeRender; uji di HP memastikan
+        /// jaraknya 0. Pemetaan ini tetap dipakai sebagai pengaman agar posisi ARCore selalu sejajar dengan gambar
+        /// kamera, apa pun keadaan TrackablesParent.
+        /// </summary>
+        Matrix4x4 TrackablesToCamWorld()
+        {
+            var parent = arCamera.transform.parent;
+            if (_trackables == null || parent == null) return Matrix4x4.identity;
+            return parent.localToWorldMatrix * _trackables.worldToLocalMatrix;
+        }
+
+        Vector3 ToCamWorld(Vector3 p) => TrackablesToCamWorld().MultiplyPoint3x4(p);
+
+        Vector3 ToTrackables(Vector3 p) => TrackablesToCamWorld().inverse.MultiplyPoint3x4(p);
+
+        /// <summary>Garis pandang ruang kamera -> ruang trackable (untuk ARRaycastManager).</summary>
+        Ray ToTrackablesRay(Ray r)
+        {
+            var inv = TrackablesToCamWorld().inverse;
+            return new Ray(inv.MultiplyPoint3x4(r.origin), inv.MultiplyVector(r.direction));
+        }
+
+        /// <summary>Diagnostik di bawah strip sensor: apakah titik fitur ARCore sampai ke Unity, dan cara label ditempel.</summary>
+        void UpdateDebug()
+        {
+            if (!_debug) return;
+            var now = Time.unscaledTime;
+            if (now < _debugAt) return;
+            _debugAt = now + 0.3f;
+            var pc = pointClouds == null ? "tidak ada"
+                : !pointClouds.enabled ? "mati"
+                : pointClouds.subsystem == null ? "tanpa subsistem"
+                : pointClouds.subsystem.running ? "jalan" : "berhenti";
+            var planes = _planes == null ? -1 : _planes.trackables.count;
+            var pause = (_flutterPaused ? "flutter " : "") + (_userPaused ? "tombol" : "");
+            _hud.SetDebug($"AR {ARSession.state} · awan titik {pc} ({_dbgClouds}) · titik frame {_dbgFramePts} · simpan {_cloud.Count} · depan {_dbgFront} · tampak {_dbgShown}\n" +
+                          $"bidang {planes} · label {_dbgPlace} · frame {FrameSize} · {MotionText} · fps {1f / Mathf.Max(0.001f, Time.smoothDeltaTime):0}" +
+                          (pause.Length > 0 ? $" · jeda {pause.Trim()}" : "") +
+                          $"\nNaN {_dbgNaN}/{_dbgFramePts} · pose awan {(_dbgPoseOk ? "sah" : "TIDAK SAH")} · " +
+                          (_dbgHasP0 ? $"titik sah {V(_dbgRaw)} di kamera {V(_dbgP0Cam)}" : "titik sah -") +
+                          $" · langkah {_dbgSteps}");
+        }
+
+        static string V(Vector3 v) => $"({v.x:0.00},{v.y:0.00},{v.z:0.00})";
+
+        string FrameSize => streamer == null || streamer.LastSize.x == 0 ? "-" : $"{streamer.LastSize.x}×{streamer.LastSize.y}";
+
+        string MotionText => streamer == null ? "gerak -"
+            : $"gerak {streamer.ImageMotion:0}°/s (p {streamer.AngularSpeed:0} · g {streamer.LinearSpeed * 100f:0} cm/s)";
+
+        static bool Finite(Vector3 v) => !(float.IsNaN(v.x) || float.IsNaN(v.y) || float.IsNaN(v.z) ||
+                                           float.IsInfinity(v.x) || float.IsInfinity(v.y) || float.IsInfinity(v.z));
 
         /// <summary>Kotak objek di layar (piksel); minimal 16 % lebar layar agar cukup titik fitur yang tertangkap.</summary>
         Rect BoxRect(ResultMsg r, Vector2 center)
@@ -428,10 +742,25 @@ namespace AgroLens.AR
 
         void OpenDetail(PlantLabel l)
         {
-            if (l == null || l.Result == null) return;
-            _sheet.Show(l.Result);
-            if (streamer != null) streamer.Streaming = false; // hemat daya selama detail dibuka
-            Send("detail", l.Result.id);
+            if (l != null) OpenResult(l.Result);
+        }
+
+        void OpenResult(ResultMsg r)
+        {
+            if (r == null) return;
+            _sheet.Show(r);
+            UpdateStreaming(); // hemat daya selama detail dibuka
+            Send("detail", r.id);
+        }
+
+        /// <summary>
+        /// Gambar kamera hanya dikirim ke Flutter bila tidak ada yang menjeda: halaman lain di atas Scan AR,
+        /// tombol jeda, lembar detail, atau panduan. Hemat baterai dan CPU (model tidak berjalan sia-sia).
+        /// </summary>
+        void UpdateStreaming()
+        {
+            if (streamer == null) return;
+            streamer.Streaming = !(_flutterPaused || _userPaused || (_sheet != null && _sheet.IsOpen) || (_coach != null && _coach.IsOpen));
         }
 
         void ClearLabels()
@@ -443,6 +772,7 @@ namespace AgroLens.AR
             _labels.Clear();
             _pending.Clear();
             _hud.ResetAnalysis();
+            _hud.HideResult();
             _hud.SetLabelCount(0);
             _hud.Toast(Loc.T("Label dibersihkan", "Labels cleared"));
             Send("clear");
@@ -468,11 +798,13 @@ namespace AgroLens.AR
         /// </summary>
         void LayoutLabels()
         {
-            var shown = new List<PlantLabel>();
+            var shown = _shown; // daftar dipakai ulang: tanpa alokasi memori tiap frame
+            shown.Clear();
             foreach (var l in _labels)
                 if (l.gameObject.activeSelf && l.ScreenRect.width > 0) shown.Add(l);
-            shown.Sort((a, b) => a.Distance.CompareTo(b.Distance));
-            var taken = new List<Rect>();
+            if (shown.Count > 1) shown.Sort(ByDistance);
+            var taken = _taken;
+            taken.Clear();
             var reticle = _hud.ReticleScreenRect;
             var overReticle = false;
             foreach (var l in shown)
@@ -496,6 +828,8 @@ namespace AgroLens.AR
             }
             _hud.LabelOverReticle = overReticle;
         }
+
+        static readonly System.Comparison<PlantLabel> ByDistance = (a, b) => a.Distance.CompareTo(b.Distance);
 
         static float OverlapArea(Rect a, Rect b)
         {
@@ -551,6 +885,7 @@ namespace AgroLens.AR
             {
                 foreach (var baseResult in results)
                 {
+                    while (_coach.IsOpen || _userPaused) yield return null;
                     var r = JsonUtility.FromJson<ResultMsg>(JsonUtility.ToJson(baseResult)); // salinan
                     r.id = baseResult.id + "-" + round;
                     yield return SimulateAnalysis(r);

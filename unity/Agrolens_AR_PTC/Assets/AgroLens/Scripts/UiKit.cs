@@ -44,10 +44,38 @@ namespace AgroLens.AR
 
         public static string StatusText(string s) => s switch
         {
-            "terindikasi" => Loc.T("Terindikasi", "Indicated"),
-            "sehat" => Loc.T("Sehat", "Healthy"),
-            "waspada" => Loc.T("Waspada", "Caution"),
-            _ => Loc.T("Tidak pasti", "Uncertain"),
+            "terindikasi" => Loc.T("Indikasi", "Indicated"),
+            "sehat" => Loc.T("Tampak sehat", "Looks healthy"),
+            "waspada" => Loc.T("Dugaan", "Suspected"),
+            _ => Loc.T("Belum pasti", "Not certain"),
+        };
+
+        /// <summary>Istilah hasil PHM v5 (sama dengan aplikasi Flutter); pesan lama tanpa term memakai status.</summary>
+        public static string TermText(ResultMsg r) => r?.term switch
+        {
+            "indikasi" => Loc.T("Indikasi", "Indicated"),
+            "dugaan" => Loc.T("Dugaan", "Suspected"),
+            "tampak sehat" => Loc.T("Tampak sehat", "Looks healthy"),
+            "belum dapat dipastikan" => Loc.T("Belum pasti", "Not certain"),
+            _ => StatusText(r?.status),
+        };
+
+        /// <summary>Tingkat risiko lingkungan PHM v5; null bila tidak dikirim.</summary>
+        public static string RiskText(string risk) => risk switch
+        {
+            "rendah" => Loc.T("Risiko rendah", "Low risk"),
+            "sedang" => Loc.T("Risiko sedang", "Medium risk"),
+            "tinggi" => Loc.T("Risiko tinggi", "High risk"),
+            "tidak_dapat_dinilai" => Loc.T("Risiko belum dinilai", "Risk not assessed"),
+            _ => null,
+        };
+
+        public static Color RiskColor(string risk) => risk switch
+        {
+            "tinggi" => Hex("#E53935"),
+            "sedang" => Hex("#F59E0B"),
+            "rendah" => Hex("#43A047"),
+            _ => new Color(0, 0, 0, 0.45f),
         };
 
         /// <summary>Warna latar dan teks untuk hasil validasi sensor (sama dengan verdictStyle di Flutter).</summary>
@@ -77,15 +105,24 @@ namespace AgroLens.AR
     public static class Sprites
     {
         const int RoundR = 32;
-        static Sprite _round, _circle, _ring, _ringThin, _glow, _vfade, _hglow, _dot;
+        static Sprite _round, _circle, _ring, _ringThin, _arc, _glow, _vfade, _hglow, _dot, _play, _spark;
 
         /// <summary>Persegi sudut membulat (9-slice) dengan jari-jari 32 px.</summary>
         public static Sprite Rounded => _round != null ? _round : (_round = Keep(MakeRounded(RoundR * 2 + 4, RoundR)));
         public static Sprite Circle => _circle != null ? _circle : (_circle = Keep(MakeRing(128, 0f, 1f)));
         public static Sprite Ring => _ring != null ? _ring : (_ring = Keep(MakeRing(128, 0.74f, 1f)));
         public static Sprite RingThin => _ringThin != null ? _ringThin : (_ringThin = Keep(MakeRing(256, 0.9f, 1f)));
+
+        /// <summary>Cincin sedang untuk progres tombol tengah (tebal ±7 % jari-jari).</summary>
+        public static Sprite Arc => _arc != null ? _arc : (_arc = Keep(MakeRing(256, 0.86f, 1f)));
+
+        /// <summary>Segitiga "putar" menghadap kanan.</summary>
+        public static Sprite Play => _play != null ? _play : (_play = Keep(MakePlay(64)));
         public static Sprite Glow => _glow != null ? _glow : (_glow = Keep(MakeGlow(128)));
         public static Sprite Dot => _dot != null ? _dot : (_dot = Keep(MakeRing(32, 0f, 1f)));
+
+        /// <summary>Titik berkilau: inti terang dengan pendar lembut (titik fitur AR).</summary>
+        public static Sprite Spark => _spark != null ? _spark : (_spark = Keep(MakeSpark(64)));
 
         /// <summary>Gradasi vertikal: buram di atas, transparan di bawah.</summary>
         public static Sprite VFade => _vfade != null ? _vfade : (_vfade = Keep(MakeVFade(64)));
@@ -144,6 +181,30 @@ namespace AgroLens.AR
             return Sprite.Create(t, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100);
         }
 
+        static Sprite MakePlay(int size)
+        {
+            var t = Tex(size, size);
+            var px = new Color32[size * size];
+            Vector2 a = new Vector2(0.26f, 0.14f) * size, b = new Vector2(0.26f, 0.86f) * size, c = new Vector2(0.9f, 0.5f) * size;
+            for (var y = 0; y < size; y++)
+            for (var x = 0; x < size; x++)
+            {
+                var p = new Vector2(x + 0.5f, y + 0.5f);
+                var d = Mathf.Min(Edge(p, a, b), Mathf.Min(Edge(p, b, c), Edge(p, c, a))); // > 0 = di dalam
+                px[y * size + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(d + 0.5f) * 255));
+            }
+            t.SetPixels32(px);
+            t.Apply();
+            return Sprite.Create(t, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100);
+        }
+
+        /// <summary>Jarak bertanda titik p ke sisi a->b (positif di sisi kanan, yaitu bagian dalam segitiga searah jarum jam).</summary>
+        static float Edge(Vector2 p, Vector2 a, Vector2 b)
+        {
+            var e = b - a;
+            return (e.x * (p.y - a.y) - e.y * (p.x - a.x)) / -e.magnitude;
+        }
+
         static Sprite MakeGlow(int size)
         {
             var t = Tex(size, size);
@@ -155,6 +216,24 @@ namespace AgroLens.AR
                 var d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(half, half)) / half;
                 var a = Mathf.Pow(Mathf.Clamp01(1f - d), 2.2f);
                 px[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255));
+            }
+            t.SetPixels32(px);
+            t.Apply();
+            return Sprite.Create(t, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100);
+        }
+
+        static Sprite MakeSpark(int size)
+        {
+            var t = Tex(size, size);
+            var px = new Color32[size * size];
+            var half = size / 2f;
+            for (var y = 0; y < size; y++)
+            for (var x = 0; x < size; x++)
+            {
+                var d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(half, half)) / half;
+                var core = Mathf.Clamp01((0.3f - d) * 12f + 0.5f); // inti bulat bertepi halus
+                var halo = 0.7f * Mathf.Pow(Mathf.Clamp01(1f - d), 2f);
+                px[y * size + x] = new Color32(255, 255, 255, (byte)(Mathf.Max(core, halo) * 255));
             }
             t.SetPixels32(px);
             t.Apply();
@@ -332,6 +411,31 @@ namespace AgroLens.AR
             t.enableWordWrapping = false;
             if (onClick != null) b.onClick.AddListener(() => onClick());
             return b;
+        }
+
+        /// <summary>
+        /// Kanvas anak: elemen yang berubah tiap frame (animasi) atau bergerak dipisah dari kanvas utama, sehingga
+        /// perubahan itu tidak memaksa seluruh HUD dibangun ulang tiap frame (lebih ringan di HP).
+        /// </summary>
+        public static Canvas SubCanvas(GameObject go, bool interactive = false)
+        {
+            var c = go.AddComponent<Canvas>();
+            if (interactive) go.AddComponent<GraphicRaycaster>();
+            return c;
+        }
+
+        /// <summary>Tanda silang dari dua garis (tanpa font ikon).</summary>
+        public static RectTransform Cross(Transform parent, float size, Color color, float thickness = 3f)
+        {
+            var root = Node("Cross", parent);
+            root.sizeDelta = new Vector2(size, size);
+            for (var i = 0; i < 2; i++)
+            {
+                var bar = Image(root, "Bar" + i, Sprites.Rounded, color, thickness / 2f);
+                bar.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(size, thickness));
+                bar.rectTransform.localRotation = Quaternion.Euler(0, 0, i == 0 ? 45 : -45);
+            }
+            return root;
         }
 
         /// <summary>Panah kiri sederhana dari dua garis (tanpa font ikon).</summary>

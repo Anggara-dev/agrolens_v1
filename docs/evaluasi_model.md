@@ -1,5 +1,7 @@
 # Evaluasi Model AgroLens (SRS NFR-03, NFR-04)
 
+> **Catatan (Nov 2026):** aplikasi kini memakai YOLO26n v3 (`agrolens_yolo26n_v3.tflite`), MobileNetV3 v3.1 (`agrolens_cnn_v31.tflite`), dan Plant Health Model v5. Angka di bawah masih milik versi sebelumnya (YOLO v2, CNN v1, PHM v4). Metrik versi baru perlu diisi dari notebook pelatihan v3/v3.1. Yang sudah terbukti: **Uji Model AI** di HP uji (Infinix X6833B, 30 Nov 2026) memberi 10/10 sampel golden cocok dengan Colab untuk `yolo26n_v3` + `mobilenetv3_v31`, rata-rata 370 ms/frame (pra-proses 46 · YOLO 237 · CNN 87 ms, CPU 4 thread).
+
 Ringkasan metrik model yang dipakai aplikasi versi 1.3.0: YOLO26n v2 (`assets/models/yolo/agrolens_yolo26n_v2.tflite`), MobileNetV3 v1 (`assets/models/cnn/agrolens_cnn_v1.tflite`), Plant Health Model v4 (`lib/ml/plant_health_model.dart`), dan NLP Ask AgroLens. Semua angka diambil dari keluaran notebook Colab dan skrip evaluasi project, bukan perkiraan.
 
 ## 1. YOLO26n v2: deteksi gejala (notebook 05/06)
@@ -66,7 +68,21 @@ Recall Blight close-up rendah karena 47 gambar dinyatakan "tidak pasti", bukan s
 
 ## 5. Kinerja di HP uji (NFR-04, NFR-22)
 
-Halaman Benchmark di aplikasi demo (`lib/main_scan_demo.dart`), 10 sampel golden, semua konfigurasi cocok 10/10 dengan Colab:
+**Model v3 (YOLO26n v3 + MobileNetV3 v3.1), 30 Nov 2026, Infinix X6833B**, Akun → Model AI → Benchmark Model AI, 10 sampel golden:
+
+| Konfigurasi | Pra-proses | YOLO | CNN | Cocok dengan Colab |
+|---|---|---|---|---|
+| **CPU 1 thread (tercepat, dipakai `model_info.json` dan awal Scan AR)** | **42 ms** | **192 ms** | **31 ms** | **10/10** |
+| CPU 2 thread | 52 ms | 214 ms | 127 ms | 10/10 |
+| CPU 4 thread (dipakai sebelumnya) | 54 ms | 274 ms | 116 ms | 10/10 |
+| CPU 6 thread | 46 ms | 318 ms | 111 ms | 10/10 |
+| XNNPACK 2 / 4 thread | — | — | — | aplikasi tertutup (`std::overflow_error: __next_prime overflow` saat membuat interpreter) |
+
+GPU dan NNAPI tidak diuji ulang (sakelar berisiko dimatikan). XNNPACK kini dianggap berisiko dan hanya diuji bila pengguna mengaktifkan sakelar **Uji juga XNNPACK, GPU & NNAPI**.
+
+**Model v2/v1 (pengukuran lama):**
+
+Halaman Benchmark (kini di aplikasi utama: **Akun → Model AI → Benchmark Model AI**; angka di bawah diukur dengan model v2/v1), 10 sampel golden, semua konfigurasi cocok 10/10 dengan Colab:
 
 | Konfigurasi | Pra-proses | YOLO | CNN |
 |---|---|---|---|
@@ -77,6 +93,46 @@ Halaman Benchmark di aplikasi demo (`lib/main_scan_demo.dart`), 10 sampel golden
 | **GPU fp16 (dipakai)** | **93 ms** | **77 ms** | **20 ms** |
 
 Dengan `gpu_fp16`, satu frame sekitar 190 ms (±5 fps); Uji Model 10/10 rata-rata 175 ms/frame. XNNPACK membuat aplikasi tertutup di HP uji sehingga tidak dipakai. Ukuran model yang ikut APK: YOLO 9,8 MB + CNN 6,0 MB.
+
+## 6. Uji sampel golden model v3 dan perbaikan fusi PHM v5.1 (Des 2026)
+
+Keputusan PHM v5 dihitung ulang dari keluaran referensi Colab untuk YOLO26n v3 + MobileNetV3 v3.1 pada 10 sampel golden (`assets/golden/golden.json`):
+
+| Sampel | Label benar | YOLO v3 | CNN v3.1 | PHM v5 | PHM v5.1 |
+|---|---|---|---|---|---|
+| 00 | Blast | 6 kotak, tertinggi 0,39 | Blast 1,00 | K3 dugaan | **K1 indikasi** (dikuatkan CNN) |
+| 01 | Blight | 0,65 | Blight 1,00 | K3 dugaan | **K1 indikasi** (dikuatkan CNN) |
+| 02 | Brown Spot | 0,72 | Brown Spot 1,00 | K1 indikasi | K1 indikasi |
+| 03 | Tungro | tidak ada | Blast 0,62 | K6 tidak pasti | K6 tidak pasti |
+| 04 | Sehat | tidak ada | Sehat 1,00 | K4 tampak sehat | K4 tampak sehat |
+| 05–07, 09 (foto sawah) | Blight, Blast, Brown Spot, Tungro | tidak ada | benar, 0,93–1,00 | K5 dugaan | K5 dugaan (kini ditempel di Scan AR) |
+| 08 (foto sawah) | Sehat | Tungro 0,71 | Sehat 0,99 | **K2 dugaan Tungro** (alarm palsu) | **K7 belum dapat dipastikan** (model bertentangan) |
+
+Perubahan aplikasi:
+- **Veto CNN** (`cnnHealthyVeto` 0,95): kotak penyakit yang lemah (< 0,80, paling banyak 2 kotak) yang berlawanan dengan CNN yang sangat yakin sehat menjadi *belum dapat dipastikan*, bukan *dugaan*, sehingga tidak tersimpan ke Riwayat.
+- **Dikuatkan CNN** (`cnnConfirm` 0,95): kotak YOLO 0,35–0,70 yang disepakati CNN ≥ 0,95 pada penyakit yang sama menjadi *indikasi*, dengan keyakinan rata-rata keduanya. Tanpa aturan ini, blas hampir tidak pernah tervalidasi karena keyakinan YOLO untuk bercak kecil jarang > 0,45 (batas skor validator).
+- **K5 di Scan AR**: dugaan dari klasifikasi seluruh gambar (tanpa kotak YOLO) tidak lagi dibuang, tetapi ditempel di tengah layar seperti K4.
+- **Gerbang kualitas frame**: frame saat gambar bergerak > 40°/detik (putar + geser kamera) atau gelap tidak dianalisis; saat HP panas (status 3) analisis diperlambat, bukan dijeda (`lib/ml/frame_quality.dart`).
+
+Ambang 0,95 dan 0,80 dipilih dari sampel golden dan belum dikalibrasi pada set uji. PHM v5/v5.1 dan model v3/v3.1 **belum dievaluasi** pada set uji; angka di bagian 1–3 masih milik versi lama.
+
+### Kelemahan yang ditemukan dan saran
+
+**Model**
+- YOLO v3 tidak membuat kotak pada 4 dari 5 foto sawah Paddy Doctor yang dikenali benar oleh CNN, dan membuat kotak Tungro palsu pada foto sehat. Kotak kanopi Sehat/Tungro dari v2 tidak muncul lagi.
+- Bercak kecil lemah sejak v2 (recall Blast 0,59, Brown Spot 0,52, mAP50-95 0,19–0,23). Saran: latih pada ukuran 640, atau periksa potongan gambar saat HP diam.
+- Keyakinan model tidak dikalibrasi; ambang 0,35/0,50/0,70 sama untuk semua kelas. Saran: kalibrasi (*temperature scaling*) dan ambang per kelas dari set validasi.
+- Tidak ada kelas "lainnya/bukan padi": penyakit lain, kekurangan hara, daun menua, dan gulma dipaksa masuk ke 5 kelas. Saran: kelas atau gambar latar "lainnya" dan deteksi di luar sebaran (*out-of-distribution*).
+- CNN mengklasifikasi seluruh frame, bukan isi kotak YOLO. Saran: CNN kedua yang mengklasifikasi potongan kotak, agar "kedua model sepakat" membandingkan objek yang sama.
+
+**Dataset**
+- Hanya 5 dari 10 kelas Paddy Doctor yang dipakai (hawar daun bergaris, hawar malai, sundep, hispa, dan *downy mildew* tidak ada). Hama juga tidak ada (wereng/daun terbakar, penggerek batang, hispa).
+- Anotasi tidak seragam: Blast dan Brown Spot per bercak, sedangkan Sehat dan Tungro satu kotak seluas gambar. Saran: YOLO khusus bercak, sedangkan Tungro dan Sehat ditangani klasifikasi.
+- Tidak seimbang: set uji close-up hanya berisi 4 daun sehat (Blight 135), dan set uji CNN hanya 30 Blight.
+- Ada risiko kebocoran data: nama file `…_orig_…` dan `…_rotated_…` menunjukkan versi asli dan versi diputar dari gambar yang sama. Pembagian data latih/validasi/uji harus dikelompokkan per gambar asli.
+- Belum ada foto dari kamera HP di sawah Indonesia (varietas lokal, berbagai fase dan cahaya), padi menguning, kekurangan hara, maupun gambar latar bukan padi.
+
+**Evaluasi**: buat skrip evaluasi PHM v5.1 utuh (YOLO + CNN + aturan fusi) pada set uji, dan tambahkan set uji kecil dari kamera HP di lapangan.
 
 ## Batasan data
 

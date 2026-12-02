@@ -10,7 +10,7 @@ namespace AgroLens.AR
         {
             new ResultMsg
             {
-                id = "demo-1", label = "Blight", title = "Hawar Daun Bakteri", status = "terindikasi", level = "tinggi",
+                id = "demo-1", label = "Blight", title = "Hawar Daun Bakteri", status = "terindikasi", term = "indikasi", risk = "tinggi", level = "tinggi",
                 color = "#FB8C00", score = 0.87f, u = 0.5f, v = 0.52f, saved = true,
                 advice = new[]
                 {
@@ -36,7 +36,7 @@ namespace AgroLens.AR
             },
             new ResultMsg
             {
-                id = "demo-2", label = "Healthy", title = "Padi Sehat", status = "sehat", level = "tinggi",
+                id = "demo-2", label = "Healthy", title = "Padi Sehat", status = "sehat", term = "tampak sehat", risk = "rendah", level = "tinggi",
                 color = "#43A047", score = 0.91f, u = 0.32f, v = 0.6f, saved = true,
                 advice = new[]
                 {
@@ -64,7 +64,7 @@ namespace AgroLens.AR
             },
             new ResultMsg
             {
-                id = "demo-3", label = "Brown Spot", title = "Bercak Cokelat", status = "waspada", level = "sedang",
+                id = "demo-3", label = "Brown Spot", title = "Bercak Cokelat", status = "waspada", term = "dugaan", risk = "sedang", level = "sedang",
                 color = "#8D6E63", score = 0.64f, u = 0.68f, v = 0.47f, saved = true,
                 advice = new[]
                 {

@@ -190,7 +190,7 @@ class _MonitorPageState extends State<MonitorPage> {
                 Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(lbl[period].$1, style: const TextStyle(fontSize: 12)), const SizedBox(width: 6), Flexible(
                       child: FittedBox(
                           fit: BoxFit.scaleDown,
-                          child: Text(tr('Bar oranye: ada indikasi hama/bercak', 'Orange bar: signs of pests/spots'), style: const TextStyle(fontSize: 12, color: Colors.black54)))), const SizedBox(width: 6), Text(lbl[period].$2, style: const TextStyle(fontSize: 12))]),
+                          child: Text(tr('Bar oranye: ada indikasi penyakit', 'Orange bar: signs of disease'), style: const TextStyle(fontSize: 12, color: Colors.black54)))), const SizedBox(width: 6), Text(lbl[period].$2, style: const TextStyle(fontSize: 12))]),
               ])),
               cardBox(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, runSpacing: 8, children: [

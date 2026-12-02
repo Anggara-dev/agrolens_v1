@@ -2,7 +2,7 @@
 
 Revisi ini menindaklanjuti dokumen *Evaluasi Kesesuaian AgroLens terhadap SRS* (31 Okt 2026). Semua temuan di luar **sensor IoT** dan **Augmented Reality (AR)** sudah diperbaiki. Sensor dan AR **sengaja tidak diubah** karena keduanya belum dipasang dan belum menjadi bagian implementasi tahap ini.
 
-> **Pembaruan setelah revisi ini:** sensor IoT dan AR sudah dikembangkan pada tahap berikutnya, yaitu firmware ESP32 yang mengirim data ke Firebase, sensor IoT sebagai validator hasil Scan (`lib/ml/sensor_validation.dart`), Scan AR berbasis ARCore ([`SCAN_AR.md`](SCAN_AR.md)), dan tampilan Scan AR versi Unity ([`UNITY_SCAN_AR.md`](UNITY_SCAN_AR.md)). Bagian 2 di bawah hanya menjelaskan batas revisi v1.3.0. Kondisi terkini ada di [`README.md`](../README.md).
+> **Pembaruan setelah revisi ini:** sensor IoT dan AR sudah dikembangkan pada tahap berikutnya, yaitu firmware ESP32 yang mengirim data ke Firebase, sensor IoT sebagai faktor lingkungan dalam Plant Health Model v5 (`lib/ml/plant_health_model.dart`), Scan AR berbasis ARCore ([`SCAN_AR.md`](SCAN_AR.md)), dan tampilan Scan AR versi Unity ([`UNITY_SCAN_AR.md`](UNITY_SCAN_AR.md)). Bagian 2 di bawah hanya menjelaskan batas revisi v1.3.0. Kondisi terkini ada di [`README.md`](../README.md).
 
 ## 1. Ringkasan perubahan
 
@@ -12,7 +12,7 @@ Revisi ini menindaklanjuti dokumen *Evaluasi Kesesuaian AgroLens terhadap SRS* (
 | Data lahan | "Wajo, Sulawesi Selatan", "2 ha", dan tanggal tanam ditulis langsung di kode | Entitas **Lahan**: nama, luas, lokasi, deskripsi, tanggal tanam. Disimpan lokal dan di cloud, dipakai di Utama dan Monitor. | ERD Lahan, §4.6 no. 4 |
 | Riwayat | Skor keyakinan tidak disimpan. Versi model berupa konstanta manual. | **Skor_Keyakinan** dan level disimpan dan tampil di detail Riwayat. Versi model dibaca dari `model_info.json`. Hasil mode cadangan dicatat sebagai "Analisis warna (cadangan, tanpa model AI)". | FR-46, NFR-17, ERD Pemeriksaan |
 | Sinkron cloud | Setiap perubahan menulis ulang seluruh riwayat, notifikasi, dan chat, sehingga data perangkat lain bisa tertimpa | Hanya item yang berubah yang dikirim; item yang dihapus dikirim sebagai `null`. | NFR-15 |
-| Preferensi notifikasi | 3 dari 4 sakelar tidak berfungsi | "Peringatan hama" mengatur notifikasi hasil Scan. "Jadwal panen" memberi pengingat 14 hari, 7 hari, dan saat panen dari tanggal tanam lahan. "Pengingat scan harian" muncul sekali sehari bila belum ada pemeriksaan. | FR-48, FR-51 |
+| Preferensi notifikasi | 3 dari 4 sakelar tidak berfungsi | "Peringatan penyakit" (sebelumnya "Peringatan hama"; model mendeteksi penyakit, bukan hama) mengatur notifikasi hasil Scan. "Jadwal panen" memberi pengingat 14 hari, 7 hari, dan saat panen dari tanggal tanam lahan. "Pengingat scan harian" muncul sekali sehari bila belum ada pemeriksaan. | FR-48, FR-51 |
 | Scan | Kamera baru menyala setelah model AI selesai dimuat (1–15 detik, layar diam) | Kamera langsung tampil. Model dimuat bersamaan dengan pesan "Menyiapkan model AI dan kamera…". Deteksi dan batas 60 detik dimulai setelah model siap. | FR-20, FR-24 |
 | Ask AgroLens | Header menampilkan konteks palsu ("Kesehatan 87 %, fase pemasakan") saat belum ada scan, dan selalu menulis "data sensor terkini" | "Belum ada hasil scan" bila memang belum ada. Status data sensor sesuai kenyataan. "hama" diganti "gangguan" karena model mendeteksi penyakit. | NFR-09, NFR-20 |
 | Teks bantuan | FAQ menyebut "analisis warna (heuristik)" dan "disimpan lokal di perangkat ini" | Menjelaskan YOLO26n + MobileNetV3, akurasi uji lapangan, dan sinkron ke Firebase. | NFR-20 |
@@ -51,7 +51,7 @@ Pada revisi v1.3.0, bagian-bagian berikut dibiarkan seperti semula sesuai arahan
 
 **Diubah**
 - `lib/screens/auth.dart`: lupa sandi, verifikasi kode, sandi baru, label login, syarat sandi registrasi.
-- `lib/state.dart`: lahan, sinkron per item, skor keyakinan, pengingat, preferensi "Peringatan hama".
+- `lib/state.dart`: lahan, sinkron per item, skor keyakinan, pengingat, preferensi "Peringatan penyakit".
 - `lib/data.dart`: `conf` pada ScanResult, `activeModelVersion`, `kFallbackModel`.
 - `lib/cloud.dart`: `UserStore.push`.
 - `lib/screens/scan.dart`: kamera dan model dimuat bersamaan, versi model, skor keyakinan, label mode cadangan. **Kode overlay AR tidak disentuh.**
@@ -91,7 +91,7 @@ Pada revisi v1.3.0, bagian-bagian berikut dibiarkan seperti semula sesuai arahan
    - Tambah "Sawah Utara", 2 ha, Wajo, tanggal tanam. Utama menampilkan lokasinya; Monitor menampilkan nama, luas, dan bar hari menuju panen.
    - Logout lalu login lagi: data lahan tetap ada (dari cloud).
 5. **Scan:** kamera langsung tampil dengan pesan "Menyiapkan model AI dan kamera…". Setelah tervalidasi, buka Riwayat. Detail menampilkan "Skor keyakinan (tinggi/sedang/rendah)" dan versi `yolo26n_v2 + mobilenetv3_v1 · PHM v4`.
-6. **Notifikasi:** matikan "Peringatan hama", lalu Scan daun sakit. Tidak ada notifikasi "Perlu Perhatian". Nyalakan "Pengingat scan harian" pada hari tanpa pemeriksaan (setelah pukul 07.00). Muncul satu pengingat.
+6. **Notifikasi:** matikan "Peringatan penyakit", lalu Scan daun sakit. Tidak ada notifikasi "Perlu Perhatian". Nyalakan "Pengingat scan harian" pada hari tanpa pemeriksaan (setelah pukul 07.00). Muncul satu pengingat.
 7. **Ask AgroLens** dari Utama pada akun baru tanpa riwayat: header "Belum ada hasil scan".
 
 ## 5. Menjalankan project
@@ -132,8 +132,4 @@ Bila functions belum di-deploy, aplikasi tetap berjalan, dan "Lupa Kata Sandi" m
 
 ### 5.4 Uji model (opsional)
 
-```bash
-flutter run -t lib/main_scan_demo.dart --profile
-```
-
-Tekan **Uji Model** (harus 10/10) dan **Benchmark runtime**.
+Di aplikasi AgroLens buka **Akun → Model AI**, lalu tekan **Uji Model AI** (harus 10/10 cocok dengan Colab) dan **Benchmark Model AI** (±2–4 menit).

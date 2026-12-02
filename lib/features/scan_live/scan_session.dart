@@ -18,15 +18,12 @@ import '../../ml/scan_validator.dart';
 // Web tidak punya dart:ffi (tflite_flutter): pakai stub, Scan jatuh ke mode simulasi.
 import '../../ml/scan_worker_stub.dart' if (dart.library.ffi) '../../ml/scan_worker.dart';
 import '../../ml/sensor_reading.dart';
-import 'scan_repository.dart';
 
 class ScanSession extends ChangeNotifier {
   final SensorSource sensors;
   final CropSource crops; // PHM v5: konteks tanaman (fase) lahan aktif
   final PlantHealthConfig config;
   final ScanValidator validator;
-  final ScanRepository? repository; // null = tidak menyimpan otomatis lewat repository ini
-  final Duration sameResultCooldown; // hasil yang sama tidak disimpan ulang dalam jeda ini
 
   /// Pengaturan runtime khusus (mis. Scan AR): null = memakai model_info.json.
   final String? delegateOverride;
@@ -42,8 +39,6 @@ class ScanSession extends ChangeNotifier {
     this.sensors = const NoSensorSource(),
     this.crops = const NoCropSource(),
     this.config = const PlantHealthConfig(),
-    this.repository,
-    this.sameResultCooldown = const Duration(seconds: 10),
     this.delegateOverride,
     this.threadsOverride,
     this.cnnEveryOverride,
@@ -64,6 +59,10 @@ class ScanSession extends ChangeNotifier {
 
   List<Detection> detections = const []; // kotak OBJEK PADI pada frame terakhir (sudah dirapikan & disaring)
 
+  /// Bagian frame (0..1) yang tampak di layar (Scan AR); deteksi yang pusatnya di luar bagian ini diabaikan,
+  /// agar diagnosis dan label hanya untuk tanaman yang terlihat pengguna. null = seluruh frame.
+  ui.Rect? view;
+
   /// true = frame terakhir memuat objek padi; false = tidak ada padi / objek lain (peringatan di layar Scan).
   bool riceInView = false;
 
@@ -78,10 +77,6 @@ class ScanSession extends ChangeNotifier {
   Map<String, double>? _lastCnn; // dipakai ulang pada frame saat CNN dilewati
   int _lastCnnMs = 0;
 
-  /// Rekaman terakhir yang tersimpan otomatis (untuk notifikasi singkat di layar Scan).
-  ScanRecord? lastSaved;
-  DateTime? lastSavedAt;
-  final Map<String, DateTime> _savedKeys = {};
 
   bool get ready => _worker != null;
   bool get busy => _busy;
@@ -163,7 +158,7 @@ class ScanSession extends ChangeNotifier {
     final raw0 = parseYoloEnd2End(out.yoloRaw, i.yolo.labels,
         confThreshold: i.yolo.confThreshold, inputSize: i.yolo.inputSize, normalized: i.yolo.normalizedBoxes);
     // Satu kotak per objek (NMS + buang kotak kelompok), lalu hanya kotak yang berada pada objek padi.
-    detections = riceDetections(refineDetections(raw0, canopyArea: config.canopyArea), out.plantGrid);
+    detections = detectionsInView(riceDetections(refineDetections(raw0, canopyArea: config.canopyArea), out.plantGrid), view);
     // PHM v5: tanpa kotak YOLO, padi dianggap ada bila porsi warna tanaman cukup (gerbang K4–K6).
     plantCoverage = plantCoverageOf(out.plantGrid);
     riceInView = detections.isNotEmpty || (plantCoverage ?? 0) >= config.minPlantCoverage;
@@ -181,7 +176,6 @@ class ScanSession extends ChangeNotifier {
     final ev = validator.add(now.millisecondsSinceEpoch, h.status, h.label, h.score);
     if (ev != null) {
       onValidated?.call(h, ev, detections, frame);
-      unawaited(_autoSave(h, ev, detections, frame, now));
     }
     final t = now.millisecondsSinceEpoch;
     if (_lastDoneMs > 0) {
@@ -191,44 +185,6 @@ class ScanSession extends ChangeNotifier {
     _lastDoneMs = t;
     error = null;
     _notify();
-  }
-
-  Future<void> _autoSave(
-    PlantHealthResult h,
-    ValidationEvent ev,
-    List<Detection> dets,
-    FrameInput frame,
-    DateTime now,
-  ) async {
-    final repo = repository, i = info;
-    if (repo == null || i == null) return;
-    final prev = _savedKeys[ev.key];
-    if (prev != null && now.difference(prev) < sameResultCooldown) return;
-    _savedKeys[ev.key] = now;
-    try {
-      final p = frame.previewRgba(width: 240);
-      final png = await encodePng(p.rgba, p.width, p.height);
-      final rec = ScanRecord.fromValidated(
-        health: h,
-        event: ev,
-        detections: dets,
-        modelYolo: i.yolo.version,
-        modelCnn: i.cnn.version,
-        imagePng: png,
-        imageWidth: p.width,
-        imageHeight: p.height,
-      );
-      await repo.save(rec);
-      if (_disposed) return;
-      lastSaved = rec;
-      lastSavedAt = DateTime.now();
-      _notify();
-    } catch (e) {
-      if (!_disposed) {
-        error = tr('Gagal menyimpan riwayat: $e', 'Failed to save history: $e');
-        _notify();
-      }
-    }
   }
 
   /// RGBA 8-bit -> PNG (memakai dart:ui, tanpa package tambahan).

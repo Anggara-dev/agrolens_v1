@@ -154,8 +154,10 @@ namespace AgroLens.AR
             Ui.Size(t, flexW: 1);
 
             var pct = Mathf.RoundToInt(Mathf.Clamp01(r.score) * 100);
-            Text($"{Theme.StatusText(r.status)} · {Loc.T("keyakinan", "confidence")} {pct}%{(string.IsNullOrEmpty(r.level) ? "" : $" ({LevelName(r.level)})")}",
+            Text($"{Theme.TermText(r)} · {Loc.T("keyakinan", "confidence")} {pct}%{(string.IsNullOrEmpty(r.level) ? "" : $" ({LevelName(r.level)})")}",
                 14, Theme.Ink, FontStyles.Bold);
+            var risk = Theme.RiskText(r.risk);
+            if (risk != null) Text(risk, 13, Theme.RiskColor(r.risk), FontStyles.Bold);
             Text(Loc.T("Diagnosis dari kamera: YOLO dan MobileNetV3 mencocokkan gambar dengan dataset gambar penyakit padi. " +
                        "AR hanya menampilkan hasilnya.",
                        "Camera diagnosis: YOLO and MobileNetV3 match the image against a dataset of rice disease images. " +

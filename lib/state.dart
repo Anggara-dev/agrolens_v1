@@ -170,7 +170,8 @@ class AppState extends ChangeNotifier {
 
   /// Teks tampilan preferensi notifikasi ([notif] memakai kunci Bahasa Indonesia).
   static String notifLabel(String key) => switch (key) {
-        'Peringatan hama' => tr('Peringatan hama', 'Pest alerts'),
+        // kunci lama 'Peringatan hama' dipertahankan agar preferensi tersimpan tetap terbaca; model mendeteksi penyakit
+        'Peringatan hama' => tr('Peringatan penyakit', 'Disease alerts'),
         'Sensor di luar batas ideal' => tr('Sensor di luar batas ideal', 'Sensor out of ideal range'),
         'Jadwal panen' => tr('Jadwal panen', 'Harvest schedule'),
         'Pengingat scan harian' => tr('Pengingat scan harian', 'Daily scan reminder'),
@@ -205,7 +206,6 @@ class AppState extends ChangeNotifier {
     return lands.firstWhere((l) => l.id == activeLandId, orElse: () => lands.first);
   }
 
-  /// HST dari tanggal tanam lahan aktif; tanpa data lahan memakai nilai lama ([plantDate]).
   /// Konteks tanaman lahan aktif untuk PHM v5 (tanpa nilai cadangan [plantDate]: bila tanggal tanam
   /// kosong, fase = tidak_diketahui; kontrak data bagian 4.3).
   CropContext cropContext(DateTime now) {
@@ -219,6 +219,7 @@ class AppState extends ChangeNotifier {
         landName: l.name);
   }
 
+  /// HST dari tanggal tanam lahan aktif; tanpa data lahan memakai nilai lama ([plantDate]).
   int get daysSincePlanting => land?.daysSincePlanting(DateTime.now()) ?? cl(DateTime.now().difference(plantDate).inDays, 0, kHarvestDays);
   int get activeDevices => devices.where((d) => d.on).length;
   bool get iotOnline => activeDevices > 0 && deviceOnline;
@@ -455,7 +456,7 @@ class AppState extends ChangeNotifier {
         ScanRecord(time: _d(0, 6, 0), temp: 28, hum: 74, ph: 6.4, soil: 62, title: 'Scan daun rutin', score: 92, status: 'normal', maturity: 88, pest: false, spot: 88, note: 'Kondisi membaik dibanding kemarin.'),
         ScanRecord(time: _d(1, 6, 0), temp: 28, hum: 74, ph: 6.4, soil: 62, title: 'Scan daun – bercak ringan', score: 88, status: 'pantau', maturity: 85, pest: false, spot: 70, note: 'Bercak ringan terdeteksi.'),
         ScanRecord(time: _d(6, 6, 0), temp: 28, hum: 74, ph: 6.4, soil: 62, title: 'Scan daun – sehat', score: 95, status: 'baik', maturity: 70, pest: false, spot: 96, note: 'Tanaman sehat.'),
-        ScanRecord(time: _d(12, 6, 0), temp: 28, hum: 74, ph: 6.4, soil: 62, title: 'Deteksi hama – wereng coklat', score: 71, status: 'gangguan', maturity: 55, pest: true, spot: 52, note: 'Terindikasi wereng coklat.'),
+        ScanRecord(time: _d(12, 6, 0), temp: 28, hum: 74, ph: 6.4, soil: 62, title: 'Scan daun – blas', score: 71, status: 'gangguan', maturity: 55, pest: true, spot: 52, note: 'Terindikasi blas.', label: 'Blast'),
       ];
 
   List<NotifItem> _seedNotifs() => [
@@ -818,7 +819,6 @@ void _onSensorError(Object e) {
   app.refresh();
 }
 
-/// Berlangganan data sensor & status perangkat. Dipanggil ulang oleh tombol "Coba lagi".
 Timer? _envTimer;
 
 /// Ringkasan riwayat sensor 24 jam untuk PHM v5 (rhJam90, rhJam85, suhu rata-rata, tanah minimum, sensor macet).
@@ -835,6 +835,7 @@ Future<void> refreshEnvSummary() async {
         ], now);
 }
 
+/// Berlangganan data sensor & status perangkat. Dipanggil ulang oleh tombol "Coba lagi".
 void startSensors() {
   app.sensorError = null;
   _envTimer?.cancel();

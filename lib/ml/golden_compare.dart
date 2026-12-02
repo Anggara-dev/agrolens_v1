@@ -2,6 +2,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../l10n.dart';
 import 'detection.dart';
 
 class GoldenCheck {
@@ -29,8 +30,8 @@ bool _checksumOk(Map<String, Object> got, Map<String, dynamic> exp, List<String>
     ok &= (g8[i] - e8[i]).abs() <= kFirstValuesTol;
   }
   msg.add(ok
-      ? 'Pra-proses $what identik dengan Colab'
-      : 'Pra-proses $what BERBEDA: sum ${got['sum']} vs ${exp['sum']}');
+      ? tr('Pra-proses $what identik dengan Colab', '$what preprocessing identical to Colab')
+      : tr('Pra-proses $what BERBEDA: sum ${got['sum']} vs ${exp['sum']}', '$what preprocessing DIFFERENT: sum ${got['sum']} vs ${exp['sum']}'));
   return ok;
 }
 
@@ -57,7 +58,8 @@ GoldenCheck compareGolden({
   }
   final cnnOk = argG == argE && maxDiff <= kCnnProbTol;
   pass &= cnnOk;
-  msg.add('CNN: kelas ${cnnOk ? 'sama' : 'BERBEDA'} (selisih prob maks ${maxDiff.toStringAsFixed(4)})');
+  msg.add(tr('CNN: kelas ${cnnOk ? 'sama' : 'BERBEDA'} (selisih prob maks ${maxDiff.toStringAsFixed(4)})',
+      'CNN: class ${cnnOk ? 'same' : 'DIFFERENT'} (max prob difference ${maxDiff.toStringAsFixed(4)})'));
 
   // ---- YOLO
   final exp = (expected['yolo_dets'] as List)
@@ -83,7 +85,7 @@ GoldenCheck compareGolden({
   }
   final yoloOk = matched == exp.length && matched == got.length;
   pass &= yoloOk;
-  msg.add('YOLO: $matched/${exp.length} deteksi cocok, ${got.length} deteksi di HP '
-      '${yoloOk ? '(sama)' : '(BERBEDA)'}');
+  msg.add(tr('YOLO: $matched/${exp.length} deteksi cocok, ${got.length} deteksi di HP ${yoloOk ? '(sama)' : '(BERBEDA)'}',
+      'YOLO: $matched/${exp.length} detections match, ${got.length} detections on the phone ${yoloOk ? '(same)' : '(DIFFERENT)'}'));
   return GoldenCheck(name, pass, msg);
 }

@@ -98,6 +98,8 @@ namespace AgroLens.AR
         public string label; // Blast | Blight | Brown Spot | Healthy | Tungro
         public string title; // mis. "Hawar Daun Bakteri"
         public string status; // terindikasi | sehat | waspada | tidak_pasti
+        public string term; // PHM v5: indikasi | dugaan | tampak sehat | belum dapat dipastikan (kosong = pesan lama)
+        public string risk; // PHM v5: rendah | sedang | tinggi | tidak_dapat_dinilai
         public string level; // tinggi | sedang | rendah
         public string color; // warna kelas, mis. "#FB8C00"
         public float score; // keyakinan Plant Health Model 0..1
@@ -125,5 +127,13 @@ namespace AgroLens.AR
         public int seq, w, h;
         public long t; // waktu (ms)
         public string jpg;
+
+        // bagian gambar (0..1, y dari atas) yang tampak di layar: latar kamera AR memenuhi layar dan memotong
+        // sisi gambar yang berlebih. Flutter hanya memakai deteksi yang pusatnya di bagian ini.
+        public float vx1, vy1, vx2 = 1, vy2 = 1;
+
+        // kecepatan gerak gambar (derajat/detik: putar + geser kamera) saat frame diambil, dari pelacakan AR.
+        // Flutter tidak menganalisis frame saat HP bergerak cepat (gambar buram karena gerak).
+        public float motion;
     }
 }

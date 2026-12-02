@@ -35,8 +35,44 @@ void main() {
       expect(f.seq, 7);
       expect((f.width, f.height), (480, 640));
       expect(f.jpg, bytes);
+      expect(f.view, isNull); // Unity lama tanpa bagian layar: seluruh gambar
       expect(UnityFrame.fromEvent(UnityEvent.parse('{"type":"frame","seq":1}')!), isNull);
       expect(UnityFrame.fromEvent(UnityEvent.parse('{"type":"ready"}')!), isNull);
+    });
+
+    test('frame: bagian yang tampak di layar dibaca dan dijepit', () {
+      final jpg = base64Encode([0xFF, 0xD8, 0xFF, 0xD9]);
+      UnityFrame f(Map<String, Object> v) =>
+          UnityFrame.fromEvent(UnityEvent.parse(jsonEncode({'type': 'frame', 'seq': 1, 'jpg': jpg, ...v}))!)!;
+      final a = f({'vx1': 0.207, 'vy1': 0, 'vx2': 0.793, 'vy2': 1});
+      expect(a.view!.left, closeTo(0.207, 1e-9));
+      expect(a.view!.right, closeTo(0.793, 1e-9));
+      expect((a.view!.top, a.view!.bottom), (0.0, 1.0));
+      expect(f({'vx1': -0.2, 'vy1': 0, 'vx2': 1.3, 'vy2': 1}).view, const Rect.fromLTRB(0, 0, 1, 1));
+      expect(f({'vx1': 0.5, 'vy1': 0, 'vx2': 0.52, 'vy2': 1}).view, isNull); // terlalu sempit: tidak masuk akal
+      expect(f({'vx1': 0.2}).view, isNull);
+    });
+
+    test('frame: kecepatan putar kamera dibaca; tidak ada atau tidak sah = null', () {
+      final jpg = base64Encode([0xFF, 0xD8, 0xFF, 0xD9]);
+      UnityFrame f(Map<String, Object> v) =>
+          UnityFrame.fromEvent(UnityEvent.parse(jsonEncode({'type': 'frame', 'seq': 1, 'jpg': jpg, ...v}))!)!;
+      expect(f({'motion': 12.5}).motion, 12.5);
+      expect(f({'motion': 0}).motion, 0);
+      expect(f({}).motion, isNull);
+      expect(f({'motion': -3}).motion, isNull);
+      expect(f({'motion': 'cepat'}).motion, isNull);
+    });
+
+    test('hanya deteksi yang pusatnya tampak di layar yang dipakai', () {
+      const view = Rect.fromLTRB(0.207, 0, 0.793, 1);
+      const dets = [
+        Detection('Blast', 0.64, 0.10, 0.30, 0.30, 0.40), // pusat x 0.20: terpotong di tepi kiri layar
+        Detection('Blast', 0.70, 0.40, 0.30, 0.60, 0.50), // tengah layar
+        Detection('Blight', 0.50, 0.70, 0.60, 0.95, 0.80), // pusat x 0.825: di luar tepi kanan
+      ];
+      expect(detectionsInView(dets, view).map((d) => d.x1), [0.40]);
+      expect(detectionsInView(dets, null), dets);
     });
   });
 
@@ -95,6 +131,8 @@ void main() {
         label: 'Blight',
         title: 'Hawar Daun Bakteri',
         status: 'terindikasi',
+        term: h.term,
+        risk: h.risk,
         level: 'tinggi',
         color: const Color(0xFFFB8C00),
         score: 0.8712,
@@ -106,6 +144,9 @@ void main() {
       expect(m['v'], 1.0);
       expect(m['color'], '#FB8C00');
       expect(m['score'], 0.871);
+      // PHM v5: istilah hasil dan tingkat risiko ikut dikirim untuk chip dan lencana kartu Unity.
+      expect(['indikasi', 'dugaan', 'tampak sehat', 'belum dapat dipastikan'], contains(m['term']));
+      expect(['rendah', 'sedang', 'tinggi', 'tidak_dapat_dinilai'], contains(m['risk']));
       final c = m['check'] as Map<String, dynamic>;
       expect(['didukung', 'sebagian', 'tidak_didukung', 'tidak_dicek'], contains(c['v']));
       expect((c['c'] as List), isNotEmpty);
@@ -155,6 +196,7 @@ void main() {
     final tanpaKotak = validatedMsg(
         id: 'u3', u: 0.5, v: 0.5, label: 'Healthy', title: 'Padi Sehat', status: 'sehat', level: 'rendah', color: Colors.green, score: 0.9, advice: const []);
     expect(tanpaKotak.containsKey('bx1'), isFalse);
+    expect(tanpaKotak.containsKey('term'), isFalse); // pesan lama tanpa istilah v5 tetap sah
   });
 
   test('HUD AR hanya menggambar kotak objek dengan keyakinan cukup', () {

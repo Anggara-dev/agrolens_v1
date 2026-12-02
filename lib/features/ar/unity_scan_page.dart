@@ -1,6 +1,6 @@
 // Scan AR versi Unity (unity/Agrolens_AR_PTC) — SRS FR-33..FR-36.
 // Unity (AR Foundation + ARCore) menampilkan kamera AR, HUD pindai, label 3D, dan lembar detail.
-// Diagnosis tetap dibuat di sini: gambar kamera dari Unity dianalisis model yang sama dengan Scan AR native
+// Diagnosis tetap dibuat di sini: gambar kamera dari Unity dianalisis model on-device
 // (YOLO26n + MobileNetV3 + Plant Health Model), divalidasi sensor IoT, disimpan ke Riwayat, lalu
 // hasilnya dikirim ke Unity untuk ditempel sebagai label (FR-36: AR hanya media visualisasi).
 // Format pesan: lib/features/ar/unity_protocol.dart dan docs/UNITY_SCAN_AR.md.
@@ -19,6 +19,7 @@ import '../../data.dart' show ScanResult, scanService, sensorNotifier, sensorTim
 import '../../ml/detection.dart';
 import '../../ml/frame_input.dart';
 import '../../ml/frame_preprocess.dart';
+import '../../ml/frame_quality.dart';
 import '../../ml/plant_health_model.dart';
 import '../../ml/scan_validator.dart';
 import '../../screens/chat.dart';
@@ -27,7 +28,6 @@ import '../scan_live/app_bridge.dart';
 import '../scan_live/detection_painter.dart';
 import '../scan_live/scan_session.dart';
 import 'ar_channel.dart';
-import 'ar_scan_page.dart';
 import 'unity_protocol.dart';
 
 enum _Phase { checking, needsInstall, unsupported, noPermission, running }
@@ -52,7 +52,9 @@ class _UnityScanPageState extends State<UnityScanPage> {
 
   // Pengaman HP: mode hemat saat HP panas / memori menipis, analisis dijeda saat HP sangat panas.
   Timer? _deviceTimer;
-  bool _eco = false, _hot = false;
+  bool _eco = false, _hot = false, _lowRam = false;
+  HeatMode _heat = HeatMode.normal;
+  int _lastAnalyzedMs = 0; // waktu frame terakhir dikirim ke model (untuk HeatMode.slow)
   int _submitSeq = 0; // nomor frame Unity yang sedang dianalisis (untuk posisi kamera saat label ditempel)
 
   // Simpan ke Riwayat: hasil yang sama tidak disimpan lagi dalam [_resaveMs].
@@ -72,16 +74,20 @@ class _UnityScanPageState extends State<UnityScanPage> {
     appLang.addListener(_sendLang);
     unawaited(_startModel());
     _check();
+    unawaited(_checkDevice());
     _deviceTimer = Timer.periodic(const Duration(seconds: 5), (_) => _checkDevice());
   }
 
-  /// Suhu HP (thermal status Android): 2 = sedang -> mode hemat (frame lebih jarang, 24 fps);
-  /// 3 = berat ke atas -> analisis dijeda sampai HP dingin. Memori menipis juga memicu mode hemat.
+  /// Suhu HP (thermal status Android, lihat [heatModeOf]): 2 = sedang -> mode hemat (frame lebih jarang,
+  /// 24 fps); 3 = berat -> mode hemat dan analisis diperlambat; 4 = kritis ke atas -> analisis dijeda sampai
+  /// HP dingin. Memori menipis dan HP ber-RAM kecil (< 3 GB) juga memakai mode hemat.
   Future<void> _checkDevice() async {
     final s = await ArChannel.deviceState();
     if (!mounted) return;
-    final eco = s.thermal >= 2 || s.lowMemory;
-    _hot = s.thermal >= 3;
+    _lowRam = s.lowRam;
+    _heat = heatModeOf(s.thermal, lowMemory: s.lowMemory, lowRam: _lowRam);
+    final eco = _heat != HeatMode.normal;
+    _hot = _heat == HeatMode.paused;
     if (eco != _eco) {
       _eco = eco;
       _send(commandMsg(eco ? 'eco' : 'normal'));
@@ -143,10 +149,13 @@ class _UnityScanPageState extends State<UnityScanPage> {
   Future<void> _startModel() async {
     int? threads;
     try {
-      final saved = (await SharedPreferences.getInstance()).getString('ar_engine_cpu'); // dari Scan AR native
+      // Pilihan lama dari Scan AR native (versi sebelumnya) bila masih tersimpan.
+      final saved = (await SharedPreferences.getInstance()).getString('ar_engine_cpu');
       if (saved != null && saved.startsWith('cpu:')) threads = int.tryParse(saved.substring(4));
     } catch (_) {}
-    if (threads == null || threads > _maxThreads) threads = _maxThreads;
+    // Bawaan 1 thread: tercepat untuk model v3 di Benchmark Model AI, sisa inti CPU untuk Unity dan ARCore.
+    threads ??= 1;
+    if (threads > _maxThreads) threads = _maxThreads;
     await _ml.init(delegate: 'cpu', threads: threads);
     _ml.recordModelVersion();
     if (mounted) setState(() {});
@@ -202,7 +211,7 @@ class _UnityScanPageState extends State<UnityScanPage> {
     }
   }
 
-  /// Gambar kamera dari Unity (JPEG tegak) -> model yang sama dengan Scan AR native -> balasan frame_result.
+  /// Gambar kamera dari Unity (JPEG tegak) -> model on-device -> balasan frame_result.
   Future<void> _onFrame(UnityFrame f) async {
     if (!_ml.ready) {
       _send(frameResultMsg(seq: f.seq, hint: _ml.error ?? tr('Menyiapkan model AI…', 'Preparing the AI model…')));
@@ -213,16 +222,41 @@ class _UnityScanPageState extends State<UnityScanPage> {
       _send(frameResultMsg(seq: f.seq, stage: UnityStage.detect, hint: tr('HP panas · analisis dijeda sampai dingin', 'Phone is hot · analysis paused until it cools down')));
       return;
     }
-    if (!_ml.busy) {
-      try {
-        final rgb = await decodeJpegRgb(f.jpg);
-        _submitSeq = f.seq;
-        await _ml.submit(FrameInput.fromRgb(rgb));
-      } catch (_) {}
+    // Gerbang kualitas: frame saat HP berputar cepat (buram) atau terlalu gelap tidak dianalisis.
+    String? issue;
+    // HP panas (status 3): analisis diperlambat; frame di antaranya dibalas dengan hasil terakhir.
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final throttled = _heat == HeatMode.slow && nowMs - _lastAnalyzedMs < kSlowAnalysisGapMs;
+    if (!_ml.busy && !throttled) {
+      issue = frameIssue(motionDegPerSec: f.motion);
+      if (issue == null) {
+        try {
+          final rgb = await decodeJpegRgb(f.jpg);
+          issue = frameIssue(luma: meanLuma(rgb.data, rgb.width, rgb.height));
+          if (issue == null) {
+            _submitSeq = f.seq;
+            _ml.view = f.view; // hanya objek yang tampak di layar
+            _lastAnalyzedMs = nowMs;
+            await _ml.submit(FrameInput.fromRgb(rgb));
+          }
+        } catch (_) {}
+      }
     }
     if (!mounted) return;
-    final boxes = arDisplayBoxes(_ml.detections, grid: _ml.lastOutput?.plantGrid);
     final progress = _ml.validator.progress(DateTime.now().millisecondsSinceEpoch);
+    if (issue != null) {
+      // kotak lama tidak dikirim: posisinya sudah tidak sesuai dengan gambar saat HP bergerak
+      _send(frameResultMsg(
+        seq: f.seq,
+        progress: progress,
+        stage: UnityStage.detect,
+        hint: issue == 'bergerak'
+            ? tr('Tahan HP tetap diam', 'Hold the phone still')
+            : tr('Cahaya kurang · cari tempat lebih terang', 'Too dark · find more light'),
+      ));
+      return;
+    }
+    final boxes = arDisplayBoxes(_ml.detections, grid: _ml.lastOutput?.plantGrid);
     _send(frameResultMsg(
       seq: f.seq,
       boxes: boxes,
@@ -236,8 +270,10 @@ class _UnityScanPageState extends State<UnityScanPage> {
   /// lalu kirim ke Unity sebagai label.
   void _onValidated(PlantHealthResult h, ValidationEvent ev, List<Detection> dets, FrameInput frame) {
     if (_placing) return;
-    // PHM v5: "tampak sehat" (K4) sah tanpa kotak YOLO; label ditempel di tengah layar.
-    if (dets.isEmpty && h.status != 'sehat') {
+    // PHM v5: "tampak sehat" (K4) dan "dugaan" dari klasifikasi seluruh gambar (K5) sah tanpa kotak YOLO;
+    // labelnya ditempel di tengah layar. Uji sampel golden: YOLO v3 tidak membuat kotak pada 4 dari 5 foto
+    // sawah berpenyakit yang dikenali benar oleh CNN, jadi K5 tidak boleh dibuang.
+    if (dets.isEmpty && h.status != 'sehat' && h.caseId != 'K5') {
       _ml.resetValidation();
       return;
     }
@@ -269,6 +305,7 @@ class _UnityScanPageState extends State<UnityScanPage> {
     final id = 'u${_nextId++}';
     _results[id] = r;
     _lastResult = r;
+    unawaited(HapticFeedback.mediumImpact()); // getar singkat: hasil sudah stabil dan label ditempel
     _send(validatedMsg(
       id: id,
       u: u,
@@ -282,6 +319,8 @@ class _UnityScanPageState extends State<UnityScanPage> {
               ? tr('Dugaan ${kNamaPenyakit[h.label] ?? ''}', 'Suspected ${kNamaPenyakit[h.label] ?? ''}')
               : (kNamaPenyakit[h.label] ?? d.title)),
       status: h.status,
+      term: h.term,
+      risk: h.risk,
       level: h.level,
       color: kWarnaKelas[h.label] ?? Colors.white,
       score: h.score,
@@ -291,7 +330,7 @@ class _UnityScanPageState extends State<UnityScanPage> {
     ));
   }
 
-  /// Simpan hasil tervalidasi ke Riwayat (sumber 'ar'), sama seperti Scan AR native.
+  /// Simpan hasil tervalidasi ke Riwayat (sumber 'ar').
   Future<bool> _saveToHistory(ScanResult r, PlantHealthResult h, ValidationEvent ev, ({Uint8List rgba, int width, int height})? p) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     final key = h.label ?? '-';
@@ -324,7 +363,7 @@ class _UnityScanPageState extends State<UnityScanPage> {
   }
 
   /// Keluar: Unity dijeda dulu agar kamera ARCore dilepas sebelum halaman lain membuka kamera.
-  Future<void> _leave([Widget? next]) async {
+  Future<void> _leave() async {
     if (_leaving) return;
     setState(() => _leaving = true);
     _send(commandMsg('pause'));
@@ -333,11 +372,7 @@ class _UnityScanPageState extends State<UnityScanPage> {
     } catch (_) {}
     await Future<void>.delayed(const Duration(milliseconds: 300));
     if (!mounted) return;
-    if (next != null) {
-      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => next));
-    } else {
-      Navigator.pop(context);
-    }
+    Navigator.pop(context);
   }
 
   // ------------------------------------------------------------------ tampilan
@@ -367,14 +402,11 @@ class _UnityScanPageState extends State<UnityScanPage> {
         _slow ? Icons.warning_amber_rounded : Icons.view_in_ar,
         _slow ? tr('Tampilan AR belum siap', 'AR view not ready') : tr('Memuat tampilan AR…', 'Loading the AR view…'),
         _slow
-            ? tr('Tampilan AR Unity belum merespons. Coba tunggu sebentar lagi, atau pakai Scan AR ringan (analisis sama).',
-                'The Unity AR view is not responding yet. Wait a little longer, or use the lite AR Scan (same analysis).')
+            ? tr('Tampilan AR belum merespons. Tunggu sebentar lagi, atau kembali lalu buka Scan AR lagi.',
+                'The AR view is not responding yet. Wait a little longer, or go back and open AR Scan again.')
             : tr('Menyiapkan kamera AR dan model AI.', 'Preparing the AR camera and AI model.'),
         _slow
-            ? Wrap(spacing: 8, children: [
-                OutlinedButton(onPressed: _leave, child: Text(tr('Kembali', 'Back'))),
-                FilledButton(onPressed: () => _leave(const ArScanPage()), child: Text(tr('Scan AR ringan', 'Lite AR Scan'))),
-              ])
+            ? OutlinedButton(onPressed: _leave, child: Text(tr('Kembali', 'Back')))
             : const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3)),
       );
 

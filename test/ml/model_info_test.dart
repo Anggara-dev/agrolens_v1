@@ -17,6 +17,15 @@ void main() {
     expect(info.runtime.cnnEvery, greaterThanOrEqualTo(1));
   });
 
+  test('berkas model di model_info.json ada dan ikut dibundel pubspec.yaml', () {
+    final info = ModelInfo.parse(File('assets/models/model_info.json').readAsStringSync());
+    final assets = File('pubspec.yaml').readAsLinesSync().map((l) => l.split('#').first.trim()).where((l) => l.startsWith('- assets/')).map((l) => l.substring(2).trim());
+    for (final path in [info.yolo.asset, info.cnn.asset]) {
+      expect(File(path).existsSync(), isTrue, reason: '$path tidak ditemukan');
+      expect(assets.any((a) => a == path || (a.endsWith('/') && path.startsWith(a))), isTrue, reason: '$path belum didaftarkan di pubspec.yaml');
+    }
+  });
+
   test('runtime.delegate yang tidak dikenal ditolak', () {
     // Ganti nilai delegate APA PUN yang sedang dipakai (cpu, gpu_fp16, ...) dengan nilai tak dikenal.
     final src = File('assets/models/model_info.json').readAsStringSync();

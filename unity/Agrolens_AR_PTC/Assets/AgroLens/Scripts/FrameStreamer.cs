@@ -1,8 +1,13 @@
 // Mengirim gambar kamera ARCore ke Flutter untuk dianalisis model AgroLens (YOLO + MobileNetV3 + PHM).
-// Gambar CPU ARCore diperkecil (sisi terpanjang 416 px = ukuran input YOLO, lebih besar tidak menambah
-// ketelitian), diputar tegak sesuai orientasi layar, lalu dikirim sebagai JPEG base64. Frame berikutnya baru
+// Gambar CPU ARCore (umumnya 640 x 480) dikirim tanpa diperkecil bila sisi terpanjangnya <= 640 px, diputar
+// tegak sesuai orientasi layar, lalu dikirim sebagai JPEG base64. Flutter memperkecilnya ke 416 px (YOLO) dan
+// 224 px (CNN) dengan rata-rata kotak, sama seperti dataset; memperkecil dulu di sini ke 416 px akan membuat
+// gambar 640 x 480 menjadi 320 x 240 (faktor bulat 2) lalu diperbesar lagi oleh Flutter, sehingga bercak
+// kecil hilang. Frame berikutnya baru
 // dikirim setelah Flutter membalas frame_result (tidak menumpuk). Posisi kamera tiap frame dicatat agar
 // label ditempel memakai posisi kamera saat gambar itu diambil, bukan saat hasilnya tiba.
+// Gambar dikirim utuh (rasio input model tidak berubah), disertai bagian yang tampak di layar: latar kamera
+// memenuhi layar sehingga ±40 % lebar gambar (sisi kiri-kanan) tidak terlihat pengguna.
 using System;
 using System.Collections.Generic;
 using Unity.Collections;
@@ -17,7 +22,7 @@ namespace AgroLens.AR
         public ARCameraManager cameraManager;
         [Tooltip("Jeda minimal antar-frame (detik)")] public float interval = 0.3f;
         [Tooltip("Jeda minimal antar-frame pada mode hemat (HP panas / memori menipis)")] public float ecoInterval = 0.75f;
-        [Tooltip("Sisi terpanjang gambar yang dikirim (px)")] public int maxSide = 416;
+        [Tooltip("Sisi terpanjang gambar yang dikirim (px)")] public int maxSide = 640;
         [Range(40, 95)] public int jpegQuality = 80;
 
         public bool Streaming { get; set; } = true;
@@ -34,6 +39,29 @@ namespace AgroLens.AR
 
         /// <summary>Rasio lebar/tinggi gambar tegak terakhir (untuk memetakan kotak deteksi ke layar).</summary>
         public float ImageAspect { get; private set; } = 3f / 4f;
+
+        /// <summary>Ukuran gambar tegak terakhir yang dikirim (diagnostik).</summary>
+        public Vector2Int LastSize { get; private set; }
+
+        /// <summary>Kecepatan putar kamera (derajat/detik), dihaluskan antar-frame kamera.</summary>
+        public float AngularSpeed { get; private set; }
+
+        /// <summary>Kecepatan geser kamera (meter/detik), dihaluskan antar-frame kamera.</summary>
+        public float LinearSpeed { get; private set; }
+
+        /// <summary>
+        /// Kecepatan gerak gambar (derajat/detik) = putar + geser dilihat dari tanaman sejauh [AssumedDepth].
+        /// Dikirim ke Flutter sebagai <c>motion</c>; frame di atas 40°/s tidak dianalisis (buram karena gerak).
+        /// Geser ikut dihitung karena uji di HP: HP yang digeser cepat ke samping hanya berputar ±26°/s.
+        /// </summary>
+        public float ImageMotion => AngularSpeed + Mathf.Rad2Deg * LinearSpeed / AssumedDepth;
+
+        /// <summary>Jarak tanaman yang dianggap (m), sama dengan perkiraan jarak label tanpa data kedalaman.</summary>
+        const float AssumedDepth = 0.5f;
+
+        Quaternion _prevRot;
+        Vector3 _prevPos;
+        float _prevRotAt = -1f;
 
         Texture2D _tex;
         byte[] _rotated;
@@ -65,6 +93,7 @@ namespace AgroLens.AR
 
         void OnFrame(ARCameraFrameEventArgs _)
         {
+            TrackMotion();
             var bridge = AgroBridge.Instance;
             if (!Streaming || bridge == null || !bridge.Embedded) return;
             var now = Time.unscaledTime;
@@ -101,8 +130,10 @@ namespace AgroLens.AR
                 _tex.LoadRawTextureData(_rotated);
                 _tex.Apply(false);
                 ImageAspect = ow / (float)oh;
+                LastSize = new Vector2Int(ow, oh);
 
                 var jpg = _tex.EncodeToJPG(jpegQuality);
+                var (fx, fy) = VisibleFraction(ImageAspect, Screen.width / (float)Mathf.Max(1, Screen.height));
                 _seq++;
                 var cam = cameraManager.transform;
                 _poses[_seq] = new Pose(cam.position, cam.rotation);
@@ -117,8 +148,45 @@ namespace AgroLens.AR
                     h = oh,
                     t = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                     jpg = Convert.ToBase64String(jpg),
+                    vx1 = (1f - fx) / 2f,
+                    vy1 = (1f - fy) / 2f,
+                    vx2 = (1f + fx) / 2f,
+                    vy2 = (1f + fy) / 2f,
+                    motion = ImageMotion,
                 });
             }
+        }
+
+        /// <summary>Kecepatan putar dan geser kamera dari pose antar-frame kamera (dihaluskan setengah-setengah).</summary>
+        void TrackMotion()
+        {
+            var t = cameraManager.transform;
+            var rot = t.rotation;
+            var pos = t.position;
+            var now = Time.unscaledTime;
+            var dt = now - _prevRotAt;
+            if (_prevRotAt >= 0 && dt > 0.001f && dt < 0.5f)
+            {
+                AngularSpeed = Mathf.Lerp(AngularSpeed, Quaternion.Angle(_prevRot, rot) / dt, 0.5f);
+                LinearSpeed = Mathf.Lerp(LinearSpeed, Vector3.Distance(_prevPos, pos) / dt, 0.5f);
+            }
+            else if (_prevRotAt >= 0)
+            {
+                AngularSpeed = LinearSpeed = 0f; // jeda panjang (aplikasi dijeda): mulai lagi dari diam
+            }
+            _prevRot = rot;
+            _prevPos = pos;
+            _prevRotAt = now;
+        }
+
+        /// <summary>
+        /// Porsi lebar dan tinggi gambar tegak yang tampak di layar. Latar kamera AR mengisi layar dan memotong
+        /// bagian yang berlebih di tengah (sama dengan pemetaan ScanController.ImageToScreen).
+        /// </summary>
+        public static (float x, float y) VisibleFraction(float imageAspect, float screenAspect)
+        {
+            if (imageAspect <= 0 || screenAspect <= 0) return (1f, 1f);
+            return imageAspect > screenAspect ? (screenAspect / imageAspect, 1f) : (1f, imageAspect / screenAspect);
         }
 
         /// <summary>Putaran searah jarum jam agar gambar kamera belakang tegak sesuai orientasi layar.</summary>

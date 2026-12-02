@@ -140,7 +140,8 @@ class MockSensorService extends SensorService {
 }
 
 /// Analisis warna per-frame on-device (bukan ML): rasio piksel kuning vs hijau => kematangan,
-/// piksel gelap => indikasi bercak/hama. Tanpa kamera -> hasil simulasi.
+/// piksel gelap => indikasi bercak. Tanpa kamera -> hasil simulasi. Scan AR hanya memakai nilai kematangannya;
+/// diagnosis penyakit dari model (lib/ml/).
 class HeuristicScanService implements ScanService {
   final _r = math.Random();
 
@@ -250,11 +251,11 @@ class MockChatService implements ChatService {
     }
     if (s.contains('hama') || s.contains('risiko')) {
       return ctx.pest
-          ? 'Ada indikasi bercak/hama pada scan ini. Periksa batang dan daun, lalu scan ulang 2–3 hari lagi.'
-          : 'Tidak ada hama terdeteksi pada scan terbaru. Tetap pantau berkala.';
+          ? 'Ada indikasi penyakit pada scan ini. Periksa daun dan batang, lalu scan ulang 2–3 hari lagi. Model mendeteksi gejala penyakit, bukan serangga hama.'
+          : 'Tidak ada gejala penyakit pada scan terbaru. Model mendeteksi gejala penyakit, bukan serangga hama; tetap pantau lahan berkala.';
     }
     final head = ctx.pest ? 'Padi Anda perlu diperiksa lebih lanjut:' : 'Padi Anda dalam kondisi baik, dan fasenya wajar karena:';
-    return '$head\n• Tanaman berada di fase ${ctx.phase.toLowerCase()} (kematangan ±${ctx.maturity}%).\n• ${ctx.note}\n• ${ctx.pest ? "Ada area gelap/bercak yang perlu dicek." : "Tidak ada bercak penyakit atau hama yang terdeteksi."}\n${ctx.harvest}. Perkiraan ini bisa bergeser sesuai varietas dan cuaca.\n\nCatatan: ini informasi pendukung, bukan pengganti pemeriksaan penyuluh/ahli pertanian.';
+    return '$head\n• Tanaman berada di fase ${ctx.phase.toLowerCase()} (kematangan ±${ctx.maturity}%).\n• ${ctx.note}\n• ${ctx.pest ? "Ada area gelap/bercak yang perlu dicek." : "Tidak ada gejala penyakit yang terdeteksi."}\n${ctx.harvest}. Perkiraan ini bisa bergeser sesuai varietas dan cuaca.\n\nCatatan: ini informasi pendukung, bukan pengganti pemeriksaan penyuluh/ahli pertanian.';
   }
 }
 

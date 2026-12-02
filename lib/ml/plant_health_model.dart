@@ -41,6 +41,14 @@ class PlantHealthConfig {
   final double canopyArea; // dipakai refineDetections (kotak kelompok); bukan logika kanopi v4
   final int maxActions;
 
+  // Fusi YOLO–CNN (revisi v5.1, dari uji sampel golden model v3):
+  // - CNN sangat yakin "sehat" mengalahkan bukti YOLO yang lemah (alarm palsu, mis. kotak Tungro 0,71 pada daun sehat).
+  // - CNN sangat yakin pada penyakit yang SAMA menguatkan kotak YOLO sedang (Blast YOLO 0,39 + CNN 1,00 = indikasi).
+  final double cnnHealthyVeto; // CNN "sehat" >= ini menahan kotak penyakit yang lemah (0,95)
+  final double vetoYoloMax; // kotak penyakit < ini dianggap lemah terhadap veto CNN (0,80)
+  final int vetoMaxBoxes; // ... dan jumlah kotaknya <= ini (2); bercak banyak tidak ditahan
+  final double cnnConfirm; // CNN penyakit sama >= ini menaikkan K3 menjadi indikasi (0,95)
+
   /// Batas "data terkini" untuk label riwayat (dipakai history.dart).
   Duration get sensorMaxAge => freshMax;
 
@@ -62,6 +70,10 @@ class PlantHealthConfig {
     this.soilSaturated = 95,
     this.canopyArea = 0.90,
     this.maxActions = 4,
+    this.cnnHealthyVeto = 0.95,
+    this.vetoYoloMax = 0.80,
+    this.vetoMaxBoxes = 2,
+    this.cnnConfirm = 0.95,
   });
 }
 
@@ -135,7 +147,7 @@ class PlantHealthResult {
   final Map<String, double> fused;
 
   // ---- kompatibilitas v4 ----
-  final List<String> visualNotes; // menunggu_cnn | hanya_cnn | bukan_tanaman
+  final List<String> visualNotes; // menunggu_cnn | hanya_cnn | bukan_tanaman | model_bertentangan | dikuatkan_cnn
   String get scene => confidenceSource == 'yolo' ? 'closeup' : (confidenceSource == 'cnn' ? 'kanopi' : 'tidak_ada');
   String get envState => freshness == 'terlambat' ? 'kedaluwarsa' : freshness;
 
@@ -225,11 +237,31 @@ PlantHealthResult evaluatePlantHealth(
   String? label;
   var score = 0.0;
   var source = '-';
-  if (top != null && top.conf >= cfg.uncertainBelow) {
+  // Veto CNN: kotak penyakit yang lemah (keyakinan < 0,80, paling banyak 2 kotak) berlawanan dengan CNN yang
+  // sangat yakin tanaman sehat. Kedua model bertentangan, jadi hasilnya belum dapat dipastikan (bukan "dugaan").
+  final vetoed = top != null &&
+      top.conf >= cfg.uncertainBelow &&
+      hasCnn &&
+      cnnTop == 'Healthy' &&
+      cnnConf >= cfg.cnnHealthyVeto &&
+      top.conf < cfg.vetoYoloMax &&
+      counts[top.label]! <= cfg.vetoMaxBoxes;
+  if (vetoed) {
+    term = 'belum dapat dipastikan';
+    caseId = 'K7';
+    visualNotes.add('model_bertentangan');
+  } else if (top != null && top.conf >= cfg.uncertainBelow) {
     label = top.label;
     score = top.conf;
     source = 'yolo';
-    if (top.conf >= cfg.confHigh) {
+    if (top.conf < cfg.confHigh && hasCnn && cnnTop == label && cnnConf >= cfg.cnnConfirm) {
+      // YOLO sedang + CNN sangat yakin pada penyakit yang sama: dua model independen sepakat = indikasi.
+      // Keyakinan = rata-rata keduanya (YOLO saja untuk bercak kecil seperti blas jarang > 0,5).
+      term = 'indikasi';
+      caseId = 'K1';
+      score = (top.conf + cnnConf) / 2;
+      visualNotes.add('dikuatkan_cnn');
+    } else if (top.conf >= cfg.confHigh) {
       if (hasCnn && cnnTop == label) {
         term = 'indikasi';
         caseId = 'K1';
@@ -392,7 +424,14 @@ PlantHealthResult evaluatePlantHealth(
           'Conditions over the last 24 hours favor fungal/bacterial leaf diseases; keep monitoring.'));
     }
   }
-  if (others.isNotEmpty) {
+  if (vetoed) {
+    final marked = '${kNamaPenyakit[top.label] ?? top.label} ${(top.conf * 100).round()}%';
+    final healthy = '${(cnnConf * 100).round()}%';
+    notes.add(tr('Model deteksi menandai $marked, tetapi model klasifikasi menilai tanaman sehat ($healthy). '
+            'Dekatkan kamera ke bagian yang ditandai untuk memastikan.',
+        'The detection model marked $marked, but the classification model rates the plant as healthy ($healthy). '
+            'Move the camera closer to the marked part to confirm.'));
+  } else if (others.isNotEmpty) {
     final list = others.map((n) => '${kNamaPenyakit[n]} ${(yolo[n]! * 100).round()}%').join(', ');
     notes.add(tr('Juga terdeteksi: $list.', 'Also detected: $list.'));
   }
@@ -865,6 +904,9 @@ String healthNarrative(PlantHealthResult r) {
       s.add(r.visualNotes.contains('bukan_tanaman')
           ? tr('Kamera belum mengarah ke tanaman padi, sehingga kondisi tanaman belum dapat dinilai.',
               'The camera is not pointing at rice plants yet, so the plant condition cannot be assessed.')
+          : r.visualNotes.contains('model_bertentangan')
+          ? tr('Model deteksi dan model klasifikasi memberi hasil yang bertentangan, sehingga kondisi tanaman belum dapat dipastikan.',
+              'The detection and classification models disagree, so the plant condition cannot be determined yet.')
           : (r.visualNotes.contains('menunggu_cnn')
               ? tr('Pindaian sedang dianalisis; kondisi tanaman belum dapat dipastikan.',
                   'The scan is being analyzed; the plant condition is not yet conclusive.')

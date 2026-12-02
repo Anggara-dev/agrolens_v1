@@ -14,14 +14,6 @@ const int kDefaultHarvestHst = 110;
 /// Umur bibit bawaan saat tanam pindah (hari).
 const int kDefaultSeedlingAge = 21;
 
-const Map<String, String> kNamaFase = {
-  'vegetatif': 'vegetatif',
-  'reproduktif': 'reproduktif (bunting–berbunga)',
-  'pemasakan': 'pemasakan',
-  'lewat_umur': 'melewati perkiraan umur panen',
-  'tidak_diketahui': 'belum diketahui',
-};
-
 class CropContext {
   final int? hst; // hari setelah tanam; null = tanggal tanam kosong
   final int? hss; // hari setelah sebar

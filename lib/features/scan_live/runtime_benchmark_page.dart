@@ -1,4 +1,4 @@
-// Benchmark runtime TFLite di HP (v4): membandingkan kecepatan & ketepatan beberapa konfigurasi
+// Benchmark runtime TFLite di HP (Akun → Model AI; v4): membandingkan kecepatan & ketepatan beberapa konfigurasi
 // (thread CPU, XNNPack, NNAPI, GPU) memakai 10 sampel golden dari Colab.
 // Hasil terbaik ditulis manual ke assets/models/model_info.json -> "runtime".
 //
@@ -10,6 +10,10 @@
 //     Bila driver GPU/NNAPI HP membuat aplikasi tertutup (crash native, tidak bisa ditangkap
 //     try/catch), saat halaman dibuka lagi konfigurasi itu ditandai "membuat aplikasi tertutup",
 //     dilewati, dan benchmark melanjutkan konfigurasi sisanya. Hasil yang sudah selesai tidak hilang.
+//  3. Tidak berjalan otomatis: pengguna menekan "Mulai Benchmark". XNNPACK, GPU & NNAPI (bisa crash native;
+//     XNNPACK crash `__next_prime overflow` di Infinix X6833B) hanya diuji bila sakelar "Uji juga XNNPACK,
+//     GPU & NNAPI" diaktifkan; pilihan ini disimpan agar
+//     benchmark yang terputus dilanjutkan dengan pilihan yang sama.
 import 'dart:async';
 import 'dart:convert';
 
@@ -17,17 +21,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../l10n.dart';
 import '../../ml/detection.dart';
 import '../../ml/frame_preprocess.dart';
 import '../../ml/golden_compare.dart';
 import '../../ml/model_info.dart';
 import '../../ml/scan_worker.dart';
+import '../../screens/common.dart';
 
 class _Config {
   final String delegate;
   final int threads;
   const _Config(this.delegate, this.threads);
   String get name => delegate == 'gpu' || delegate == 'gpu_fp16' ? delegate : '$delegate · $threads thread';
+  bool get risky => delegate != 'cpu'; // XNNPACK, NNAPI, GPU: bisa crash native di HP tertentu
+  String get label => delegate == 'gpu' || delegate == 'gpu_fp16' ? delegate : '$delegate · $threads ${tr('thread', 'threads')}';
 }
 
 // Urutan dari yang paling aman. NNAPI & GPU paling akhir: driver HP tertentu bisa crash native.
@@ -46,6 +54,7 @@ const _configs = [
 const _kRunning = 'agrolens_bench_running'; // konfigurasi yang sedang diuji (penanda crash)
 const _kResults = 'agrolens_bench_results'; // hasil konfigurasi yang sudah selesai (JSON)
 const _kModel = 'agrolens_bench_model'; // versi model saat hasil dibuat
+const _kRisky = 'agrolens_bench_risky'; // true = XNNPACK, GPU & NNAPI ikut diuji
 const _kPerFrameTimeout = Duration(seconds: 30);
 
 class _Row {
@@ -79,16 +88,36 @@ class RuntimeBenchmarkPage extends StatefulWidget {
 
 class _RuntimeBenchmarkPageState extends State<RuntimeBenchmarkPage> {
   final List<_Row> _rows = [];
-  String _status = 'Menyiapkan…';
+  String _status = tr('Menyiapkan…', 'Preparing…');
   bool _done = false;
   bool _leaving = false;
+  bool _started = false; // false = layar awal (tombol Mulai)
+  bool _risky = false; // uji juga XNNPACK, GPU & NNAPI
   SharedPreferences? _prefs;
   final Map<String, Map<String, dynamic>> _saved = {};
 
   @override
   void initState() {
     super.initState();
-    _run();
+    _resumeIfInterrupted();
+  }
+
+  /// Benchmark yang terputus (aplikasi tertutup / halaman ditutup) dilanjutkan otomatis dengan pilihan yang sama.
+  Future<void> _resumeIfInterrupted() async {
+    final p = _prefs = await SharedPreferences.getInstance();
+    if (p.getString(_kResults) == null && p.getString(_kRunning) == null) return;
+    _set(() {
+      _risky = p.getBool(_kRisky) ?? false;
+      _started = true;
+    });
+    await _run();
+  }
+
+  Future<void> _start() async {
+    final p = _prefs ?? await SharedPreferences.getInstance();
+    await p.setBool(_kRisky, _risky);
+    _set(() => _started = true);
+    await _run();
   }
 
   @override
@@ -111,13 +140,14 @@ class _RuntimeBenchmarkPageState extends State<RuntimeBenchmarkPage> {
     await p.remove(_kResults);
     await p.remove(_kRunning);
     await p.remove(_kModel);
+    await p.remove(_kRisky);
     _saved.clear();
     _set(() {
       _rows.clear();
       _done = false;
-      _status = 'Menyiapkan…';
+      _started = false;
+      _status = tr('Menyiapkan…', 'Preparing…');
     });
-    await _run();
   }
 
   Future<void> _run() async {
@@ -138,7 +168,7 @@ class _RuntimeBenchmarkPageState extends State<RuntimeBenchmarkPage> {
       }
     } catch (e) {
       _set(() {
-        _status = 'Gagal memuat model/golden: $e';
+        _status = tr('Gagal memuat model/golden: $e', 'Failed to load the models/golden data: $e');
         _done = true;
       });
       return;
@@ -176,14 +206,15 @@ class _RuntimeBenchmarkPageState extends State<RuntimeBenchmarkPage> {
     }
     _set(() {});
 
-    // ---- uji konfigurasi yang belum punya hasil
-    for (var k = 0; k < _configs.length; k++) {
+    // ---- uji konfigurasi yang belum punya hasil (XNNPACK, GPU & NNAPI hanya bila dipilih)
+    final todo = [for (final c in _configs) if (_risky || !c.risky) c];
+    for (var k = 0; k < todo.length; k++) {
       if (_leaving) return;
-      if (_saved.containsKey(_configs[k].name)) continue;
-      final row = _Row(_configs[k]);
+      if (_saved.containsKey(todo[k].name)) continue;
+      final row = _Row(todo[k]);
       _set(() {
         _rows.add(row);
-        _status = 'Menguji ${k + 1}/${_configs.length}: ${row.cfg.name}…';
+        _status = tr('Menguji ${k + 1}/${todo.length}: ${row.cfg.label}…', 'Testing ${k + 1}/${todo.length}: ${row.cfg.label}…');
       });
       // Penanda ditulis & diberi jeda agar sudah tersimpan di disk sebelum delegate dibuat.
       await p.setString(_kRunning, row.cfg.name);
@@ -225,7 +256,7 @@ class _RuntimeBenchmarkPageState extends State<RuntimeBenchmarkPage> {
           row.cnn = mean(cn);
         }
       } on TimeoutException {
-        row.error = 'terlalu lama (> ${_kPerFrameTimeout.inSeconds} dtk per frame)';
+        row.error = tr('terlalu lama (> ${_kPerFrameTimeout.inSeconds} dtk per frame)', 'too slow (> ${_kPerFrameTimeout.inSeconds} s per frame)');
       } catch (e) {
         row.error = e.toString();
       } finally {
@@ -246,44 +277,52 @@ class _RuntimeBenchmarkPageState extends State<RuntimeBenchmarkPage> {
     _set(() {
       _done = true;
       _status = ok.isEmpty
-          ? 'Tidak ada konfigurasi yang lulus semua sampel golden.'
-          : 'Tercepat & tetap akurat: ${ok.first.cfg.name} '
-              '(pra ${ok.first.pre!.toStringAsFixed(0)} + YOLO ${ok.first.yolo!.toStringAsFixed(0)} + '
+          ? tr('Tidak ada konfigurasi yang lulus semua sampel golden.', 'No configuration passed all golden samples.')
+          : '${tr('Tercepat & tetap akurat', 'Fastest while still accurate')}: ${ok.first.cfg.label} '
+              '(${tr('pra', 'pre')} ${ok.first.pre!.toStringAsFixed(0)} + YOLO ${ok.first.yolo!.toStringAsFixed(0)} + '
               'CNN ${ok.first.cnn!.toStringAsFixed(0)} ms).\n'
-              'Tulis di model_info.json → "runtime": {"delegate": "${ok.first.cfg.delegate}", '
+              '${tr('Tulis di', 'Write in')} model_info.json → "runtime": {"delegate": "${ok.first.cfg.delegate}", '
               '"threads": ${ok.first.cfg.threads}, "cnn_every": 2}';
+      if (!_risky) _status += tr('\nXNNPACK, GPU & NNAPI tidak diuji.', '\nXNNPACK, GPU & NNAPI were not tested.');
     });
   }
 
   String _subtitle(_Row r) {
     if (r.crashed) {
-      return 'Membuat aplikasi tertutup pada percobaan sebelumnya (crash di driver/runtime HP) — dilewati. '
-          'Jangan pakai konfigurasi ini.';
+      return tr('Membuat aplikasi tertutup pada percobaan sebelumnya (crash di driver/runtime HP) — dilewati. Jangan pakai konfigurasi ini.',
+          'Closed the app on the previous attempt (crash in the phone driver/runtime) — skipped. Do not use this configuration.');
     }
-    if (r.error != null) return 'Tidak didukung: ${r.error}';
-    if (r.yolo == null) return 'Berjalan…';
-    return 'pra ${r.pre!.toStringAsFixed(0)} · YOLO ${r.yolo!.toStringAsFixed(0)} · '
-        'CNN ${r.cnn!.toStringAsFixed(0)} ms · cocok ${r.pass}/${r.total}';
+    if (r.error != null) return '${tr('Tidak didukung', 'Not supported')}: ${r.error}';
+    if (r.yolo == null) return tr('Berjalan…', 'Running…');
+    return '${tr('pra', 'pre')} ${r.pre!.toStringAsFixed(0)} · YOLO ${r.yolo!.toStringAsFixed(0)} · '
+        'CNN ${r.cnn!.toStringAsFixed(0)} ms · ${tr('cocok', 'match')} ${r.pass}/${r.total}';
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Benchmark runtime')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+    if (!_started) return _intro();
+    return SubPage(
+        title: tr('Benchmark Model AI', 'AI Model Benchmark'),
         children: [
           Card(
+            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             child: ListTile(
-              leading: _done ? const Icon(Icons.speed, color: Colors.green) : const CircularProgressIndicator(),
+              leading: _done
+                  ? const Icon(Icons.speed, color: Colors.green)
+                  : const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3, color: kGreen)),
               title: SelectableText(_status),
-              subtitle: const Text('Waktu = rata-rata per frame pada 10 sampel golden (setelah pemanasan). '
-                  '"Cocok" = hasil sama dengan Colab. Bila aplikasi tertutup, buka lagi halaman ini: '
-                  'konfigurasi penyebabnya otomatis dilewati dan pengujian dilanjutkan.'),
+              subtitle: Text(tr(
+                  'Waktu = rata-rata per frame pada 10 sampel golden (setelah pemanasan). '
+                      '"Cocok" = hasil sama dengan Colab. Bila aplikasi tertutup, buka lagi halaman ini: '
+                      'konfigurasi penyebabnya otomatis dilewati dan pengujian dilanjutkan.',
+                  'Time = average per frame over 10 golden samples (after warm-up). '
+                      '"Match" = same result as Colab. If the app closes, open this page again: '
+                      'the configuration that caused it is skipped automatically and testing continues.')),
             ),
           ),
           for (final r in _rows)
             Card(
+              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: ListTile(
                 dense: true,
                 leading: Icon(
@@ -298,21 +337,56 @@ class _RuntimeBenchmarkPageState extends State<RuntimeBenchmarkPage> {
                           ? Colors.grey
                           : (r.pass == r.total ? Colors.green : Colors.orange),
                 ),
-                title: Text(r.cfg.name),
+                title: Text(r.cfg.label),
                 subtitle: Text(_subtitle(r)),
               ),
             ),
           if (_done)
             Padding(
-              padding: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: OutlinedButton.icon(
                 icon: const Icon(Icons.refresh),
-                label: const Text('Ulangi benchmark dari awal'),
+                label: Text(tr('Ulangi benchmark dari awal', 'Restart the benchmark from scratch')),
                 onPressed: _reset,
               ),
             ),
-        ],
-      ),
-    );
+        ]);
   }
+
+  /// Layar awal: penjelasan, pilihan XNNPACK/GPU/NNAPI, dan tombol Mulai.
+  Widget _intro() => SubPage(title: tr('Benchmark Model AI', 'AI Model Benchmark'), children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Text(
+            tr('Mengukur kecepatan model AI di HP ini untuk beberapa pengaturan prosesor, sekaligus memastikan hasilnya tetap sama dengan Colab. '
+                    'Pengujian ±2–4 menit; biarkan layar tetap menyala.',
+                'Measures the AI model speed on this phone for several processor settings, while checking that results stay the same as Colab. '
+                    'Testing takes ±2–4 minutes; keep the screen on.'),
+            style: const TextStyle(fontSize: 13, color: Colors.black54),
+          ),
+        ),
+        Card(
+          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          child: SwitchListTile(
+            value: _risky,
+            activeThumbColor: kGreen,
+            onChanged: (v) => setState(() => _risky = v),
+            title: Text(tr('Uji juga XNNPACK, GPU & NNAPI', 'Also test XNNPACK, GPU & NNAPI')),
+            subtitle: Text(tr(
+                'Di sebagian HP (termasuk HP uji untuk XNNPACK), pengaturan ini bisa membuat aplikasi tertutup. Bila itu terjadi, buka lagi halaman ini: '
+                    'pengaturan penyebabnya ditandai, dilewati, dan pengujian dilanjutkan.',
+                'On some phones (including the test phone for XNNPACK) these settings can close the app. If that happens, open this page again: '
+                    'the setting that caused it is marked, skipped, and testing continues.')),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: kGreen, minimumSize: const Size.fromHeight(48)),
+            icon: const Icon(Icons.play_arrow),
+            label: Text(tr('Mulai Benchmark', 'Start Benchmark')),
+            onPressed: _start,
+          ),
+        ),
+      ]);
 }

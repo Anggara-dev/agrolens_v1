@@ -39,8 +39,8 @@
   },
   "runtime": {
     "delegate": "cpu",
-    "threads": 4,
+    "threads": 1,
     "cnn_every": 1,
-    "_catatan": "CPU 4 thread: gpu_fp16 gagal siap dalam 15 detik di HP V2352 (Nov 2026). Ukur ulang dengan Benchmark."
+    "_catatan": "CPU 1 thread: tercepat untuk model v3 di Infinix X6833B (Benchmark 30 Nov 2026: pra 42 + YOLO 192 + CNN 31 ms, 10/10 cocok; 4 thread 444 ms). XNNPACK crash, gpu_fp16 gagal siap dalam 15 detik. Ukur ulang di Akun > Model AI > Benchmark."
   }
 }

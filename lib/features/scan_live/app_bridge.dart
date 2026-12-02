@@ -70,7 +70,7 @@ int spotFreeOf(List<Detection> dets) {
   return (100 - 100 * a).round().clamp(0, 100);
 }
 
-/// Hasil PHM v5 -> ScanResult aplikasi (Scan AR native & Unity), termasuk field v5 untuk Riwayat.
+/// Hasil PHM v5 -> ScanResult aplikasi (Scan AR Unity), termasuk field v5 untuk Riwayat.
 ScanResult scanResultOf(PlantHealthResult h, List<Detection> dets, {required int maturity}) {
   final d = describeHealth(h);
   return ScanResult(

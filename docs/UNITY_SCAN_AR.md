@@ -2,7 +2,7 @@
 
 Proyek Unity di [`unity/Agrolens_AR_PTC`](../unity/Agrolens_AR_PTC) adalah tampilan Scan AR yang lebih kaya untuk aplikasi AgroLens. Proyek ini memakai Unity 2022.3.62f3, AR Foundation 5.2, dan ARCore.
 
-> **Status:** tampilan ini disematkan ke aplikasi lewat paket `flutter_embed_unity`. Tombol **Deteksi** membuka tampilan Unity bila `android/unityLibrary` ikut dibuild, dan memakai Scan AR native ([`SCAN_AR.md`](SCAN_AR.md)) bila tidak. Rinciannya ada di bagian akhir dokumen ini.
+> **Status:** tampilan ini disematkan ke aplikasi lewat paket `flutter_embed_unity`. Tombol **Deteksi** selalu membuka tampilan Unity; Scan AR native (Kotlin + label Flutter) sudah dihapus. Rinciannya ada di bagian akhir dokumen ini.
 
 **Pembagian peran**
 - **Flutter** tetap membuat diagnosis: YOLO26n v3, MobileNetV3 v3.1, dan Plant Health Model v5 yang menghubungkan hasil kamera dengan data IoT dan fase tanaman (`lib/ml/plant_health_model.dart`). Hasil ini juga yang disimpan ke Riwayat.
@@ -21,9 +21,10 @@ Proyek Unity di [`unity/Agrolens_AR_PTC`](../unity/Agrolens_AR_PTC) adalah tampi
 | Bilah atas | Tombol kembali, judul, dan status AR (siap / gerakkan HP / kurang cahaya). |
 | Data sensor IoT | Suhu, kelembapan udara, kelembapan tanah, pH, serta tanda *live* atau *data terakhir*. |
 | Bidik pindai | Sudut bidik yang berdenyut dan garis pindai bercahaya. Disembunyikan saat kotak deteksi muncul atau ada kartu label di area bidik. |
-| Kotak deteksi | Bingkai sudut berwarna sesuai kelas, dengan label nama penyakit dan persentase. Hanya objek padi dengan keyakinan ≥ 45 % dan isi kotak minimal 25 % berwarna tanaman; kotak dan labelnya dijaga di area kamera (di bawah strip sensor, di atas bilah bawah). |
+| Titik pelacakan | Titik fitur ARCore yang sedang tampak digambar sebagai titik hijau berkilau di permukaan daun, tanda AR sedang membaca kedalaman tanaman. Tampil hanya saat analisis berjalan, dan meredup bila sudah ada label. |
+| Kotak deteksi | Bingkai sudut berwarna sesuai kelas, dengan label nama penyakit dan persentase. Kotak bergerak halus mengikuti hasil frame berikutnya, dan saat pertama muncul "mengunci" ke tanaman (sedikit lebih besar lalu mengecil). Hanya objek padi dengan keyakinan ≥ 45 % dan isi kotak minimal 25 % berwarna tanaman; kotak dan labelnya dijaga di area kamera (di bawah strip sensor, di atas bilah bawah). |
 | Panel analisis | Cincin progres menuju hasil stabil (±1,5 detik) dan 4 tahap: deteksi tanaman, klasifikasi penyakit, validasi sensor IoT, tempel label AR. |
-| Label 3D | Kartu yang selalu menghadap kamera: cincin keyakinan, nama penyakit, status, jarak, **saran tindakan utama**, dan **tingkat risiko PHM v5**. Di bawahnya ada tiang dan cincin berdenyut di titik tanaman. Label yang tertutup label lain diringkas, dan kartunya disembunyikan bila tetap banyak tertutup. |
+| Label 3D | Kartu yang selalu menghadap kamera: cincin keyakinan, nama penyakit, status, jarak, **saran tindakan utama**, dan **tingkat risiko PHM v5**. Di bawahnya ada tiang dan cincin berdenyut di titik tanaman; saat label ditempel atau diperbarui muncul gelombang cincin. Label yang tertutup label lain diringkas, dan kartunya disembunyikan bila tetap banyak tertutup. |
 | Lembar detail (label diketuk) | Diagnosis kamera, narasi kamera–sensor, **relasi tiap faktor lingkungan** (mendukung / tidak mendukung / perlu diperhatikan / tidak dapat dinilai), **penyakit lain yang juga terdeteksi kamera**, semua saran bernomor, tombol **Tanya AgroLens**, dan penafian. |
 
 ## Menjalankan di Unity Editor (mode demo)
@@ -54,39 +55,61 @@ sendToUnity('AgroBridge', 'OnFlutterMessage', jsonEncode(msg)); // flutter_embed
 | `type` | Isi |
 |---|---|
 | `ready` | Scene siap |
-| `frame` | `seq`, `w`, `h`, `t`, `jpg` (JPEG base64, sudah tegak, sisi terpanjang 416 px = ukuran input YOLO). Frame berikutnya baru dikirim setelah `frame_result` dengan `seq` yang sama diterima (batas tunggu 2 detik). |
+| `frame` | `seq`, `w`, `h`, `t`, `jpg` (JPEG base64, sudah tegak, sisi terpanjang ≤ 640 px: gambar CPU ARCore 640 × 480 dikirim utuh), `vx1`, `vy1`, `vx2`, `vy2` (bagian gambar 0..1 yang tampak di layar), `motion` (kecepatan gerak gambar, derajat/detik: putar kamera + geser kamera dilihat dari tanaman sejauh ±0,5 m). Frame berikutnya baru dikirim setelah `frame_result` dengan `seq` yang sama diterima (batas tunggu 2 detik). |
 | `placed` | `id`, `method` (`plane`/`point`/`depth`/`instant`), `distance` |
 | `detail` / `ask` | `id` label yang diketuk / tombol Tanya AgroLens |
 | `clear`, `close`, `tracking` (`text`) | Tombol bilah bawah, tombol kembali, dan status AR |
 
 Koordinat kotak deteksi dan `u`, `v` mengacu pada gambar tegak yang dikirim Unity. Unity memetakannya ke layar dengan aturan *aspect fill*, sama seperti latar kamera ARCore.
 
+**Hanya yang tampak di layar.** Latar kamera memenuhi layar, sehingga pada HP berlayar panjang ±40 % lebar gambar (sisi kiri dan kanan) terpotong dan tidak terlihat pengguna. Gambar tetap dikirim utuh agar rasio input model tidak berubah, tetapi Unity menyertakan bagian yang tampak (`vx1`..`vy2`, `FrameStreamer.VisibleFraction`). `ScanSession` hanya memakai deteksi yang pusatnya di bagian itu (`detectionsInView`), sehingga kotak, diagnosis, Riwayat, dan label hanya untuk tanaman yang terlihat.
+
+**Gerbang kualitas frame** ([`frame_quality.dart`](../lib/ml/frame_quality.dart)). Frame yang diambil saat gambar bergerak lebih cepat dari 40°/detik (gambar buram karena gerak) atau terlalu gelap (luma rata-rata < 40) tidak dianalisis. HUD menampilkan "Tahan HP tetap diam" atau "Cahaya kurang", dan kotak lama tidak ditampilkan. Kecepatan gerak diambil dari pelacakan AR (`FrameStreamer.ImageMotion`): kecepatan putar kamera ditambah kecepatan geser kamera yang diubah ke derajat dengan anggapan tanaman berjarak ±0,5 m. Geser ikut dihitung karena pada uji di HP kecepatan putar tertinggi yang tercatat hanya 26°/detik, sehingga gerbang tidak pernah terpicu; kemungkinan HP lebih banyak digeser daripada diputar. Keburaman gambar pada uji itu tidak diukur, dan ambang 40°/detik dengan hitungan baru belum diuji di HP. Ketajaman gambar sengaja tidak dipakai: variansi Laplacian sangat bergantung pada isi gambar (daun close-up yang tajam bernilai 73, foto sawah yang diburamkan masih 285 pada sampel golden), sehingga tidak ada satu ambang yang andal. Melewati frame seperti itu juga menghemat CPU.
+
 ## Penempatan label
 
 Agar label tetap di tanaman yang terdeteksi saat HP digeser atau pengguna berpindah tempat ([`ScanController.cs`](../unity/Agrolens_AR_PTC/Assets/AgroLens/Scripts/ScanController.cs)):
 
 1. Unity mencatat posisi kamera untuk setiap `frame` yang dikirim. Label dihitung dari posisi kamera saat frame `seq` itu diambil, bukan saat hasil `validated` tiba (analisis dan validasi butuh ±1,5 detik, HP sering sudah bergeser).
-2. Kedalaman tanaman diambil dari titik fitur ARCore (`ARPointCloudManager`) yang jatuh di dalam kotak objek (persentil ke-40, sedikit ke depan dari median agar latar di belakang daun tidak ikut). Bila belum ada, raycast ke bidang atau titik fitur sepanjang garis pandang.
-3. Bila keduanya belum ada, Unity menunggu hingga 1,5 detik (titik fitur bertambah saat HP digerakkan pelan). Setelah itu baru dipakai perkiraan dari titik fitur di seluruh layar atau jarak label terakhir.
-4. Label diikat ke `ARAnchor` (pada bidang bila kena bidang), sehingga ARCore terus mengoreksi posisinya.
-5. Hasil baru yang jatuh di dekat label lama (≤ 25 cm, atau berimpit di layar pada kedalaman serupa) memperbarui label itu, tidak membuat label kembar. Untuk hasil dengan kelas yang sama jangkauannya lebih lebar (40 % lebar layar): satu label per tanaman.
-6. Saat pelacakan ARCore hilang (status "Gerakkan HP perlahan"), label disembunyikan dan muncul lagi di tempatnya setelah pelacakan pulih.
+2. Kedalaman tanaman diambil dari titik fitur ARCore (`ARPointCloudManager`) yang jatuh di dalam kotak objek. Titik fitur dikumpulkan selama ±3 detik terakhir (id titik yang sama diperbarui, bukan hanya titik frame itu), lalu dipilih **kelompok titik terdekat yang cukup padat** (minimal seperempat titik, beda kedalaman < 25 %). Daun di depan menang atas latar di belakangnya, dan satu-dua titik liar tidak menarik label.
+3. Bila belum ada: raycast ke titik fitur sepanjang garis pandang, lalu *hit test* ARCore dari titik layar (memakai titik fitur internal ARCore; hanya bila HP belum bergeser > 4 cm atau 4° sejak frame diambil), lalu ke **bidang tegak** (mis. layar atau dinding tempat gambar padi). Bidang datar (tanah, meja) hanya dipakai bila HP menghadap ke bawah lebih dari ±45°.
+4. Bila semuanya belum ada, Unity menunggu hingga 1,5 detik (titik fitur bertambah saat HP digerakkan pelan). Setelah itu baru dipakai perkiraan dari titik fitur di seluruh layar atau jarak label terakhir.
+5. Label diikat ke `ARAnchor` (pada bidang bila kena bidang), sehingga ARCore terus mengoreksi posisinya.
+6. **Diperhalus setelah ditempel:** selama 8 detik pertama, label yang ditempel dengan perkiraan, bidang, atau sedikit titik dihitung ulang dari titik fitur yang terkumpul (dilihat dari posisi kamera saat foto diambil). Bila buktinya lebih kuat, label bergeser pelan ke kedalaman itu.
+7. Hasil baru yang jatuh di dekat label lama (≤ 25 cm, atau berimpit di layar pada kedalaman serupa) memperbarui label itu, tidak membuat label kembar. Untuk hasil dengan kelas yang sama jangkauannya lebih lebar (40 % lebar layar): satu label per tanaman.
+8. Saat pelacakan ARCore hilang (status "Gerakkan HP perlahan"), label disembunyikan dan muncul lagi di tempatnya setelah pelacakan pulih.
 
-Batasan: permukaan polos atau mengilap (layar laptop/HP, dinding putih) hampir tidak punya titik fitur, sehingga label pada gambar padi di layar bisa kurang tepat kedalamannya. Pada tanaman sungguhan, daun bertekstur memberi banyak titik fitur.
+### Kenapa label kadang terlalu jauh atau terlalu dekat
+
+| Penyebab | Yang terjadi | Penanganan |
+|---|---|---|
+| Titik fitur di kotak tanaman sedikit (permukaan polos/mengilap seperti layar laptop, cahaya kurang, HP diam) | Label ditempel dengan **perkiraan jarak** (toast: "perkiraan jarak"), memakai jarak label sebelumnya | Titik dikumpulkan ±3 detik; label diperhalus otomatis setelah titik cukup. Gerakkan HP sedikit ke kiri-kanan agar ARCore mendapat titik. |
+| Garis pandang melewati sela daun dan mengenai **bidang tanah/meja** di belakang | Label menempel di tanah, lebih jauh dari daun | Bidang datar hanya dipakai bila HP menghadap ke bawah; diutamakan titik fitur di kotak tanaman. |
+| Titik latar (dinding, keyboard, tanah) ikut masuk kotak | Kedalaman tertarik ke latar | Dipilih kelompok titik terdekat yang padat, bukan rata-rata semua titik. |
+| Awal sesi AR, skala ARCore belum stabil | Jarak awal meleset beberapa cm | Anchor ARCore terus mengoreksi; label diperhalus 8 detik pertama. |
+| **ARCore tidak menghasilkan titik fitur maupun bidang yang sah** (uji di Infinix X6833B, layanan ARCore 1.57, dua kali: HP panas dan sedang dicas, lalu HP dingin dengan status suhu 0). Pada kedua uji: **semua** posisi titik fitur NaN (mis. 152/152), bidang 0, raycast garis pandang dan *hit test* ARCore native tidak mengenai apa pun (diagnostik `langkah kotak 0 · garis 0`), VIO hanya ±8,7 Hz (normal ±30 Hz) dengan ekstraksi fitur ±115 ms per frame. Pose awan titik sah dan *offset* trackable 0, jadi bukan kesalahan koordinat aplikasi. **Panas bukan penyebab utama** (NaN tetap terjadi saat HP dingin); panas hanya memperburuk (`RESOURCE_EXHAUSTED`, frame dilewati). Penyebab pastinya belum ditemukan. Dugaan: ekstraksi fitur ARCore terlalu lambat di HP ini saat Unity dan model berjalan bersamaan, atau beda versi klien ARCore (aplikasi 1.45, plugin Unity 1.42) | Tidak ada titik maupun bidang untuk mengukur kedalaman: kilau titik tidak tampak, dan label selalu jatuh ke perkiraan jarak (`instant`, ±0,5 m) yang bisa lebih dekat atau lebih jauh dari tanaman. Label pun bergeser saat HP digerakkan | Titik NaN dibuang di `UpdateCloud` (id lamanya dihapus), sehingga hanya titik sah yang dipakai bila ada. Langkah berikutnya: uji deteksi bidang di HP yang sama dengan aplikasi ARCore lain (mis. "Lihat di ruang Anda" pada hasil 3D Google Search). Bila di sana bidang juga tidak muncul, masalahnya di HP/ARCore; bila muncul, periksa beban CPU dan versi klien ARCore aplikasi. Untuk uji: tutup aplikasi lain dan pakai tanaman asli atau gambar cetak, bukan layar. |
+| Model mendeteksi bercak di **sisi gambar kamera yang terpotong** di tepi layar (uji di HP: kotak "Blas" menempel di tepi kiri, label "diperbarui" tetapi tidak terlihat) | Label ditempel ke arah objek di luar layar | Deteksi yang pusatnya di luar layar diabaikan (lihat **Hanya yang tampak di layar**). |
+
+**Diagnostik di HP:** ketuk status AR ("AR siap") 5 kali untuk menampilkan baris diagnostik di bawah strip sensor: status sesi AR, awan titik (`ARPointCloudManager` berjalan atau tidak), jumlah titik fitur frame ini, yang disimpan, dan yang tampak, jumlah bidang, serta cara label terakhir ditempel (`metode·jumlah titik·jarak`). Baris kedua juga menampilkan ukuran frame yang dikirim (`frame 480×640`) dan kecepatan gerak gambar (`gerak n°/s (p n · g n cm/s)`: total, putar dalam derajat/detik, geser dalam cm/detik). Baris ketiga: jumlah titik NaN per frame, satu contoh titik sah (koordinat sesi dan di depan kamera), dan langkah penempatan terakhir (`kotak n` titik di kotak tanaman, `garis n` hasil raycast garis pandang, `layar n`/`layar geser` hit test layar, `bidang`). Ketuk 5 kali lagi untuk menyembunyikan. Dipakai karena log Unity tidak muncul di logcat pada build rilis.
+
+Batasan yang tetap ada: gambar padi di layar laptop/HP adalah bidang datar mengilap, jadi label menempel di permukaan layar itu (bukan di "kedalaman" gambar). Pada tanaman sungguhan, daun bertekstur memberi banyak titik fitur. ARCore Depth API tidak dipakai karena menghitung peta kedalaman tiap frame (lebih berat dan tidak tersedia di semua HP).
 
 ## Hanya objek padi
 
-Kotak YOLO baru dianggap objek padi bila sel berwarna tanaman (hijau sampai kuning-coklat) ada di sekitar kotak **dan** mengisi minimal 10 % isi kotak itu sendiri ([`lib/ml/rice_gate.dart`](../lib/ml/rice_gate.dart)). Aturan kedua menolak kotak di area gelap, bingkai layar, atau meja di sebelah tanaman. Aturan ini berlaku untuk tampilan Unity dan Scan AR native. HUD AR hanya menggambar kotak dengan keyakinan ≥ 45 % yang isinya minimal 25 % berwarna tanaman.
+Kotak YOLO baru dianggap objek padi bila sel berwarna tanaman (hijau sampai kuning-coklat) ada di sekitar kotak **dan** mengisi minimal 10 % isi kotak itu sendiri ([`lib/ml/rice_gate.dart`](../lib/ml/rice_gate.dart)). Aturan kedua menolak kotak di area gelap, bingkai layar, atau meja di sebelah tanaman. Aturan ini berlaku untuk semua frame dari Unity. HUD AR hanya menggambar kotak dengan keyakinan ≥ 45 % yang isinya minimal 25 % berwarna tanaman.
 
 ## Agar HP tidak panas, macet, atau tertutup paksa
 
 | Langkah | Letak |
 |---|---|
-| HP dengan RAM < 3 GB (atau low-RAM menurut Android) otomatis memakai Scan AR native yang jauh lebih ringan. | `ArBridge.kt` (`hasUnity`) |
-| Model memakai paling banyak 2 thread CPU; inti lain untuk Unity dan ARCore. | `unity_scan_page.dart` |
-| Frame dikirim 416 px (sama dengan input YOLO): konversi, JPEG, base64, dan dekode ±2,4× lebih ringan daripada 640 px. Frame baru hanya dikirim setelah frame sebelumnya selesai dianalisis. | `FrameStreamer.cs` |
+| HP dengan RAM < 3 GB (atau low-RAM menurut Android) selalu memakai mode hemat (frame lebih jarang, 24 fps). | `ArBridge.kt` (`deviceState`), `unity_scan_page.dart` |
+| Model memakai 1 thread CPU (paling banyak 2); inti lain untuk Unity dan ARCore. | `unity_scan_page.dart` |
+| Titik pelacakan: satu mesh (≤ 90 titik, satu draw call, tanpa shader tambahan); kanvasnya mati saat analisis dijeda atau detail/panduan terbuka. Titik fitur disimpan paling banyak 900 dan dibuang setelah 3 detik. | `PointSparkles.cs`, `ScanController.cs` |
+| Elemen HUD yang beranimasi tiap frame (bidik, panel analisis, tombol pindai, titik status, kotak deteksi, titik pelacakan) dan kartu hasil berada di kanvas anak masing-masing, sehingga kanvas utama tidak dibangun ulang tiap frame. Kanvas yang tidak tampak dimatikan dan animasinya dilewati. | `ScanHud.cs` |
+| Gambar kamera tidak dikirim ke Flutter selama analisis dijeda (tombol tengah), lembar detail atau panduan terbuka, atau halaman lain di atas Scan AR. | `ScanController.cs` (`UpdateStreaming`) |
+| Frame dikirim dengan sisi terpanjang ≤ 640 px. Gambar CPU ARCore (640 × 480) dikirim utuh; Flutter memperkecilnya ke 416 px (YOLO) dan 224 px (CNN) dengan rata-rata kotak seperti dataset. Batas 416 px tidak dipakai karena faktor pengecilan bulat membuat gambar 640 × 480 menjadi 320 × 240, lalu diperbesar lagi oleh Flutter sehingga bercak kecil hilang. Scene memang sudah menyimpan 640 sejak awal. Frame baru hanya dikirim setelah frame sebelumnya selesai dianalisis, dan frame saat HP bergerak cepat atau gelap tidak dianalisis. | `FrameStreamer.cs`, `frame_quality.dart` |
 | Tampilan dikunci 30 fps; render tanpa MSAA, HDR, bayangan, dan depth texture. | `ScanController.cs`, `AgroExport.cs` |
-| Suhu HP dicek tiap 5 detik. Status *moderate* atau memori menipis → mode hemat (`eco`). Status *severe* ke atas → analisis dijeda sampai HP dingin. | `unity_scan_page.dart`, `ArBridge.kt` (`deviceState`) |
+| Suhu HP dicek tiap 5 detik. Status *moderate* atau memori menipis → mode hemat (`eco`). Status *severe* (3) → analisis diperlambat, paling cepat tiap 1,5 detik. Status *critical* (4) ke atas → analisis dijeda sampai HP dingin. Status 3 tidak lagi menjeda karena Infinix X6833B sudah menyatakan status 3 saat CPU baru 55 °C (kulit ±47 °C), ±2 menit setelah Scan AR dibuka, sehingga analisis hampir selalu terjeda. | `unity_scan_page.dart`, `ArBridge.kt` (`deviceState`) |
 | Unity dijeda saat Tanya AgroLens dibuka di atas Scan AR, dan saat halaman ditutup. | `unity_scan_page.dart` |
 
 ## Penyematan ke aplikasi Flutter
@@ -94,10 +117,10 @@ Kotak YOLO baru dianggap objek padi bila sel berwarna tanaman (hijau sampai kuni
 Paket yang dipakai adalah [`flutter_embed_unity`](https://pub.dev/packages/flutter_embed_unity) 2.0.0 beserta `flutter_embed_unity_2022_3_android` (implementasi Android untuk Unity 2022.3). `flutter_unity_widget` tidak dipakai karena versi stabil terakhirnya (2022.2.1, Januari 2024) belum mendukung Android Gradle Plugin 8 ke atas.
 
 **Alur di aplikasi**
-1. Tombol **Deteksi** (halaman Scan) memanggil `ArChannel.hasUnity()`. Bila tampilan Unity ikut di APK, yang dibuka [`UnityScanPage`](../lib/features/ar/unity_scan_page.dart); bila tidak, Scan AR native ([`SCAN_AR.md`](SCAN_AR.md)).
+1. Tombol **Deteksi** (halaman Scan) memanggil `ArChannel.hasUnity()`. Bila tampilan Unity ikut di APK, yang dibuka [`UnityScanPage`](../lib/features/ar/unity_scan_page.dart); bila tidak, halaman Scan menampilkan pesan bahwa tampilan Scan AR belum ikut di aplikasi.
 2. `UnityScanPage` memeriksa ARCore dan izin kamera, lalu menampilkan `EmbedUnity`.
-3. Pesan `frame` dari Unity didekode (JPEG → RGB) dan dianalisis `ScanSession` (YOLO26n + MobileNetV3 + Plant Health Model, CPU paling banyak 2 thread), lalu dibalas `frame_result`.
-4. Saat hasil stabil ±1,5 detik: diagnosis PHM v5 (`scanResultOf`, `describeHealth`, `phmCheckJson`), simpan ke Riwayat dengan tanda Scan AR, lalu kirim `validated` ke Unity untuk ditempel sebagai label.
+3. Pesan `frame` dari Unity didekode (JPEG → RGB) dan dianalisis `ScanSession` (YOLO26n + MobileNetV3 + Plant Health Model, CPU 1 thread), lalu dibalas `frame_result`.
+4. Saat hasil stabil ±1,5 detik: diagnosis PHM v5 (hasil tanpa kotak YOLO, yaitu "tampak sehat" K4 dan "dugaan" dari klasifikasi seluruh gambar K5, ditempel di tengah layar) (`scanResultOf`, `describeHealth`, `phmCheckJson`), simpan ke Riwayat dengan tanda Scan AR, HP bergetar singkat, lalu kirim `validated` (termasuk `term` dan `risk` PHM v5) ke Unity untuk ditempel sebagai label dan ditampilkan di kartu hasil.
 5. Bacaan sensor baru dikirim sebagai `sensor`. Tombol **Tanya AgroLens** di Unity membuka Ask AgroLens, dan tombol kembali menutup halaman (Unity dijeda dulu agar kamera ARCore dilepas).
 
 Format pesan di sisi Flutter ada di [`lib/features/ar/unity_protocol.dart`](../lib/features/ar/unity_protocol.dart) dan diuji di `test/unity_protocol_test.dart`.
@@ -120,7 +143,7 @@ Atau lewat baris perintah (Unity Editor harus ditutup). Ada dua langkah karena p
 & "C:\Program Files\Unity\Hub\Editor\2022.3.62f3-x86_64\Editor\Unity.exe" -batchmode -buildTarget Android -projectPath "unity\Agrolens_AR_PTC" -executeMethod AgroLens.AR.EditorTools.AgroExport.PatchFromCommandLine -exportPath "$PWD\android\unityLibrary" -quit
 ```
 
-Tanpa folder ini aplikasi tetap bisa dibuild; tombol AR otomatis memakai Scan AR native.
+Tanpa folder ini aplikasi tetap bisa dibuild; tombol **Deteksi** hanya menampilkan pesan bahwa tampilan Scan AR belum ikut.
 
 Build pertama setelah ekspor lama karena Gradle mengompilasi kode C++ IL2CPP Unity (di laptop 4 core sekitar 45 menit per arsitektur; build berikutnya memakai cache). Untuk uji di HP 64-bit cukup satu arsitektur:
 
@@ -134,7 +157,7 @@ Tanpa `--target-platform`, armeabi-v7a dan arm64-v8a sama-sama dikompilasi.
 - Pengaturan Player disamakan dengan aplikasi: minSdk 26, IL2CPP, ARMv7 + ARM64, OpenGL ES 3, dan ARCore *Optional* (manifest `com.google.ar.core = optional`, sama dengan aplikasi).
 - `unityLibrary/build.gradle` ditulis ulang untuk Android Gradle Plugin 9 dan Gradle 9 yang dipakai aplikasi. Ekspor asli Unity 2022.3 memakai `exec`, `lintOptions`, `aaptOptions`, dan `packagingOptions` yang sudah tidak tersedia.
 - IL2CPP dikompilasi dengan NDK bawaan Unity (r23b), karena NDK aplikasi Flutter lebih baru.
-- `arcore_client.aar` (ARCore 1.42) tidak dipakai. Aplikasi sudah memakai `com.google.ar:core:1.45.0` untuk Scan AR native, sehingga kelas ARCore tidak dobel.
+- `arcore_client.aar` (ARCore 1.42) tidak dipakai. Aplikasi sudah memakai `com.google.ar:core:1.45.0` (cek ARCore di `ArBridge.kt`), sehingga kelas ARCore tidak dobel.
 - Package manifest `unityandroidpermissions.aar` diganti dari `com.google.ar.core` menjadi `com.unity3d.plugin.permissions`, karena namespace yang sama dengan library ARCore membuat penggabungan manifest gagal.
 - Unity tidak memaksa layar penuh.
 

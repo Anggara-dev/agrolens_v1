@@ -25,8 +25,8 @@ Widget? scanImageOf(ScanRecord r) {
 String adviceFor(ScanRecord r) =>
     r.advice ??
     (switch (r.status) {
-      'gangguan' => tr('Terindikasi gangguan. Periksa batang dan daun, lakukan pengendalian hama terpadu, dan scan ulang dalam 2–3 hari.',
-          'Problem indicated. Check stems and leaves, apply integrated pest management, and rescan in 2–3 days.'),
+      'gangguan' => tr('Terindikasi penyakit. Periksa daun dan batang, ikuti saran pengendalian dari penyuluh, dan scan ulang dalam 2–3 hari.',
+          'Disease indicated. Check leaves and stems, follow the control advice from your extension officer, and rescan in 2–3 days.'),
       'pantau' => tr('Ada tanda ringan. Pantau kondisi dan scan ulang besok.', 'Mild signs. Monitor the condition and rescan tomorrow.'),
       _ => tr('Kondisi baik. Lanjutkan perlakuan dan periksa ulang besok.', 'Good condition. Continue the current care and check again tomorrow.'),
     });

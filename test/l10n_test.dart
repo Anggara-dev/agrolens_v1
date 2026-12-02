@@ -3,7 +3,12 @@
 import 'package:agrolens_v1/features/ar/unity_protocol.dart';
 import 'package:agrolens_v1/l10n.dart';
 import 'package:agrolens_v1/ml/crop_context.dart';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:agrolens_v1/ml/detection.dart';
+import 'package:agrolens_v1/ml/golden_compare.dart';
 import 'package:agrolens_v1/ml/plant_health_model.dart';
 import 'package:agrolens_v1/ml/sensor_reading.dart';
 import 'package:agrolens_v1/screens/account.dart';
@@ -172,5 +177,31 @@ void main() {
     await tester.pump();
     expect(find.text(kLangEn), findsWidgets);
     expect(find.textContaining('Bahasa'), findsNothing);
+    await tester.scrollUntilVisible(find.text('AI Model Benchmark'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('AI Model Test'), findsOneWidget); // menu Model AI (Uji Model & Benchmark)
+    expect(find.text('AI Model Benchmark'), findsOneWidget);
+  });
+
+  test('pesan Uji Model AI mengikuti bahasa', () {
+    final golden = jsonDecode(File('assets/golden/golden.json').readAsStringSync()) as Map<String, dynamic>;
+    final s = (golden['samples'] as List).first as Map<String, dynamic>;
+    GoldenCheck check() => compareGolden(
+          name: s['name'] as String,
+          expected: s,
+          yoloChecksum: (s['yolo_checksum'] as Map).cast<String, Object>(),
+          cnnChecksum: (s['cnn_checksum'] as Map).cast<String, Object>(),
+          detections: [
+            for (final d in (s['yolo_dets'] as List).cast<Map<String, dynamic>>())
+              Detection(d['label'] as String, (d['conf'] as num).toDouble(), (d['box'] as List)[0] as double,
+                  (d['box'] as List)[1] as double, (d['box'] as List)[2] as double, ((d['box'] as List)[3] as num).toDouble()),
+          ],
+          cnnProbs: Float32List.fromList([for (final v in s['cnn_probs'] as List) (v as num).toDouble()]),
+        );
+    final id = check(), en = inLang(AppLang.en, check);
+    expect(id.pass, isTrue);
+    expect(en.pass, isTrue);
+    expect(id.messages.first, contains('identik dengan Colab'));
+    expect(en.messages.join(' '), allOf(contains('identical to Colab'), contains('detections match'), contains('class same')));
+    expect(en.messages.join(' '), isNot(anyOf(contains('identik'), contains('deteksi cocok'), contains('kelas'))));
   });
 }

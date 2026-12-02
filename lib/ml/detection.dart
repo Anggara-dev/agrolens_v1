@@ -1,5 +1,6 @@
 // Parsing output model. Dart murni. Kembaran parse_yolo() di agrolens_reference.py.
 import 'dart:typed_data';
+import 'dart:ui' show Offset, Rect;
 
 /// Satu deteksi YOLO. Koordinat ternormalisasi 0..1 terhadap frame (sudah diputar ke portrait).
 class Detection {
@@ -18,6 +19,17 @@ class Detection {
 }
 
 double _clamp01(double v) => v < 0.0 ? 0.0 : (v > 1.0 ? 1.0 : v);
+
+/// Deteksi yang pusatnya berada di [view] (bagian frame 0..1 yang tampak di layar); null = semua.
+/// Scan AR: latar kamera memenuhi layar dan memotong sisi kiri-kanan gambar, jadi objek di bagian itu
+/// tidak terlihat pengguna dan labelnya akan jatuh di luar layar.
+List<Detection> detectionsInView(List<Detection> dets, Rect? view) {
+  if (view == null) return dets;
+  return [
+    for (final d in dets)
+      if (view.contains(Offset((d.x1 + d.x2) / 2, (d.y1 + d.y2) / 2))) d
+  ];
+}
 
 /// Output YOLO26 end-to-end (NMS-free): [1, N, 6] = x1, y1, x2, y2, conf, class_id.
 /// Koordinat dalam piksel input (ekspor 'litert', v1) atau sudah 0..1 ([normalized], ekspor 'tflite', v2).

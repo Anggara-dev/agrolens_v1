@@ -39,6 +39,6 @@ flutter:
     - assets/images/
     - assets/models/model_info.json
     - assets/models/yolo/agrolens_yolo26n_v3.tflite  # hanya model yang dipakai model_info.json (v1, v2 & w8a32 tidak ikut APK)
-    - assets/models/cnn/
+    - assets/models/cnn/agrolens_cnn_v31.tflite  # hanya CNN yang dipakai model_info.json (v1 tidak ikut APK)
     - assets/golden/
     - assets/nlp/

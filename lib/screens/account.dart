@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../l10n.dart';
 import '../data.dart' show activeModelVersion;
+import '../features/scan_live/model_self_test_page.dart';
+import '../features/scan_live/runtime_benchmark_page.dart';
 import '../state.dart';
 import 'auth.dart';
 import 'common.dart';
@@ -124,6 +126,15 @@ class AccountPage extends StatelessWidget {
           row(context, Icons.straighten, tr('Satuan', 'Units'), tr('Pilih satuan pengukuran', 'Choose measurement units'),
               () => _pick(context, tr('Satuan', 'Units'), [metric, imperial], app.metric ? metric : imperial, (v) => app.update(() => app.metric = v == metric)),
               badge: app.metric ? metric : imperial),
+        ]),
+        // Pembuktian model AI di HP (NFR-17): hasil model YOLO + CNN dibandingkan dengan Colab.
+        group(tr('Model AI', 'AI Model'), [
+          row(context, Icons.fact_check_outlined, tr('Uji Model AI', 'AI Model Test'),
+              tr('Cocokkan hasil model di HP dengan hasil Colab (10 sampel)', 'Match the model results on this phone with Colab (10 samples)'),
+              () => go(context, const ModelSelfTestPage())),
+          row(context, Icons.speed, tr('Benchmark Model AI', 'AI Model Benchmark'),
+              tr('Ukur kecepatan model di HP ini (±2–4 menit)', 'Measure model speed on this phone (±2–4 minutes)'),
+              () => go(context, const RuntimeBenchmarkPage())),
         ]),
         group(tr('Bantuan', 'Help'), [
           row(context, Icons.help_outline, tr('Pusat Bantuan', 'Help Center'), tr('FAQ, panduan, dan kontak dukungan', 'FAQ, guides, and support contacts'), () => go(context, const HelpPage())),

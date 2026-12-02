@@ -24,13 +24,14 @@ namespace AgroLens.AR.EditorTools
             Capture(Path.Combine(dir, "scan_ar_2_label.png"), Mode.Labels);
             Capture(Path.Combine(dir, "scan_ar_3_detail.png"), Mode.Detail);
             Capture(Path.Combine(dir, "scan_ar_4_kemungkinan_lain.png"), Mode.DetailOthers);
+            Capture(Path.Combine(dir, "scan_ar_5_panduan.png"), Mode.Coach);
             Debug.Log("[AgroLens] pratinjau disimpan di " + dir);
             if (!Application.isBatchMode && !string.IsNullOrEmpty(reopen)) EditorSceneManager.OpenScene(reopen);
         }
 
         public static void CaptureFromCommandLine() => CaptureAll();
 
-        enum Mode { Scanning, Labels, Detail, DetailOthers }
+        enum Mode { Scanning, Labels, Detail, DetailOthers, Coach }
 
         static void Capture(string path, Mode mode)
         {
@@ -58,14 +59,36 @@ namespace AgroLens.AR.EditorTools
             var results = DemoData.Results();
             Canvas.ForceUpdateCanvases();
 
-            if (mode == Mode.Scanning)
+            if (mode == Mode.Coach)
+            {
+                hud.ForceState(0.1f, "detect", "Mendeteksi tanaman…");
+                var coach = root.AddComponent<CoachMarks>();
+                coach.Build((RectTransform)hud.Canvas.transform);
+                coach.ShowImmediate();
+            }
+            else if (mode == Mode.Scanning)
             {
                 var box = DemoData.BoxAround(results[0], 0);
                 float sx = W, sy = H; // koordinat layar pratinjau (y dari bawah)
                 var rect = Rect.MinMaxRect(box.x1 * sx, sy - box.y2 * sy, box.x2 * sx, sy - box.y1 * sy);
+                ScanHud.SafeAreaOverride = new Rect(0, 0, W, H);
                 hud.SetFrame(new FrameResultMsg { progress = 0.72f, stage = "validate" }, new[] { (rect, box) });
                 hud.ForceState(0.72f, "validate", "Memastikan hasil stabil…");
                 hud.SetLabelCount(0);
+                // titik fitur ARCore contoh: berkumpul di daun dalam kotak, sebagian kecil di luar
+                var scale = hud.Canvas.scaleFactor <= 0 ? 1f : hud.Canvas.scaleFactor;
+                var rnd = new System.Random(7);
+                var sp = hud.Sparkles;
+                sp.Begin();
+                for (var i = 0; i < 70; i++)
+                {
+                    var inBox = i < 55;
+                    var x = inBox ? Mathf.Lerp(rect.xMin, rect.xMax, (float)rnd.NextDouble()) : (float)rnd.NextDouble() * W;
+                    var y = inBox ? Mathf.Lerp(rect.yMin, rect.yMax, (float)rnd.NextDouble()) : (float)(0.3 + rnd.NextDouble() * 0.4) * H;
+                    sp.Add(new Vector2(x / scale, y / scale), 9f + (float)rnd.NextDouble() * 9f, 0.35f + (float)rnd.NextDouble() * 0.65f);
+                }
+                sp.End();
+                hud.SetSparklesVisible(true);
             }
             else
             {
@@ -76,6 +99,7 @@ namespace AgroLens.AR.EditorTools
                 hud.SetLabelCount(2);
                 hud.ForceState(1f, "placed", "Hawar Daun Bakteri · Didukung sensor");
                 hud.ForceToast("Label ditempel (permukaan, ±0,62 m) · tersimpan ke Riwayat");
+                hud.ShowResult(results[0], immediate: true);
                 for (var i = 0; i < 3; i++)
                 {
                     Canvas.ForceUpdateCanvases();
