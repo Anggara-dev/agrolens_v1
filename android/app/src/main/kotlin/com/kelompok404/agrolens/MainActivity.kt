@@ -4,14 +4,16 @@ import com.kelompok404.agrolens.ar.ArBridge
 import com.kelompok404.agrolens.ar.ArViewFactory
 import com.learntoflutter.flutter_embed_unity_android.unity.FakeUnityPlayerActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugins.GeneratedPluginRegistrant
 
 // FakeUnityPlayerActivity (flutter_embed_unity) = FlutterActivity + field mUnityPlayer yang dicari Unity saat
 // memakai XR/ARCore. Dibutuhkan tampilan Scan AR Unity (lib/features/ar/unity_scan_page.dart).
 class MainActivity : FakeUnityPlayerActivity() {
     private var ar: ArBridge? = null
 
-    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        GeneratedPluginRegistrant.registerWith(flutterEngine)   // ← tambahkan baris ini
         // Scan AR (ARCore): tampilan kamera AR + channel ke Dart (lib/features/ar).
         val bridge = ArBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         ar = bridge

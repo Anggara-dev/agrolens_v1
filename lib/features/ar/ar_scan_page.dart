@@ -36,7 +36,8 @@ class _ArLabel {
   final double score;
   final Color color;
   final String method; // cara Anchor dipasang: depth | plane | point | instant
-  const _ArLabel(this.title, this.status, this.score, this.color, this.method);
+  final PlantHealthResult? diag; // diagnosis PHM milik label ini (dibuka lewat "Tekan untuk detailnya")
+  const _ArLabel(this.title, this.status, this.score, this.color, this.method, {this.diag});
 }
 
 class ArScanPage extends StatefulWidget {
@@ -55,9 +56,12 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
   final ScanSession _ml = ScanSession(
       sensors: const AppSensorSource(), crops: const AppCropSource(), delegateOverride: 'cpu', threadsOverride: 4, cnnEveryOverride: 3);
 
-  /// Diagnosis PHM v5 terakhir yang TERVALIDASI (ditampilkan di kolom Hasil Diagnosis; tidak berkedip per frame).
+  /// Diagnosis PHM terakhir yang TERVALIDASI (dipakai Info teknis). Detail diagnosis TIDAK dibuka otomatis:
+  /// pengguna mengetuk label AR -> tombol "Tekan untuk detailnya" -> panel detail.
   PlantHealthResult? _diag;
-  bool _diagOpen = true; // kartu diagnosis diperluas
+  String? _selectedId; // label AR yang sedang dipilih (null = tidak ada)
+  bool _detailOpen = false; // panel detail diagnosis terbuka
+  PlantHealthResult? _detailDiag; // diagnosis yang sedang ditampilkan di panel detail
   bool _techOpen = false; // info teknis ditampilkan
   StreamSubscription<Map<Object?, Object?>>? _sub;
   _Phase _phase = _Phase.checking;
@@ -368,16 +372,13 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
   /// Hasil stabil ±1,5 detik -> tempel label ke tanaman (Anchor). Bila sudah ada label di dekat titik itu,
   /// labelnya diperbarui tanpa memasang Anchor baru.
   Future<void> _onValidated(PlantHealthResult h, ValidationEvent ev, List<Detection> dets, FrameInput frame) async {
-    // PHM v5: "tampak sehat" (K4) sah tanpa kotak YOLO; label ditempel di tengah layar.
-    if (_placing || !mounted || (dets.isEmpty && h.status != 'sehat')) {
+    // Hasil tanpa kotak YOLO (K4 tampak sehat, K5 dugaan dari CNN) tetap sah; label ditempel di tengah layar.
+    if (_placing || !mounted) {
       _ml.resetValidation();
       return;
     }
     _placing = true;
-    setState(() {
-      _diag = h;
-      _diagOpen = true;
-    });
+    setState(() => _diag = h);
     try {
       final objs = dets.where((d) => !isSceneBox(d)).toList()..sort((a, b) => b.conf.compareTo(a.conf));
       final u = objs.isEmpty ? 0.5 : (objs.first.x1 + objs.first.x2) / 2;
@@ -392,6 +393,7 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
         h.score,
         kWarnaKelas[h.label] ?? Colors.white,
         '',
+        diag: h,
       );
 
       // Label yang sudah ada di dekat titik target (di layar)?
@@ -409,7 +411,7 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
       if (near != null) {
         final old = _labels[near]!;
         setState(() {
-          _labels[near!] = _ArLabel(label.title, label.status, label.score, label.color, old.method);
+          _labels[near!] = _ArLabel(label.title, label.status, label.score, label.color, old.method, diag: h);
           _placeInfo = tr('Label diperbarui', 'Label updated');
         });
         await _saveToHistory(near, h, ev, dets, frame);
@@ -425,10 +427,10 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
         if (r.ok && m != null) {
           // Titik 3D sama dengan label yang sudah ada (tanaman yang sama): perbarui label itu saja.
           final old = _labels[m];
-          _labels[m] = _ArLabel(label.title, label.status, label.score, label.color, old?.method ?? r.method ?? '');
+          _labels[m] = _ArLabel(label.title, label.status, label.score, label.color, old?.method ?? r.method ?? '', diag: h);
           _placeInfo = tr('Label diperbarui', 'Label updated');
         } else if (r.ok) {
-          _labels[id] = _ArLabel(label.title, label.status, label.score, label.color, r.method ?? '');
+          _labels[id] = _ArLabel(label.title, label.status, label.score, label.color, r.method ?? '', diag: h);
           if (_labels.length > 6) _labels.remove(_labels.keys.first);
           _placeInfo = tr('Label ditempel (${_methodText(r.method)}, ±${decStr(r.distance ?? 0, 2)} m)', 'Label placed (${_methodText(r.method)}, ±${decStr(r.distance ?? 0, 2)} m)');
         } else {
@@ -489,6 +491,9 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
       _saved.clear();
       _labels.clear();
       _placeInfo = null;
+      _selectedId = null;
+      _detailOpen = false;
+      _detailDiag = null;
     });
   }
 
@@ -550,7 +555,12 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
                 // Titik Anchor = pusat cincin di dasar label (setengah tinggi cincin di bawah dasar widget).
                 child: Transform.translate(
                   offset: const Offset(0, _AnchorLabel.ringH / 2),
-                  child: _AnchorLabel(_labels[a.id]!, a, scale: _scaleFor(a), glass: _glass, compact: compact),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _selectLabel(a.id),
+                    child: _AnchorLabel(_labels[a.id]!, a,
+                        scale: _scaleFor(a), glass: _glass, compact: compact, selected: a.id == _selectedId),
+                  ),
                 ),
               ),
             ),
@@ -558,6 +568,38 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
       );
     },
   );
+
+  /// Ketuk label: pilih (ketuk lagi = batal pilih). Panel detail belum dibuka.
+  void _selectLabel(String id) {
+    if (_labels[id]?.diag == null) return;
+    setState(() => _selectedId = _selectedId == id ? null : id);
+  }
+
+  /// Tombol "Tekan untuk detailnya": buka panel detail untuk label terpilih.
+  void _openDetail() {
+    final d = _labels[_selectedId]?.diag;
+    if (d == null) return;
+    setState(() {
+      _detailDiag = d;
+      _detailOpen = true;
+    });
+  }
+
+  /// Tutup panel detail; label tetap di tempatnya dan dapat diketuk lagi.
+  void _closeDetail() => setState(() {
+        _detailOpen = false;
+        _detailDiag = null;
+        _selectedId = null;
+      });
+
+  /// Label terpilih masih ada dan terlihat (tracking valid). Bila tidak, pilihan dianggap batal.
+  bool get _selectionVisible {
+    final id = _selectedId;
+    if (id == null || !_labels.containsKey(id)) return false;
+    final af = _anchors.value;
+    if (af == null) return false;
+    return af.items.any((a) => a.id == id && a.onScreen);
+  }
 
   static double _scaleFor(ArAnchorPos a) => (0.7 / math.max(a.distance, 0.1)).clamp(0.7, 1.15);
 
@@ -653,9 +695,14 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
     } else if (h.term == 'belum dapat dipastikan') {
       det = tr('Mendekatkan… kondisi belum dapat dipastikan', 'Moving closer… condition not yet conclusive');
     } else {
-      det = '${tr('Membaca', 'Reading')}: ${healthTitle(h)} ${(h.score * 100).round()}%';
+      final src = h.caseId == 'K5'
+          ? tr(' · tanpa kotak (hanya klasifikasi CNN)', ' · no box (CNN classification only)')
+          : '';
+      det = '${tr('Membaca', 'Reading')}: ${healthTitle(h)} ${(h.score * 100).round()}%$src';
     }
+    if (_detailOpen && _detailDiag != null) return _detailPanel(_detailDiag!);
     final maxH = MediaQuery.of(context).size.height * 0.55;
+    final selected = _selectionVisible ? _labels[_selectedId] : null;
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
       constraints: BoxConstraints(maxHeight: maxH),
@@ -690,11 +737,12 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
             Text(_placeInfo ?? 'Tahan HP ±1,5 detik pada tanaman sampai label menempel.', style: const TextStyle(fontSize: 12.5, color: Colors.black87)),
             if (_error != null) Text('ARCore: $_error', style: const TextStyle(fontSize: 12, color: Colors.red)),
             const SizedBox(height: 8),
-            // ---------------- kolom Hasil Diagnosis (PHM v5)
-            if (_diag != null)
-              PhmDiagnosisCard(_diag!, open: _diagOpen, onToggle: () => setState(() => _diagOpen = !_diagOpen))
-            else
-              const PhmDiagnosisPlaceholder(),
+            // ---------------- label terpilih -> tombol detail; selain itu hanya petunjuk singkat
+            if (selected != null)
+              _selectedBar(selected)
+            else if (_labels.isNotEmpty)
+              Text(tr('Ketuk label AR pada tanaman untuk melihat detail diagnosis.', 'Tap an AR label on the plant to see the diagnosis details.'),
+                  style: const TextStyle(fontSize: 12.5, color: Color(0xFF2E7D32), fontWeight: FontWeight.w600)),
             if (_techOpen) ...[
               const SizedBox(height: 6),
               Text(
@@ -740,6 +788,78 @@ class _ArScanPageState extends State<ArScanPage> with WidgetsBindingObserver {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Bar label terpilih: nama ringkas + tombol "Tekan untuk detailnya".
+  Widget _selectedBar(_ArLabel l) => Container(
+        padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+        decoration: BoxDecoration(
+          color: l.color.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: l.color, width: 1.5),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(tr('Label dipilih', 'Selected label'), style: const TextStyle(fontSize: 11, color: Colors.black54)),
+                  Text('${l.title} · ${(l.score * 100).round()}%',
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton.icon(
+              onPressed: _openDetail,
+              icon: const Icon(Icons.article_outlined, size: 18),
+              label: Text(tr('Tekan untuk detailnya', 'Tap for details')),
+            ),
+            IconButton(
+              tooltip: tr('Batal pilih', 'Deselect'),
+              onPressed: () => setState(() => _selectedId = null),
+              icon: const Icon(Icons.close, size: 20),
+            ),
+          ],
+        ),
+      );
+
+  /// Panel detail diagnosis PHM ringkas (maks. ±50 % tinggi layar, kamera tetap terlihat di atasnya).
+  Widget _detailPanel(PlantHealthResult d) {
+    final maxH = MediaQuery.of(context).size.height * 0.5;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+      constraints: BoxConstraints(maxHeight: maxH),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 4, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(tr('Detail diagnosis', 'Diagnosis details'),
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                ),
+                TextButton.icon(
+                  onPressed: _closeDetail,
+                  icon: const Icon(Icons.close, size: 18),
+                  label: Text(tr('Tutup', 'Close')),
+                ),
+              ],
+            ),
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              child: PhmDiagnosisSummary(d),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -802,7 +922,8 @@ class _AnchorLabel extends StatelessWidget {
   final double scale;
   final bool glass;
   final bool compact; // true = penanda ringkas (kartu lain ada di depannya)
-  const _AnchorLabel(this.label, this.pos, {required this.scale, required this.glass, this.compact = false});
+  final bool selected; // label sedang dipilih pengguna
+  const _AnchorLabel(this.label, this.pos, {required this.scale, required this.glass, this.compact = false, this.selected = false});
 
   @override
   Widget build(BuildContext context) {
@@ -849,7 +970,7 @@ class _AnchorLabel extends StatelessWidget {
       decoration: BoxDecoration(
         color: glass ? Colors.white.withValues(alpha: 0.25) : Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: glass ? Colors.white.withValues(alpha: 0.85) : label.color, width: 1.5),
+        border: Border.all(color: selected ? label.color : (glass ? Colors.white.withValues(alpha: 0.85) : label.color), width: selected ? 3 : 1.5),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 8, offset: const Offset(0, 3))],
       ),
       child: Row(
@@ -934,7 +1055,9 @@ class _AnchorLabel extends StatelessWidget {
           end: Alignment.bottomRight,
           colors: glass ? [Colors.white.withValues(alpha: 0.30), Colors.white.withValues(alpha: 0.10)] : [Colors.white, const Color(0xFFF1F5EE)],
         ),
-        border: Border.all(color: glass ? Colors.white.withValues(alpha: 0.85) : Colors.white, width: glass ? 1.6 : 1.2),
+        border: selected
+            ? Border.all(color: label.color, width: 3)
+            : Border.all(color: glass ? Colors.white.withValues(alpha: 0.85) : Colors.white, width: glass ? 1.6 : 1.2),
       ),
       child: Row(
         children: [

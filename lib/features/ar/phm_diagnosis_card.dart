@@ -259,3 +259,95 @@ class _EnvRow extends StatelessWidget {
     );
   }
 }
+
+/// Detail diagnosis RINGKAS untuk Scan AR (dibuka lewat "Tekan untuk detailnya"). Hanya lima bagian:
+/// hasil diagnosis, ringkasan, gejala visual (SC), tingkat risiko, dan rekomendasi. Semua isi diambil dari
+/// hasil PHM yang sudah ada; tidak ada teks diagnosis atau data sensor baru.
+class PhmDiagnosisSummary extends StatelessWidget {
+  final PlantHealthResult r;
+  final int maxActions;
+  const PhmDiagnosisSummary(this.r, {super.key, this.maxActions = 3});
+
+  static Widget _label(String t) => Padding(
+        padding: const EdgeInsets.only(top: 10, bottom: 3),
+        child: Text(t, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Colors.black54, letterSpacing: 0.4)),
+      );
+
+  /// Dua kalimat pertama ringkasan PHM (temuan visual + kaitan lingkungan).
+  static String _short(String text, {int sentences = 2}) {
+    final parts = text.split(RegExp(r'(?<=[.!?])\s+'));
+    return parts.take(sentences).join(' ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tc = termColor(r.term);
+    final rc = riskColor(r.risk);
+    final kb = r.visual.knowledge;
+    final hasDisease = r.label != null && r.label != 'Healthy' && r.term != 'belum dapat dipastikan';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // 1. hasil diagnosis
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(healthTitle(r), style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: tc)),
+                  Text(phmStatusName(r), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: tc)),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(color: rc.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+              child: Text(tr('Risiko ${kNamaRisiko[r.risk]!.toLowerCase()}', '${kNamaRisiko[r.risk]} risk'),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: rc)),
+            ),
+          ],
+        ),
+        // 2. ringkasan
+        _label(tr('RINGKASAN', 'SUMMARY')),
+        Text(_short(healthNarrative(r)), style: const TextStyle(fontSize: 13, height: 1.35, color: _kDark)),
+        // 3. gejala visual
+        _label(tr('GEJALA VISUAL (KAMERA)', 'VISUAL SYMPTOMS (CAMERA)')),
+        Text(r.visual.description, style: const TextStyle(fontSize: 12.5, color: _kDark)),
+        if (hasDisease && kb != null && kb.signs.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 3),
+            child: Text(tr('Pastikan di lahan: ${kb.signs.first}', 'Confirm in the field: ${kb.signs.first}'),
+                style: const TextStyle(fontSize: 12, color: Colors.black54)),
+          ),
+        // 4. tingkat risiko
+        _label(tr('TINGKAT RISIKO', 'RISK LEVEL')),
+        Text(
+            r.risk == 'tidak_dapat_dinilai'
+                ? tr('Belum dapat dinilai: ${r.riskReasons.join(', ')}.', 'Cannot be assessed yet: ${r.riskReasons.join(', ')}.')
+                : '${kNamaRisiko[r.risk]}: ${r.riskReasons.join(', ')}.',
+            style: TextStyle(fontSize: 12.5, color: rc, fontWeight: FontWeight.w600)),
+        // 5. rekomendasi
+        if (r.actions.isNotEmpty) ...[
+          _label(tr('REKOMENDASI', 'RECOMMENDATIONS')),
+          for (final a in r.actions.take(maxActions))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 3),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(actionIcon(a.category), size: 16, color: const Color(0xFF2E7D32)),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(a.text, style: const TextStyle(fontSize: 12.5, color: _kDark))),
+                ],
+              ),
+            ),
+        ],
+        const SizedBox(height: 6),
+        Text(kDisclaimer, style: const TextStyle(fontSize: 10.5, fontStyle: FontStyle.italic, color: Colors.black45)),
+      ],
+    );
+  }
+}
