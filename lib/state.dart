@@ -49,7 +49,7 @@ class ScanRecord {
   final String? phase; // fase pertumbuhan saat pemeriksaan
   final int? hst;
   final String? variety;
-  final String? sensorFreshness; // terkini | terlambat | usang | tidak_tersedia
+  final String? sensorFreshness; // terkini | terlambat | usang | tidak_valid | tidak_tersedia
   final Map<String, String>? sensorQuality; // temp/hum/ph/soil -> ok | tidak_tersedia | di_luar_rentang | macet
   bool get fromAr => source == 'ar';
   const ScanRecord({

@@ -11,6 +11,7 @@ import '../../l10n.dart';
 import '../../data.dart' show activeModelVersion, kPhmVersion;
 import '../../ml/crop_context.dart';
 import '../../ml/detection.dart';
+import '../../ml/frame_quality.dart';
 import '../../ml/model_info.dart';
 import '../../ml/plant_health_model.dart';
 import '../../ml/rice_gate.dart';
@@ -76,7 +77,7 @@ class ScanSession extends ChangeNotifier {
   int _frameNo = 0;
   Map<String, double>? _lastCnn; // dipakai ulang pada frame saat CNN dilewati
   int _lastCnnMs = 0;
-
+  int _inferenceMs = 0; // lama analisis frame terakhir
 
   bool get ready => _worker != null;
   bool get busy => _busy;
@@ -138,9 +139,12 @@ class ScanSession extends ChangeNotifier {
     _busy = true;
     try {
       final every = cnnEveryOverride ?? info?.runtime.cnnEvery ?? 1;
-      final runCnn = _lastCnn == null || _frameNo % every == 0;
+      final t0 = DateTime.now().millisecondsSinceEpoch;
+      final runCnn = cnnDue(
+          cnnAgeMs: _lastCnn == null ? null : t0 - _lastCnnMs, frameNo: _frameNo, every: every, inferenceMs: _inferenceMs);
       _frameNo++;
       final out = await w.process(frame, runCnn: runCnn);
+      _inferenceMs = DateTime.now().millisecondsSinceEpoch - t0;
       if (!_disposed) _consume(out, frame);
     } catch (e) {
       if (!_disposed) {
@@ -168,8 +172,8 @@ class ScanSession extends ChangeNotifier {
       _lastCnn = cnnProbsToYoloNames(raw, i.cnn.labels, i.cnn.toYolo);
       _lastCnnMs = now.millisecondsSinceEpoch;
     }
-    // hasil CNN lama hanya dipakai bila masih segar (< 2 detik)
-    cnnProbs = (now.millisecondsSinceEpoch - _lastCnnMs) < 2000 ? _lastCnn : null;
+    // hasil CNN lama hanya dipakai bila masih segar
+    cnnProbs = (now.millisecondsSinceEpoch - _lastCnnMs) < kCnnFreshMs ? _lastCnn : null;
     final h = evaluatePlantHealth(detections, cnnProbs, sensors.latest(), now,
         cfg: config, crop: crops.current(now), plantCoverage: plantCoverage);
     health = h;

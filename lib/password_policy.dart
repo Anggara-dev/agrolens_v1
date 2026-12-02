@@ -1,5 +1,5 @@
 // Syarat kata sandi AgroLens (SRS FR-07), dipakai di registrasi dan pembuatan kata sandi baru.
-// Aturan yang sama ada di server: functions/reset_logic.js (passwordPolicyError).
+// Aturan yang sama ada di server: firmware/functions/reset_logic.js (passwordPolicyError).
 
 import 'l10n.dart';
 

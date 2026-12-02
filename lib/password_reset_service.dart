@@ -1,5 +1,5 @@
 // Klien pemulihan kata sandi dengan kode verifikasi 6 digit (SRS FR-05, FR-06, FR-07, FR-08, NFR-11).
-// Server: functions/index.js (Cloud Functions `passwordReset`). Kode dibuat, di-hash, dikirim lewat
+// Server: firmware/functions/index.js (Cloud Functions `passwordReset`). Kode dibuat, di-hash, dikirim lewat
 // email, dan diperiksa di server; aplikasi hanya meneruskan email, kode, dan kata sandi baru.
 import 'dart:async';
 import 'dart:convert';
@@ -9,7 +9,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'l10n.dart';
 import 'reset_http_stub.dart' if (dart.library.io) 'reset_http_io.dart';
 
-/// Region Cloud Functions (sama dengan functions/index.js).
+/// Region Cloud Functions (sama dengan firmware/functions/index.js).
 const resetFunctionRegion = 'asia-southeast2';
 
 class ResetReply {
@@ -51,7 +51,7 @@ class ResetReply {
 
 String get _unavailable => tr('Layanan kode verifikasi belum tersedia.', 'The verification code service is not available yet.');
 
-/// Pesan English untuk kode error fungsi passwordReset (functions/reset_logic.js MESSAGES).
+/// Pesan English untuk kode error fungsi passwordReset (firmware/functions/reset_logic.js MESSAGES).
 String? _enMessage(bool ok, String? error) {
   if (ok) return null; // pesan sukses ditulis oleh layar (kode dikirim / terverifikasi / sandi diubah)
   return switch (error) {

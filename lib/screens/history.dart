@@ -129,11 +129,13 @@ class RecordCard extends StatelessWidget {
         _chip('pH', _sv(r, 'ph', r.ph == null ? null : decStr(r.ph!))),
         _chip(tr('Kelembapan Tanah', 'Soil Moisture'), _sv(r, 'soil', r.soil == null ? null : '${r.soil!.round()}%')),
       ]),
-      if (r.sensorFreshness == 'usang' || r.sensorFreshness == 'tidak_tersedia')
+      if (const {'usang', 'tidak_valid', 'tidak_tersedia'}.contains(r.sensorFreshness))
         Padding(
           padding: const EdgeInsets.only(top: 6),
           child: Text(
-              r.sensorFreshness == 'usang'
+              r.sensorFreshness == 'tidak_valid'
+                  ? tr('Waktu data sensor lebih maju dari waktu pemindaian; data tidak dipakai dalam diagnosis.', 'The sensor data time is ahead of the scan time; not used in the diagnosis.')
+                  : r.sensorFreshness == 'usang'
                   ? tr('Data sensor lebih dari 3 jam; tidak dipakai dalam diagnosis.', 'Sensor data is older than 3 hours; not used in the diagnosis.')
                   : tr('Diagnosis tanpa data sensor.', 'Diagnosis without sensor data.'),
               style: const TextStyle(fontSize: 11, color: Colors.black54)),

@@ -409,7 +409,7 @@ class VerifyPage extends StatefulWidget {
 }
 
 class _VerifyPageState extends State<VerifyPage> {
-  static const _localTtl = Duration(minutes: 10); // sama dengan server (functions/reset_logic.js)
+  static const _localTtl = Duration(minutes: 10); // sama dengan server (firmware/functions/reset_logic.js)
   String code = '', real = '';
   DateTime? _expires;
   late int secs;

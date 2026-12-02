@@ -115,6 +115,13 @@ void main() {
       expect(m['time'], '09.05');
     });
 
+    test('putusan tidak didukung sensor bila data sensor tidak layak digabung', () {
+      final t = DateTime(2026, 11, 25, 12);
+      final h = evaluatePlantHealth([Detection('Blast', 0.9, 0.2, 0.2, 0.4, 0.4)], {'Blast': 0.9}, null, t);
+      expect(h.relevance.combined, isFalse);
+      expect(phmCheckJson(h)['v'], 'tidak_dicek');
+    });
+
     test('validated memuat relasi sensor PHM v5 dan kemungkinan penyakit lain', () {
       final t = DateTime(2026, 11, 25, 12);
       final h = evaluatePlantHealth(
@@ -150,6 +157,7 @@ void main() {
       final c = m['check'] as Map<String, dynamic>;
       expect(['didukung', 'sebagian', 'tidak_didukung', 'tidak_dicek'], contains(c['v']));
       expect((c['c'] as List), isNotEmpty);
+      expect(c['s'], contains('Pastikan di lahan: ${h.visual.knowledge!.signs.first}'));
       for (final x in c['c'] as List) {
         expect(['mendukung', 'tidakMendukung', 'normal', 'catatan', 'tidakAda'], contains((x as Map)['k']));
       }

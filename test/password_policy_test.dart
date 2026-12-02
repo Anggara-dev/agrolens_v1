@@ -1,5 +1,5 @@
 // Syarat kata sandi (SRS FR-07) yang dipakai registrasi & kata sandi baru; sama dengan server
-// (functions/reset_logic.js -> passwordPolicyError, diuji di functions/test).
+// (firmware/functions/reset_logic.js -> passwordPolicyError, diuji di firmware/functions/test).
 import 'package:agrolens_v1/password_policy.dart';
 import 'package:flutter_test/flutter_test.dart';
 

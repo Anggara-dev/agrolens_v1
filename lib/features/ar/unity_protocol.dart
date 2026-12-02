@@ -230,8 +230,14 @@ Map<String, dynamic> phmCheckJson(PlantHealthResult h) {
     for (final l in h.links)
       if (l.relation != 'tidak_berkaitan' || l.factor != 'sensor' || h.label == 'Tungro') l,
   ];
-  final sup = links.where((l) => l.relation == 'mendukung').length;
-  final notSup = links.where((l) => l.relation == 'tidak_mendukung').length;
+  // Putusan hanya dari relasi lingkungan, dan hanya bila PHM menilai temuan kamera dan sensor layak digabung.
+  final env = [
+    if (h.relevance.combined)
+      for (final l in links)
+        if (l.factor != 'phase') l,
+  ];
+  final sup = env.where((l) => l.relation == 'mendukung').length;
+  final notSup = env.where((l) => l.relation == 'tidak_mendukung').length;
   final verdict = h.term == 'tampak sehat'
       ? 'sesuai'
       : h.term == 'belum dapat dipastikan'
@@ -246,7 +252,7 @@ Map<String, dynamic> phmCheckJson(PlantHealthResult h) {
   return {
     'v': verdict,
     'h': tr('Risiko ${riskName(h.risk)}', 'Risk: ${riskName(h.risk)}'),
-    's': healthNarrative(h),
+    's': _checkText(h),
     'c': [
       for (final l in links)
         {
@@ -276,12 +282,18 @@ Map<String, dynamic> phmCheckJson(PlantHealthResult h) {
   };
 }
 
+/// Narasi PHM, ditambah gejala yang tampak dan ciri yang perlu dipastikan di lahan (bila ada temuan penyakit).
+String _checkText(PlantHealthResult h) {
+  final signs = h.visual.knowledge?.signs ?? const <String>[];
+  if (signs.isEmpty) return healthNarrative(h);
+  return '${healthNarrative(h)}\n\n${h.visual.description} ${tr('Pastikan di lahan', 'Confirm in the field')}: ${signs.first}';
+}
+
 String _factorName(String f) => switch (f) {
       'airHumidity' => tr('Kelembapan udara', 'Air humidity'),
       'airTemp' => tr('Suhu udara', 'Air temperature'),
       'soilMoisture' => tr('Kelembapan tanah', 'Soil moisture'),
       'soilPh' => tr('pH tanah', 'Soil pH'),
-      'waterLevel' => tr('Genangan air', 'Water level'),
       'phase' => tr('Fase tanaman', 'Growth stage'),
       _ => tr('Sensor IoT', 'IoT sensors'),
     };
@@ -289,7 +301,6 @@ String _factorName(String f) => switch (f) {
 const _factorSensor = {'airHumidity': 'hum', 'airTemp': 'temp', 'soilMoisture': 'soil', 'soilPh': 'ph'};
 
 String _factorValue(PlantHealthResult h, String f) {
-  if (f == 'waterLevel') return tr('tidak diukur', 'not measured');
   if (f == 'phase') {
     final c = h.crop;
     return '${phaseName(c.phase)}${c.hst == null ? '' : tr(' · ${c.hst} HST', ' · ${c.hst} DAP')}';

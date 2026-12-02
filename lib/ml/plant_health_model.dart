@@ -1,22 +1,27 @@
-// Plant Health Model v5 (rule-based, Dart murni).
+// Plant Health Model (PHM) AgroLens — rule-based, Dart murni.
 //
-// PHM v5 MENGHUBUNGKAN hasil Smart Computing (YOLO + CNN) dengan data IoT, bukan menampilkannya terpisah:
-//   1. SC menentukan kondisi/indikasi tanaman (kasus K1–K7, aturan SC-01..SC-03).
-//   2. Data IoT diperiksa kualitas & kesegarannya, lalu dievaluasi terhadap aturan per penyakit
-//      (BL-, HD-, BC-, TG-) untuk menilai apakah lingkungan MENDUKUNG perkembangan penyakit itu.
-//   3. Skor risiko = istilah kondisi + faktor lingkungan yang mendukung + fase rentan + jumlah bercak.
-//   4. Saran tindakan dipilih per penyakit, pemicu aturan, dan fase pertumbuhan.
+// PHM tidak sekadar meneruskan nama kelas dari kamera. Setiap pindaian melewati tahapan berikut:
+//   1. Validasi SC     : kelas didukung, skor 0..1, kotak wajar, ada tanaman padi di layar.
+//   2. Kondisi visual  : kasus K1–K7 (matriks relasi bagian 3) -> indikasi / dugaan / tampak sehat /
+//                        belum dapat dipastikan. SC adalah bukti utama; skor model BUKAN peluang tanaman sakit.
+//   3. Analisis gejala : jumlah & sebaran gejala yang ditandai SC, dicocokkan dengan basis pengetahuan
+//                        penyakit (phm_knowledge.dart): ciri khas yang perlu dipastikan dan kondisi yang mirip.
+//   4. Validasi IoT    : ketersediaan, rentang wajar, sensor macet, dan waktu baca terhadap waktu pemindaian.
+//   5. Relevansi       : apakah temuan SC dan data IoT layak dianalisis bersama (phm_relevance.dart, R1–R5).
+//   6. Relasi SC–IoT   : aturan bersumber BL-/HD-/BC-/TG- menilai apakah lingkungan MENDUKUNG penyakit itu.
+//                        Data IoT tidak pernah menentukan atau mengganti nama penyakit.
+//   7. Risiko          : skor sederhana (matriks bagian 6); hanya dihitung bila ada temuan penyakit.
+//   8. Saran           : per penyakit, aturan pemicu, dan fase pertumbuhan (matriks bagian 7), dengan kode sumber.
+//   9. Keluaran        : status hasil, ringkasan, gejala, skor model, interpretasi IoT, alasan, risiko, saran,
+//                        dan keterbatasan, semuanya disusun dari data pindaian (tidak ada teks diagnosis statis).
 // Acuan: PHM_v5_kontrak_data.md dan PHM_v5_matriks_relasi.md (sumber [S1]–[S22]).
-//
-// Prinsip:
-//   - Label penyakit HANYA dari SC. Data IoT tidak pernah mengganti label.
-//   - Tidak menyimpulkan sebab-akibat: lingkungan hanya "mendukung"/"tidak mendukung" perkembangan penyakit.
-//   - Istilah "indikasi" (yakin & model sepakat) atau "dugaan" (belum pasti). Tidak pernah "positif"/"pasti".
-//   - Ketinggian air TIDAK diukur alat; faktor genangan selalu "tidak dapat dinilai".
-//   - Hasil adalah informasi pendukung, bukan pengganti pemeriksaan ahli (SRS NFR-20).
-import 'crop_context.dart';
+// Nilai bertanda (rancangan) adalah keputusan rancangan sistem yang perlu divalidasi dengan data lapangan.
+// Sensor ketinggian air tidak digunakan.
 import '../l10n.dart';
+import 'crop_context.dart';
 import 'detection.dart';
+import 'phm_knowledge.dart';
+import 'phm_relevance.dart';
 import 'sensor_reading.dart';
 
 const String kPhmName = 'PHM v5';
@@ -29,16 +34,17 @@ class PlantHealthConfig {
   final double detConfMin; // kotak YOLO minimal yang dihitung (0,25)
   final double uncertainBelow; // di bawah ini = belum dapat dipastikan (0,35)
   final double confHigh, confMid; // 0,70 / 0,50
-  final double cnnMin; // keyakinan CNN minimal untuk K4/K5 (0,60, rancangan)
-  final double cnnDiseaseMin; // keyakinan CNN minimal untuk K5 (penyakit tanpa kotak YOLO) (0,85, rancangan)
+  final double cnnMin; // skor CNN minimal untuk K4 "tampak sehat" (0,60, rancangan)
+  final double cnnDiseaseMin; // skor CNN minimal untuk K5 (penyakit tanpa kotak YOLO) (0,85, rancangan)
   final double minPlantCoverage; // porsi warna tanaman minimal untuk K4–K6 (0,15, rancangan)
-  final int lesionMid, lesionHigh;
+  final int lesionMid, lesionHigh; // 3 / 10 bercak (rancangan)
   final Duration freshMax; // <= ini: terkini (60 detik)
   final Duration lateMax; // <= ini: terlambat; lebih dari ini: usang (3 jam)
-  final double phLow, phHigh; // 5,5–7,0
+  final Duration clockSkew; // waktu sensor lebih maju dari ini = tidak wajar (5 menit, rancangan)
+  final double phLow, phHigh; // 5,5–7,0 [S16]
   final double soilDry; // tanah < ini dianggap mengering (70 %, rancangan)
   final double soilSaturated; // tanah >= ini dianggap jenuh (95 %, rancangan)
-  final double canopyArea; // dipakai refineDetections (kotak kelompok); bukan logika kanopi v4
+  final double canopyArea; // dipakai refineDetections (kotak kelompok)
   final int maxActions;
 
   // Fusi YOLO–CNN (revisi v5.1, dari uji sampel golden model v3):
@@ -64,6 +70,7 @@ class PlantHealthConfig {
     this.lesionHigh = 10,
     this.freshMax = const Duration(seconds: 60),
     this.lateMax = const Duration(hours: 3),
+    this.clockSkew = const Duration(minutes: 5),
     this.phLow = 5.5,
     this.phHigh = 7.0,
     this.soilDry = 70,
@@ -90,18 +97,66 @@ class SensorField {
 
 /// Hubungan satu faktor dengan kondisi yang terdeteksi SC.
 class PhmLink {
-  final String factor; // airHumidity | airTemp | soilMoisture | soilPh | waterLevel | phase | sensor
+  final String factor; // airHumidity | airTemp | soilMoisture | soilPh | phase | sensor
   final String relation; // mendukung | tidak_mendukung | tidak_berkaitan | tidak_dapat_dinilai | perlu_diperhatikan
   final String? ruleId; // aturan di matriks relasi
   final String message; // kalimat untuk petani
-  PhmLink(this.factor, this.relation, this.ruleId, this.message);
+  final List<String> sensors; // sensor yang dipakai aturan ini (temp/hum/ph/soil)
+  PhmLink(this.factor, this.relation, this.ruleId, this.message, [this.sensors = const []]);
   bool get supports => relation == 'mendukung';
 }
 
 class PhmAction {
   final String category; // pemeriksaan_lanjutan | air | lingkungan | pemupukan | pengendalian | pemantauan
   final String text;
-  const PhmAction(this.category, this.text);
+  final List<String> sources; // kode sumber matriks relasi, mis. ['S3']
+  const PhmAction(this.category, this.text, [this.sources = const []]);
+}
+
+/// Hasil validasi masukan SC (tahap 1).
+class ScCheck {
+  final String plant; // padi | bukan_padi | tidak_diketahui
+  final double? plantCoverage;
+  final int boxesAccepted;
+  final int boxesRejected; // kelas tidak didukung, skor tidak wajar, atau kotak tidak valid
+  final bool cnnValid;
+  final List<String> issues;
+  const ScCheck({
+    required this.plant,
+    required this.plantCoverage,
+    required this.boxesAccepted,
+    required this.boxesRejected,
+    required this.cnnValid,
+    required this.issues,
+  });
+}
+
+/// Ringkasan gejala yang ditandai SC (tahap 3).
+class VisualEvidence {
+  final int boxes; // kotak kelas terpilih (>= detConfMin)
+  final double areaPct; // perkiraan luas gabungan kotak kelas terpilih terhadap bidang gambar (0..100)
+  final String pattern; // per_bercak | per_area | tanpa_kotak
+  final String description; // kalimat ringkas untuk pengguna
+  final DiseaseKnowledge? knowledge; // ciri khas penyakit dari basis pengetahuan
+  const VisualEvidence({
+    required this.boxes,
+    required this.areaPct,
+    required this.pattern,
+    required this.description,
+    required this.knowledge,
+  });
+}
+
+/// Interpretasi satu parameter IoT untuk pengguna (tahap 4–6).
+class EnvReading {
+  final String key; // temp | hum | soil | ph
+  final double? value;
+  final String quality;
+  final bool used; // dipakai dalam analisis gabungan
+  final String reading; // nilai dan keadaannya, mis. "27,0 °C; rata-rata 24 jam 26,1 °C"
+  final String meaning; // kaitannya dengan temuan SC, atau alasan tidak dipakai
+  final String? relation; // relasi terkuat dari aturan yang memakai sensor ini
+  const EnvReading(this.key, this.value, this.quality, this.used, this.reading, this.meaning, this.relation);
 }
 
 class PlantHealthResult {
@@ -109,47 +164,66 @@ class PlantHealthResult {
   /// 'sehat' (tampak sehat) | 'tidak_pasti' (belum dapat dipastikan).
   final String status;
 
-  /// v5: 'indikasi' | 'dugaan' | 'tampak sehat' | 'belum dapat dipastikan'
+  /// 'indikasi' | 'dugaan' | 'tampak sehat' | 'belum dapat dipastikan'
   final String term;
 
   /// Kelas YOLO (Blast, Blight, Brown Spot, Healthy, Tungro) atau null bila belum dapat dipastikan.
   final String? label;
-  final double score; // keyakinan kelas terpilih (0..1)
-  final String level; // keyakinan: tinggi | sedang | rendah
+  final double score; // skor model kelas terpilih (0..1), BUKAN peluang tanaman sakit
+  final String level; // tingkat skor: tinggi | sedang | rendah
   final String caseId; // K1..K7
   final String confidenceSource; // yolo | cnn | -
   final bool modelsAgree;
   final String? cnnTop;
   final double cnnConf;
+  final double yoloTop; // skor kotak tertinggi kelas terpilih (0 bila tanpa kotak)
   final List<String> alsoDetected; // SC-03
   final int lesionCount;
   final String? lesionLevel; // sedikit | sedang | banyak (Blas / Bercak Cokelat)
   final double? plantCoverage;
+  final ScCheck scCheck;
+  final VisualEvidence visual;
 
   // ---- IoT ----
   final SensorReading? sensor;
-  final String freshness; // terkini | terlambat | usang | tidak_tersedia
+  final String freshness; // terkini | terlambat | usang | tidak_valid | tidak_tersedia
   final Map<String, SensorField> fields;
   final bool historyUsed; // ringkasan 24 jam cukup & dipakai
+  final List<EnvReading> envReadings;
 
   // ---- konteks tanaman ----
   final CropContext crop;
 
   // ---- hasil penggabungan ----
+  final PhmRelevance relevance;
   final List<PhmLink> links;
   final String risk; // rendah | sedang | tinggi | tidak_dapat_dinilai
   final int riskScore;
   final List<String> riskReasons;
+  final List<String> evidence; // alasan diagnosis (rantai bukti)
   final List<PhmAction> actions;
-  final List<String> notes; // catatan singkat (SC-01, data terlambat, dst.)
+  final List<String> notes; // catatan (SC-01, SC-03, data terlambat, dst.)
+  final List<String> limitations; // keterbatasan hasil
 
   /// Bukti per kelas yang dipakai keputusan (YOLO bila ada kotak, selain itu CNN).
   final Map<String, double> fused;
 
-  // ---- kompatibilitas v4 ----
-  final List<String> visualNotes; // menunggu_cnn | hanya_cnn | bukan_tanaman | model_bertentangan | dikuatkan_cnn
+  final List<String> visualNotes; // menunggu_cnn | hanya_cnn | bukan_tanaman | masukan_tidak_valid | model_bertentangan | dikuatkan_cnn
+
   String get scene => confidenceSource == 'yolo' ? 'closeup' : (confidenceSource == 'cnn' ? 'kanopi' : 'tidak_ada');
   String get envState => freshness == 'terlambat' ? 'kedaluwarsa' : freshness;
+  bool get envUsable => freshness == 'terkini' || freshness == 'terlambat';
+
+  /// Faktor lingkungan yang perlu diperhatikan (relasi mendukung/perlu_diperhatikan atau data sensor bermasalah).
+  List<String> get envFactors => [
+        for (final l in links)
+          if (l.relation == 'mendukung' || l.relation == 'perlu_diperhatikan') l.message,
+        for (final f in fields.values)
+          if (f.quality == 'di_luar_rentang' || f.quality == 'macet') _qualityMessage(f),
+      ];
+
+  /// Pesan untuk data sensor bermasalah (di luar rentang / macet).
+  static String qualityText(SensorField f) => _qualityMessage(f);
 
   const PlantHealthResult({
     required this.status,
@@ -162,38 +236,31 @@ class PlantHealthResult {
     required this.modelsAgree,
     required this.cnnTop,
     required this.cnnConf,
+    required this.yoloTop,
     required this.alsoDetected,
     required this.lesionCount,
     required this.lesionLevel,
     required this.plantCoverage,
+    required this.scCheck,
+    required this.visual,
     required this.sensor,
     required this.freshness,
     required this.fields,
     required this.historyUsed,
+    required this.envReadings,
     required this.crop,
+    required this.relevance,
     required this.links,
     required this.risk,
     required this.riskScore,
     required this.riskReasons,
+    required this.evidence,
     required this.actions,
     required this.notes,
+    required this.limitations,
     required this.fused,
     required this.visualNotes,
   });
-
-  /// Faktor lingkungan yang perlu diperhatikan (kontrak: relasi mendukung/perlu_diperhatikan
-  /// atau data sensor bermasalah).
-  List<String> get envFactors => [
-        for (final l in links)
-          if (l.relation == 'mendukung' || l.relation == 'perlu_diperhatikan') l.message,
-        for (final f in fields.values)
-          if (f.quality == 'di_luar_rentang' || f.quality == 'macet') _qualityMessage(f),
-      ];
-
-  bool get envUsable => freshness == 'terkini' || freshness == 'terlambat';
-
-  /// Pesan untuk data sensor bermasalah (di luar rentang / macet).
-  static String qualityText(SensorField f) => _qualityMessage(f);
 }
 
 // ------------------------------------------------------------------ evaluasi
@@ -207,17 +274,58 @@ PlantHealthResult evaluatePlantHealth(
   CropContext crop = CropContext.unknown,
   double? plantCoverage,
 }) {
-  // ---------------- 1. kondisi dari SC (K1–K7)
+  // ================= 1. validasi masukan SC
+  final issues = <String>[];
+  final accepted = <Detection>[];
+  var rejected = 0;
+  for (final d in dets) {
+    if (!kYoloLabels.contains(d.label)) {
+      rejected++;
+      continue;
+    }
+    if (!d.conf.isFinite || d.conf < 0 || d.conf > 1) {
+      rejected++;
+      continue;
+    }
+    final finite = d.x1.isFinite && d.y1.isFinite && d.x2.isFinite && d.y2.isFinite;
+    if (!finite || d.x2 <= d.x1 || d.y2 <= d.y1 || d.x1 < -0.01 || d.y1 < -0.01 || d.x2 > 1.01 || d.y2 > 1.01) {
+      rejected++;
+      continue;
+    }
+    accepted.add(d);
+  }
+  if (rejected > 0) {
+    issues.add(tr('$rejected hasil deteksi diabaikan karena kelas, skor, atau kotaknya tidak valid.',
+        '$rejected detection result(s) were ignored because the class, score, or box was invalid.'));
+  }
+  var cnnValid = true;
+  final cnn = <String, double>{};
+  if (cnnProbs != null) {
+    for (final e in cnnProbs.entries) {
+      if (!kYoloLabels.contains(e.key)) continue;
+      if (!e.value.isFinite || e.value < 0 || e.value > 1) {
+        cnnValid = false;
+        break;
+      }
+      cnn[e.key] = e.value;
+    }
+    if (!cnnValid) {
+      cnn.clear();
+      issues.add(tr('Hasil klasifikasi CNN tidak valid sehingga tidak dipakai.',
+          'The CNN classification result was invalid and is not used.'));
+    }
+  }
+
+  // ================= 2. kondisi visual (K1–K7)
   final yolo = {for (final n in kYoloLabels) n: 0.0};
   final counts = {for (final n in kYoloLabels) n: 0};
   Detection? top;
-  for (final d in dets) {
+  for (final d in accepted) {
     if (!kDiseases.contains(d.label) || d.conf < cfg.detConfMin) continue;
     if (d.conf > yolo[d.label]!) yolo[d.label] = d.conf;
     counts[d.label] = counts[d.label]! + 1;
     if (top == null || d.conf > top.conf) top = d;
   }
-  final cnn = cnnProbs ?? const <String, double>{};
   final hasCnn = cnn.isNotEmpty;
   String? cnnTop;
   var cnnConf = 0.0;
@@ -232,6 +340,7 @@ PlantHealthResult evaluatePlantHealth(
   }
 
   final visualNotes = <String>[];
+  if (rejected > 0 || !cnnValid) visualNotes.add('masukan_tidak_valid');
   String term;
   String caseId;
   String? label;
@@ -286,7 +395,7 @@ PlantHealthResult evaluatePlantHealth(
     term = 'belum dapat dipastikan';
     caseId = 'K6';
     visualNotes.add('menunggu_cnn');
-    } else if (cnnTop == 'Healthy' && cnnConf >= cfg.cnnMin) {
+  } else if (cnnTop == 'Healthy' && cnnConf >= cfg.cnnMin) {
     label = cnnTop;
     score = cnnConf;
     source = 'cnn';
@@ -311,6 +420,9 @@ PlantHealthResult evaluatePlantHealth(
     _ => 'tidak_pasti',
   };
   final isDisease = label != null && kDiseases.contains(label);
+  final plant = top != null || (plantCoverage != null && plantCoverage >= cfg.minPlantCoverage)
+      ? 'padi'
+      : (plantCoverage != null ? 'bukan_padi' : 'tidak_diketahui');
 
   // SC-03: kelas penyakit lain yang juga terdeteksi
   final others = <String>[
@@ -331,20 +443,27 @@ PlantHealthResult evaluatePlantHealth(
       ? Map<String, double>.of(yolo)
       : {for (final n in kYoloLabels) n: cnn[n] ?? 0.0};
 
-  // ---------------- 2. data IoT: kesegaran & kualitas
+  // ================= 3. analisis gejala visual + basis pengetahuan
+  final visual = _visualEvidence(accepted, label, source, cfg);
+
+  // ================= 4. validasi data IoT
   String freshness;
   if (sensor == null) {
     freshness = 'tidak_tersedia';
   } else {
     final age = now.difference(sensor.timestamp);
-    freshness = age <= cfg.freshMax ? 'terkini' : (age <= cfg.lateMax ? 'terlambat' : 'usang');
+    if (age.isNegative && -age > cfg.clockSkew) {
+      freshness = 'tidak_valid'; // waktu sensor lebih maju dari waktu pemindaian
+    } else {
+      freshness = age <= cfg.freshMax ? 'terkini' : (age <= cfg.lateMax ? 'terlambat' : 'usang');
+    }
   }
   final stuck = sensor?.history?.stuck ?? const <String>{};
   final fields = <String, SensorField>{};
   for (final k in kValidRange.keys) {
     final v = sensor?.valueOf(k);
     String q;
-    if (v == null) {
+    if (v == null || !v.isFinite) {
       q = 'tidak_tersedia';
     } else if (!inValidRange(k, v)) {
       q = 'di_luar_rentang';
@@ -360,10 +479,24 @@ PlantHealthResult evaluatePlantHealth(
   final h = sensor?.history;
   final hist = envUsable && h != null && h.enough && now.difference(h.until) <= cfg.lateMax ? h : null;
 
-  // ---------------- 3. hubungan SC–IoT per penyakit (matriks relasi bagian 5)
+  // ================= 5. relevansi: apakah temuan SC dan data IoT layak dianalisis bersama?
+  final relevance = assessRelevance(
+    term: term,
+    label: label,
+    caseId: caseId,
+    score: score,
+    freshness: freshness,
+    quality: {for (final e in fields.entries) e.key: e.value.quality},
+    values: {for (final e in fields.entries) e.key: e.value.value},
+    historyUsed: hist != null,
+    historyHours: h?.coverageHours,
+    crop: crop,
+  );
+
+  // ================= 6. relasi SC–IoT per penyakit (matriks relasi bagian 5)
   final links = <PhmLink>[];
   final ctx = _Ctx(cfg, hist, cur, crop, fields, envUsable);
-  if (isDisease) {
+  if (isDisease && term != 'belum dapat dipastikan') {
     switch (label) {
       case 'Blast':
         links.addAll(_blastLinks(ctx));
@@ -379,28 +512,31 @@ PlantHealthResult evaluatePlantHealth(
         break;
     }
   }
+  final envSupport = relevance.combined ? links.where((l) => l.supports && l.factor != 'phase').toList() : <PhmLink>[];
+  final phaseLink = links.where((l) => l.factor == 'phase' && l.supports).firstOrNull;
 
-  // ---------------- 4. risiko (matriks bagian 6)
+  // ================= 7. risiko (matriks bagian 6)
   var riskScore = 0;
   final reasons = <String>[];
   String risk;
   if (term == 'belum dapat dipastikan') {
     risk = 'tidak_dapat_dinilai';
+    reasons.add(tr('bukti visual belum cukup', 'visual evidence is not sufficient'));
   } else if (term == 'tampak sehat') {
     risk = 'rendah';
+    reasons.add(tr('tidak ditemukan gejala penyakit pada bagian yang dipindai', 'no disease symptoms were found in the scanned part'));
   } else {
     riskScore = term == 'indikasi' ? 2 : 1;
     reasons.add(term == 'indikasi'
         ? tr('gejala visual kuat dan kedua model sepakat', 'strong visual symptoms and both models agree')
         : tr('gejala masih berupa dugaan', 'symptoms are still only suspected'));
-    final envSupport = links.where((l) => l.supports && l.factor != 'phase').length;
-    if (envSupport >= 1) {
-      riskScore += envSupport >= 2 ? 2 : 1;
-      reasons.add(envSupport >= 2
-          ? tr('$envSupport faktor lingkungan mendukung', '$envSupport environmental factors are favorable')
+    if (envSupport.isNotEmpty) {
+      riskScore += envSupport.length >= 2 ? 2 : 1;
+      reasons.add(envSupport.length >= 2
+          ? tr('${envSupport.length} faktor lingkungan mendukung', '${envSupport.length} environmental factors are favorable')
           : tr('1 faktor lingkungan mendukung', '1 environmental factor is favorable'));
     }
-    if (links.any((l) => l.supports && l.factor == 'phase')) {
+    if (phaseLink != null) {
       riskScore += 1;
       reasons.add(tr('fase ${phaseName(crop.phase)} rentan', 'the ${phaseName(crop.phase)} stage is susceptible'));
     }
@@ -411,7 +547,53 @@ PlantHealthResult evaluatePlantHealth(
     risk = riskScore >= 4 ? 'tinggi' : (riskScore >= 2 ? 'sedang' : 'rendah');
   }
 
-  // ---------------- 5. catatan
+  // ================= 8. alasan diagnosis (rantai bukti)
+  final name = label == null ? '' : (kNamaPenyakit[label] ?? label).toLowerCase();
+  final evidence = <String>[];
+  if (isDisease && term != 'belum dapat dipastikan') {
+    evidence.add(visual.description);
+    if (source == 'yolo') {
+      evidence.add(!hasCnn
+          ? tr('Hasil klasifikasi CNN belum tersedia untuk pembanding.', 'The CNN classification is not yet available for comparison.')
+          : agree
+              ? tr('Model klasifikasi (CNN) memberi kelas yang sama, sehingga kedua model sepakat.',
+                  'The classification model (CNN) gives the same class, so both models agree.')
+              : tr('Model klasifikasi (CNN) memberi kelas ${kNamaPenyakit[cnnTop] ?? cnnTop}, sehingga hasil masih perlu dipastikan.',
+                  'The classification model (CNN) gives ${kNamaPenyakit[cnnTop] ?? cnnTop}, so the result still needs confirmation.'));
+    }
+    if (relevance.combined) {
+      for (final l in envSupport) {
+        evidence.add(l.message);
+      }
+      if (envSupport.isEmpty) {
+        evidence.add(tr('Kondisi lingkungan yang terukur tidak menunjukkan faktor yang mendukung $name; diagnosis tetap bertumpu pada gejala visual.',
+            'The measured conditions show no factor favoring $name; the diagnosis still rests on the visual symptoms.'));
+      }
+    } else {
+      evidence.add(relevance.reasons.first);
+    }
+    if (phaseLink != null) evidence.add(phaseLink.message);
+    evidence.add(tr('Data lingkungan hanya dipakai sebagai faktor pendukung, bukan untuk menentukan nama penyakit.',
+        'Environmental data is only a supporting factor, not used to determine the disease name.'));
+  } else if (term == 'tampak sehat') {
+    evidence.add(tr('Model deteksi tidak menandai gejala penyakit, dan model klasifikasi menilai daun normal (skor ${(score * 100).round()} %).',
+        'The detection model marked no disease symptoms, and the classification model rated the leaves as normal (score ${(score * 100).round()} %).'));
+  } else {
+    evidence.add(switch (caseId) {
+      _ when vetoed => tr('Model deteksi menandai gejala ${kNamaPenyakit[top.label]} (skor ${(top.conf * 100).round()} %), tetapi model klasifikasi sangat yakin tanaman sehat (skor ${(cnnConf * 100).round()} %).',
+          'The detection model marked ${kNamaPenyakit[top.label]} symptoms (score ${(top.conf * 100).round()} %), but the classification model is very confident the plant is healthy (score ${(cnnConf * 100).round()} %).'),
+      'K7' => tr('Gejala yang ditandai memiliki skor model terlalu rendah (< ${(cfg.uncertainBelow * 100).round()} %).',
+          'The marked symptoms have model scores that are too low (< ${(cfg.uncertainBelow * 100).round()} %).'),
+      _ when visualNotes.contains('bukan_tanaman') => tr('Gambar belum memuat cukup bagian tanaman padi.', 'The image does not contain enough of the rice plant.'),
+      _ when visualNotes.contains('menunggu_cnn') => tr('Analisis model belum selesai.', 'Model analysis is not finished yet.'),
+      _ => cnnTop != null && cnnTop != 'Healthy'
+          ? tr('Tidak ada gejala yang ditandai model deteksi, dan skor klasifikasi CNN (${kNamaPenyakit[cnnTop]} ${(cnnConf * 100).round()} %) belum cukup tinggi untuk diagnosis tanpa bukti lokasi gejala.',
+              'No symptom was marked by the detection model, and the CNN score (${kNamaPenyakit[cnnTop]} ${(cnnConf * 100).round()} %) is not high enough for a diagnosis without symptom locations.')
+          : tr('Tidak ada gejala yang ditandai, dan skor klasifikasi belum cukup tinggi.', 'No symptoms were marked, and the classification score is not high enough.'),
+    });
+  }
+
+  // ================= 9. catatan & keterbatasan
   final notes = <String>[];
   if (term == 'tampak sehat') {
     notes.add(tr('Satu kali pindai belum memastikan tanaman bebas penyakit; periksa beberapa rumpun.',
@@ -421,7 +603,7 @@ PlantHealthResult evaluatePlantHealth(
             ((hist.rhHours85 ?? 0) >= 8 && _between(hist.tempMean, 20, 34)));
     if (fungal) {
       notes.add(tr('Kondisi lingkungan 24 jam terakhir mendukung penyakit jamur/bakteri daun; lanjutkan pemantauan.',
-          'Conditions over the last 24 hours favor fungal/bacterial leaf diseases; keep monitoring.'));
+          'Conditions over the last 24 hours favor fungal/bacterial leaf diseases; keep monitoring.')); // matriks 5.5
     }
   }
   if (vetoed) {
@@ -435,33 +617,46 @@ PlantHealthResult evaluatePlantHealth(
     final list = others.map((n) => '${kNamaPenyakit[n]} ${(yolo[n]! * 100).round()}%').join(', ');
     notes.add(tr('Juga terdeteksi: $list.', 'Also detected: $list.'));
   }
-  if (caseId == 'K2' && hasCnn) {
-    final pick = kNamaPenyakit[cnnTop] ?? cnnTop;
-    notes.add(tr('Model klasifikasi (CNN) memilih $pick; hasil kedua model belum sepakat.',
-        'The classification model (CNN) chose $pick; the two models do not agree yet.'));
-  }
-  if (caseId == 'K5') {
-    notes.add(tr('Gejala tidak ditandai oleh model deteksi; hasil berasal dari klasifikasi seluruh gambar.',
-        'The detection model did not mark any symptom; the result comes from classifying the whole image.'));
-  }
   if (freshness == 'terlambat') {
     notes.add(tr('Data sensor dibaca ${_when(sensor!.timestamp)} (bukan data terkini).',
         'Sensor data was read at ${_when(sensor.timestamp)} (not current).'));
-  } else if (freshness == 'usang') {
-    notes.add(tr('Data sensor terakhir dibaca ${_when(sensor!.timestamp)}, lebih dari 3 jam lalu, sehingga tidak dipakai.',
-        'The last sensor data was read at ${_when(sensor.timestamp)}, more than 3 hours ago, so it is not used.'));
-  }
-  if (envUsable && h != null && !h.enough && isDisease && label != 'Tungro') {
-    notes.add(tr('Riwayat sensor 24 jam baru mencakup ${h.coverageHours} jam (perlu ≥ $kMinHistoryHours jam).',
-        'The 24-hour sensor history covers only ${h.coverageHours} hours (needs ≥ $kMinHistoryHours hours).'));
   }
   if (crop.approx && crop.phase != 'tidak_diketahui') {
     notes.add(tr('Varietas lahan belum diisi; fase dihitung dari acuan umur panen $kDefaultHarvestHst HST (perkiraan).',
         'The field variety is not set; the stage is estimated from a reference harvest age of $kDefaultHarvestHst DAP.'));
   }
 
-  // ---------------- 6. saran tindakan (matriks bagian 7)
-  final actions = _actions(term, caseId, label, crop.phase, links, risk, visualNotes, cfg.maxActions);
+  final limitations = <String>[
+    if (term != 'belum dapat dipastikan')
+      tr('Skor model menunjukkan seberapa mirip gambar dengan data latih, bukan peluang tanaman benar-benar sakit.',
+          'The model score shows how similar the image is to training data, not the probability that the plant is truly diseased.'),
+    if (caseId == 'K5')
+      tr('Lokasi gejala tidak ditandai model deteksi; hasil berasal dari klasifikasi seluruh gambar.',
+          'The detection model did not locate any symptom; the result comes from classifying the whole image.'),
+    if (freshness == 'tidak_tersedia')
+      tr('Data sensor tidak tersedia; analisis hanya berdasarkan gambar.', 'No sensor data is available; the analysis is based on the image only.'),
+    if (freshness == 'usang')
+      tr('Data sensor terakhir dibaca ${_when(sensor!.timestamp)}, lebih dari 3 jam lalu, sehingga tidak dipakai.',
+          'The latest sensor data was read at ${_when(sensor.timestamp)}, more than 3 hours ago, so it is not used.'),
+    if (freshness == 'tidak_valid')
+      tr('Waktu data sensor lebih maju dari waktu pemindaian; periksa jam perangkat IoT. Data tidak dipakai.',
+          'The sensor data time is ahead of the scan time; check the IoT device clock. Data not used.'),
+    if (envUsable && hist == null && isDisease && label != 'Tungro')
+      tr('Riwayat sensor 24 jam belum cukup (${h?.coverageHours ?? 0} dari $kMinHistoryHours jam), sehingga lama kelembapan udara belum dapat dinilai.',
+          'The 24-hour sensor history is insufficient (${h?.coverageHours ?? 0} of $kMinHistoryHours hours), so humidity duration cannot be assessed.'),
+    for (final f in fields.values)
+      if (envUsable && (f.quality == 'di_luar_rentang' || f.quality == 'macet')) _qualityMessage(f),
+    if (crop.phase == 'tidak_diketahui')
+      tr('Tanggal tanam lahan belum diisi, sehingga saran yang bergantung pada fase pertumbuhan tidak ditampilkan.',
+          'The field planting date is not set, so stage-dependent suggestions are not shown.'),
+    ...issues,
+  ];
+
+  // ================= 10. saran tindakan (matriks bagian 7)
+  final actions = _actions(term, label, crop.phase, links, risk, visualNotes, cfg.maxActions);
+
+  // ================= 11. interpretasi IoT untuk pengguna
+  final envReadings = _envReadings(fields, freshness, hist, relevance, links, label, cfg);
 
   return PlantHealthResult(
     status: status,
@@ -474,25 +669,152 @@ PlantHealthResult evaluatePlantHealth(
     modelsAgree: agree,
     cnnTop: cnnTop,
     cnnConf: cnnConf,
+    yoloTop: label == null ? 0.0 : (yolo[label] ?? 0.0),
     alsoDetected: others,
     lesionCount: lesions,
     lesionLevel: lesionLevel,
     plantCoverage: plantCoverage,
+    scCheck: ScCheck(
+      plant: plant,
+      plantCoverage: plantCoverage,
+      boxesAccepted: accepted.length,
+      boxesRejected: rejected,
+      cnnValid: cnnValid,
+      issues: issues,
+    ),
+    visual: visual,
     sensor: sensor,
     freshness: freshness,
     fields: fields,
     historyUsed: hist != null,
+    envReadings: envReadings,
     crop: crop,
+    relevance: relevance,
     links: links,
     risk: risk,
     riskScore: riskScore,
     riskReasons: reasons,
+    evidence: evidence,
     actions: actions,
     notes: notes,
+    limitations: limitations,
     fused: fused,
     visualNotes: visualNotes,
   );
 }
+
+// ------------------------------------------------------------------ analisis gejala visual
+
+VisualEvidence _visualEvidence(List<Detection> dets, String? label, String source, PlantHealthConfig cfg) {
+  final kb = diseaseKnowledge(label);
+  final boxes = [
+    for (final d in dets)
+      if (d.label == label && d.conf >= cfg.detConfMin) d,
+  ];
+  // luas gabungan kira-kira: jumlah luas kotak (dibatasi 100 %); kotak dapat bertumpuk
+  var area = 0.0;
+  for (final d in boxes) {
+    area += (d.x2.clamp(0.0, 1.0) - d.x1.clamp(0.0, 1.0)) * (d.y2.clamp(0.0, 1.0) - d.y1.clamp(0.0, 1.0));
+  }
+  final areaPct = (area * 100).clamp(0.0, 100.0).toDouble();
+  final pattern = boxes.isEmpty ? 'tanpa_kotak' : (kScPattern[label] ?? 'per_area');
+  final name = label == null ? '' : (kNamaPenyakit[label] ?? label).toLowerCase();
+  final n = boxes.length;
+  String description;
+  if (label == null) {
+    description = tr('Belum ada gejala yang dapat dipastikan dari gambar.', 'No symptom could be confirmed from the image.');
+  } else if (label == 'Healthy') {
+    description = tr('Tidak ada bagian daun yang ditandai bergejala.', 'No part of the leaves was marked as symptomatic.');
+  } else if (source == 'cnn' || boxes.isEmpty) {
+    description = tr('Gambar secara keseluruhan diklasifikasikan mirip $name, tetapi letak gejalanya tidak ditandai.',
+        'The whole image was classified as resembling $name, but the symptom location was not marked.');
+  } else if (pattern == 'per_bercak') {
+    description = tr('SC menandai $n bercak yang dikenali sebagai $name, menutupi sekitar ${areaPct.toStringAsFixed(0)} % bidang gambar.',
+        'The camera marked $n spot${n == 1 ? '' : 's'} recognized as $name, covering about ${areaPct.toStringAsFixed(0)} % of the image.');
+  } else {
+    description = tr('SC menandai $n area daun bergejala $name, menutupi sekitar ${areaPct.toStringAsFixed(0)} % bidang gambar.',
+        'The camera marked $n leaf area${n == 1 ? '' : 's'} with $name symptoms, covering about ${areaPct.toStringAsFixed(0)} % of the image.');
+  }
+  return VisualEvidence(boxes: n, areaPct: areaPct, pattern: pattern, description: description, knowledge: kb);
+}
+
+// ------------------------------------------------------------------ interpretasi IoT
+
+List<EnvReading> _envReadings(Map<String, SensorField> fields, String freshness, EnvSummary? hist, PhmRelevance rel,
+    List<PhmLink> links, String? label, PlantHealthConfig cfg) {
+  const order = ['temp', 'hum', 'soil', 'ph'];
+  const rank = {'mendukung': 4, 'perlu_diperhatikan': 3, 'tidak_mendukung': 2, 'tidak_dapat_dinilai': 1, 'tidak_berkaitan': 0};
+  final usable = freshness == 'terkini' || freshness == 'terlambat';
+  final out = <EnvReading>[];
+  for (final k in order) {
+    final f = fields[k]!;
+    final v = f.value;
+    // ---- nilai dan keadaannya (tanpa menyimpulkan penyakit)
+    String reading;
+    if (v == null || f.quality == 'tidak_tersedia') {
+      reading = tr('tidak terbaca', 'not read');
+    } else if (f.quality != 'ok') {
+      reading = '${_val(k, v)} · ${f.quality == 'macet' ? tr('nilai tidak berubah', 'value not changing') : tr('di luar rentang wajar', 'outside normal range')}';
+    } else {
+      final parts = <String>[_val(k, v)];
+      switch (k) {
+        case 'temp':
+          if (hist?.tempMean != null) parts.add(tr('rata-rata 24 jam ${_fmt(hist!.tempMean)} °C', '24-hour average ${_fmt(hist.tempMean)} °C'));
+          break;
+        case 'hum':
+          if (hist != null && hist.rhHours90 != null) {
+            parts.add(tr('≥ 90 % selama ${hist.rhHours90} jam, ≥ 85 % selama ${hist.rhHours85} jam (24 jam)',
+                '≥ 90 % for ${hist.rhHours90} h, ≥ 85 % for ${hist.rhHours85} h (24 h)'));
+          } else {
+            parts.add(tr('riwayat 24 jam belum cukup', 'not enough 24-hour history'));
+          }
+          break;
+        case 'soil':
+          parts.add(v < cfg.soilDry
+              ? tr('tanah mulai mengering', 'soil is drying')
+              : (v >= cfg.soilSaturated ? tr('tanah jenuh air', 'soil is saturated') : tr('tanah lembap', 'soil is moist')));
+          if (hist?.soilMin != null) parts.add(tr('terendah 24 jam ${_fmt(hist!.soilMin, 0)} %', '24-hour low ${_fmt(hist.soilMin, 0)} %'));
+          break;
+        case 'ph':
+          parts.add(v < cfg.phLow
+              ? tr('masam (di bawah 5,5)', 'acidic (below 5.5)')
+              : (v > cfg.phHigh ? tr('basa (di atas 7,0)', 'alkaline (above 7.0)') : tr('dalam rentang umum padi 5,5–7,0', 'within the usual rice range 5.5–7.0')));
+          break;
+      }
+      reading = parts.join(' · ');
+    }
+    // ---- kaitannya dengan temuan SC
+    final used = rel.combined && rel.usedFactors.contains(k);
+    final touching = links.where((l) => l.sensors.contains(k)).toList()
+      ..sort((a, b) => (rank[b.relation] ?? 0).compareTo(rank[a.relation] ?? 0));
+    String meaning;
+    String? relation;
+    if (!usable) {
+      meaning = freshness == 'tidak_tersedia' ? tr('tidak ada data', 'no data') : tr('tidak dipakai: data tidak sesuai waktu pemindaian', 'not used: data does not match scan time');
+    } else if (used && touching.isNotEmpty) {
+      relation = touching.first.relation;
+      meaning = touching.first.message;
+    } else if (rel.excluded.containsKey(k)) {
+      meaning = tr('tidak dipakai: ${rel.excluded[k]}', 'not used: ${rel.excluded[k]}');
+    } else if (!rel.combined) {
+      meaning = label == null || label == 'Healthy'
+          ? phmSensorMeaning(k)
+          : tr('tidak dianalisis bersama temuan visual', 'not analyzed together with the visual finding');
+    } else {
+      meaning = phmSensorMeaning(k);
+    }
+    out.add(EnvReading(k, v, f.quality, used, reading, meaning, relation));
+  }
+  return out;
+}
+
+String _val(String k, double v) => switch (k) {
+      'temp' => '${_fmt(v)} °C',
+      'ph' => _fmt(v),
+      _ => '${_fmt(v, 0)} %',
+    };
+
+// ------------------------------------------------------------------ aturan relasi (matriks bagian 5)
 
 class _Ctx {
   final PlantHealthConfig cfg;
@@ -518,60 +840,64 @@ String _noEnv(_Ctx c) => c.envUsable
     ? tr('riwayat 24 jam belum cukup', 'not enough 24-hour history')
     : tr('data sensor tidak tersedia/usang', 'sensor data unavailable/outdated');
 
-PhmLink _waterLevel(String ruleId, String disease) => PhmLink('waterLevel', 'tidak_dapat_dinilai', ruleId,
-    tr('Ketinggian air tidak diukur oleh alat, sehingga pengaruh genangan terhadap $disease tidak dapat dinilai.',
-        'The device does not measure water depth, so the effect of flooding on $disease cannot be assessed.'));
-
 List<PhmLink> _blastLinks(_Ctx c) {
   final out = <PhmLink>[];
   final h = c.hist;
-  // BL-01: RH >= 90 % >= 6 jam DAN suhu rata-rata 22–28 °C
+  // BL-01: RH >= 90 % >= 6 jam DAN suhu rata-rata 22–28 °C [S1][S5][S6]
   if (h != null && h.rhHours90 != null) {
     final rh = h.rhHours90!, t = h.tempMean;
     if (rh >= 6 && _between(t, 22, 28)) {
       out.add(PhmLink('airHumidity', 'mendukung', 'BL-01',
           tr('Kelembapan udara ≥ 90 % selama $rh jam dalam 24 jam terakhir dengan suhu rata-rata ${_fmt(t)} °C, '
-              'kondisi yang mendukung perkembangan jamur blas.',
+                  'kondisi yang mendukung perkembangan jamur blas.',
               'Air humidity ≥ 90 % for $rh hours in the last 24 hours with an average temperature of ${_fmt(t)} °C, '
-              'conditions that favor the blast fungus.')));
+                  'conditions that favor the blast fungus.'),
+          const ['hum', 'temp']));
     } else if (rh < 2) {
       out.add(PhmLink('airHumidity', 'tidak_mendukung', 'BL-01b',
           tr('Kelembapan udara ≥ 90 % hanya $rh jam dalam 24 jam terakhir; kondisi ini tidak mendukung penyebaran blas.',
-              'Air humidity was ≥ 90 % for only $rh hours in the last 24 hours; this does not favor the spread of blast.')));
+              'Air humidity was ≥ 90 % for only $rh hours in the last 24 hours; this does not favor the spread of blast.'),
+          const ['hum', 'temp']));
     } else {
       out.add(PhmLink('airHumidity', 'tidak_mendukung', 'BL-01',
           tr('Kelembapan udara ≥ 90 % selama $rh jam dengan suhu rata-rata ${_fmt(t)} °C belum memenuhi kondisi '
-              'yang mendukung blas (≥ 6 jam pada 22–28 °C).',
+                  'yang mendukung blas (≥ 6 jam pada 22–28 °C).',
               'Air humidity ≥ 90 % for $rh hours with an average temperature of ${_fmt(t)} °C does not yet meet the '
-              'conditions that favor blast (≥ 6 hours at 22–28 °C).')));
+                  'conditions that favor blast (≥ 6 hours at 22–28 °C).'),
+          const ['hum', 'temp']));
     }
   } else {
     final t = c.cur('temp');
     out.add(PhmLink('airHumidity', 'tidak_dapat_dinilai', 'BL-01c',
         tr('Kaitan suhu${t == null ? '' : ' ${_fmt(t)} °C'} dan kelembapan udara dengan blas tidak dapat dinilai '
-            '(${_noEnv(c)}); suhu saja tidak cukup.',
+                '(${_noEnv(c)}); suhu saja tidak cukup.',
             'The link between temperature${t == null ? '' : ' ${_fmt(t)} °C'}, air humidity, and blast cannot be assessed '
-            '(${_noEnv(c)}); temperature alone is not enough.')));
+                '(${_noEnv(c)}); temperature alone is not enough.'),
+        const ['hum', 'temp']));
   }
-  // BL-02: tanah mengering (< 70 %)
+  // BL-02: tanah mengering (< 70 %, rancangan) [S3][S4]
   final s = c.soil;
   if (s != null) {
     final (v, isMin) = s;
-    final what = isMin ? tr('Kelembapan tanah terendah 24 jam terakhir', 'Lowest soil moisture in the last 24 hours') : tr('Kelembapan tanah', 'Soil moisture');
+    final what = isMin
+        ? tr('Kelembapan tanah terendah 24 jam terakhir', 'Lowest soil moisture in the last 24 hours')
+        : tr('Kelembapan tanah', 'Soil moisture');
     if (v < c.cfg.soilDry) {
       out.add(PhmLink('soilMoisture', 'mendukung', 'BL-02',
           tr('$what ${_fmt(v, 0)} %: tanah mulai mengering. Kekurangan air termasuk kondisi yang memperparah blas.',
-              '$what ${_fmt(v, 0)} %: the soil is drying out. Water shortage is one of the conditions that worsen blast.')));
+              '$what ${_fmt(v, 0)} %: the soil is drying out. Water shortage is one of the conditions that worsen blast.'),
+          const ['soil']));
     } else {
       out.add(PhmLink('soilMoisture', 'tidak_mendukung', 'BL-02',
-          tr('$what ${_fmt(v, 0)} % tidak menunjukkan kekurangan air.', '$what ${_fmt(v, 0)} % shows no water shortage.')));
+          tr('$what ${_fmt(v, 0)} % tidak menunjukkan kekurangan air.', '$what ${_fmt(v, 0)} % shows no water shortage.'),
+          const ['soil']));
     }
   } else {
     out.add(PhmLink('soilMoisture', 'tidak_dapat_dinilai', 'BL-02',
-        tr('Kelembapan tanah tidak dapat dinilai (${_soilWhy(c)}).', 'Soil moisture cannot be assessed (${_soilWhy(c)}).')));
+        tr('Kelembapan tanah tidak dapat dinilai (${_soilWhy(c)}).', 'Soil moisture cannot be assessed (${_soilWhy(c)}).'),
+        const ['soil']));
   }
-  out.add(_waterLevel('BL-02', tr('blas', 'blast')));
-  // BL-03: fase reproduktif
+  // BL-03: fase reproduktif [S3]
   if (c.crop.phase == 'reproduktif') {
     out.add(PhmLink('phase', 'mendukung', 'BL-03',
         tr('Tanaman dalam fase reproduktif, saat blas dapat menyerang leher malai.',
@@ -583,39 +909,45 @@ List<PhmLink> _blastLinks(_Ctx c) {
 List<PhmLink> _blightLinks(_Ctx c) {
   final out = <PhmLink>[];
   final h = c.hist;
+  // HD-01: suhu rata-rata 25–34 °C dan RH >= 85 % >= 8 jam [S7][S8]
   if (h != null && h.tempMean != null && h.rhHours85 != null) {
     final t = h.tempMean!, rh = h.rhHours85!;
     if (_between(t, 25, 34) && rh >= 8) {
       out.add(PhmLink('airHumidity', 'mendukung', 'HD-01',
           tr('Suhu rata-rata ${_fmt(t)} °C dengan kelembapan udara ≥ 85 % selama $rh jam dalam 24 jam terakhir, '
-              'kondisi yang mendukung perkembangan bakteri hawar daun.',
+                  'kondisi yang mendukung perkembangan bakteri hawar daun.',
               'Average temperature ${_fmt(t)} °C with air humidity ≥ 85 % for $rh hours in the last 24 hours, '
-              'conditions that favor the leaf blight bacteria.')));
+                  'conditions that favor the leaf blight bacteria.'),
+          const ['hum', 'temp']));
     } else if (t < 25) {
       out.add(PhmLink('airTemp', 'tidak_mendukung', 'HD-01b',
           tr('Suhu rata-rata 24 jam ${_fmt(t)} °C di bawah rentang yang disukai bakteri hawar daun (25–34 °C).',
-              'The 24-hour average temperature of ${_fmt(t)} °C is below the range favored by leaf blight bacteria (25–34 °C).')));
+              'The 24-hour average temperature of ${_fmt(t)} °C is below the range favored by leaf blight bacteria (25–34 °C).'),
+          const ['temp']));
     } else {
       out.add(PhmLink('airHumidity', 'tidak_mendukung', 'HD-01',
           tr('Suhu rata-rata ${_fmt(t)} °C dan kelembapan udara ≥ 85 % selama $rh jam belum memenuhi kondisi '
-              'yang mendukung hawar daun bakteri.',
+                  'yang mendukung hawar daun bakteri.',
               'An average temperature of ${_fmt(t)} °C and air humidity ≥ 85 % for $rh hours do not yet meet the '
-              'conditions that favor bacterial leaf blight.')));
+                  'conditions that favor bacterial leaf blight.'),
+          const ['hum', 'temp']));
     }
   } else {
     out.add(PhmLink('airHumidity', 'tidak_dapat_dinilai', 'HD-01',
         tr('Kaitan suhu dan kelembapan udara dengan hawar daun bakteri tidak dapat dinilai (${_noEnv(c)}).',
-            'The link between temperature, air humidity, and bacterial leaf blight cannot be assessed (${_noEnv(c)}).')));
+            'The link between temperature, air humidity, and bacterial leaf blight cannot be assessed (${_noEnv(c)}).'),
+        const ['hum', 'temp']));
   }
-  // HD-02: genangan/banjir tidak diukur
+  // HD-02: tanah jenuh. Literatur menyebut genangan/banjir menyebarkan bakteri [S8][S10], tetapi
+  // kelembapan tanah tidak menunjukkan genangan, sehingga hanya "tidak dapat dinilai".
   final s = c.cur('soil');
   if (s != null && s >= c.cfg.soilSaturated) {
     out.add(PhmLink('soilMoisture', 'tidak_dapat_dinilai', 'HD-02',
-        tr('Tanah jenuh air (${_fmt(s, 0)} %). Genangan dalam dapat menyebarkan bakteri, tetapi kedalaman air tidak diukur.',
-            'The soil is saturated (${_fmt(s, 0)} %). Deep flooding can spread the bacteria, but water depth is not measured.')));
+        tr('Tanah jenuh air (${_fmt(s, 0)} %). Air berlebih dapat membantu penyebaran bakteri, tetapi kelembapan tanah saja tidak cukup untuk menilainya.',
+            'The soil is saturated (${_fmt(s, 0)} %). Excess water can help the bacteria spread, but soil moisture alone is not enough to judge it.'),
+        const ['soil']));
   }
-  out.add(_waterLevel('HD-02', tr('hawar daun bakteri', 'bacterial leaf blight')));
-  // HD-03: fase vegetatif/reproduktif
+  // HD-03: fase vegetatif/reproduktif [S3]
   if (c.crop.phase == 'vegetatif' || c.crop.phase == 'reproduktif') {
     out.add(PhmLink('phase', 'mendukung', 'HD-03',
         tr('Tanaman dalam fase ${phaseName(c.crop.phase)}, fase yang rentan terhadap hawar daun bakteri.',
@@ -627,54 +959,72 @@ List<PhmLink> _blightLinks(_Ctx c) {
 List<PhmLink> _brownSpotLinks(_Ctx c) {
   final out = <PhmLink>[];
   final h = c.hist;
+  // BC-01: RH >= 85 % >= 8 jam dan suhu rata-rata 20–30 °C [S9][S12]
   if (h != null && h.rhHours85 != null) {
     final rh = h.rhHours85!, t = h.tempMean;
     if (rh >= 8 && _between(t, 20, 30)) {
       out.add(PhmLink('airHumidity', 'mendukung', 'BC-01',
           tr('Kelembapan udara ≥ 85 % selama $rh jam dengan suhu rata-rata ${_fmt(t)} °C, '
-              'kondisi yang mendukung perkembangan bercak cokelat.',
+                  'kondisi yang mendukung perkembangan bercak cokelat.',
               'Air humidity ≥ 85 % for $rh hours with an average temperature of ${_fmt(t)} °C, '
-              'conditions that favor brown spot.')));
+                  'conditions that favor brown spot.'),
+          const ['hum', 'temp']));
     } else {
       out.add(PhmLink('airHumidity', 'tidak_mendukung', 'BC-01',
           tr('Kelembapan udara ≥ 85 % selama $rh jam dengan suhu rata-rata ${_fmt(t)} °C belum memenuhi kondisi '
-              'yang mendukung bercak cokelat.',
+                  'yang mendukung bercak cokelat.',
               'Air humidity ≥ 85 % for $rh hours with an average temperature of ${_fmt(t)} °C does not yet meet the '
-              'conditions that favor brown spot.')));
+                  'conditions that favor brown spot.'),
+          const ['hum', 'temp']));
     }
   } else {
     out.add(PhmLink('airHumidity', 'tidak_dapat_dinilai', 'BC-01',
         tr('Kaitan kelembapan udara dengan bercak cokelat tidak dapat dinilai (${_noEnv(c)}).',
-            'The link between air humidity and brown spot cannot be assessed (${_noEnv(c)}).')));
+            'The link between air humidity and brown spot cannot be assessed (${_noEnv(c)}).'),
+        const ['hum', 'temp']));
   }
+  // BC-02: tanah mengering (< 70 %, rancangan) [S11][S13]
   final s = c.soil;
   if (s != null) {
     final (v, isMin) = s;
-    final what = isMin ? tr('Kelembapan tanah terendah 24 jam terakhir', 'Lowest soil moisture in the last 24 hours') : tr('Kelembapan tanah', 'Soil moisture');
+    final what = isMin
+        ? tr('Kelembapan tanah terendah 24 jam terakhir', 'Lowest soil moisture in the last 24 hours')
+        : tr('Kelembapan tanah', 'Soil moisture');
     out.add(v < c.cfg.soilDry
         ? PhmLink('soilMoisture', 'mendukung', 'BC-02',
             tr('$what ${_fmt(v, 0)} %: tanaman berisiko kekurangan air, kondisi yang mendukung bercak cokelat.',
-                '$what ${_fmt(v, 0)} %: the plant risks water shortage, a condition that favors brown spot.'))
+                '$what ${_fmt(v, 0)} %: the plant risks water shortage, a condition that favors brown spot.'),
+            const ['soil'])
         : PhmLink('soilMoisture', 'tidak_mendukung', 'BC-02',
-            tr('$what ${_fmt(v, 0)} % tidak menunjukkan kekurangan air.', '$what ${_fmt(v, 0)} % shows no water shortage.')));
+            tr('$what ${_fmt(v, 0)} % tidak menunjukkan kekurangan air.', '$what ${_fmt(v, 0)} % shows no water shortage.'),
+            const ['soil']));
   }
+  // BC-03 / BC-04: pH [S14][S15][S16][S17][S21][S22]
   final ph = c.cur('ph');
   if (ph != null) {
     if (ph < c.cfg.phLow || ph > c.cfg.phHigh) {
       out.add(PhmLink('soilPh', 'perlu_diperhatikan', 'BC-03',
           tr('pH tanah ${_fmt(ph)} di luar 5,5–7,0. Ini penanda kemungkinan masalah hara, bukan penyebab bercak.',
-              'Soil pH ${_fmt(ph)} is outside 5.5–7.0. This hints at a possible nutrient problem, not the cause of the spots.')));
+              'Soil pH ${_fmt(ph)} is outside 5.5–7.0. This hints at a possible nutrient problem, not the cause of the spots.'),
+          const ['ph']));
+    } else {
+      out.add(PhmLink('soilPh', 'tidak_mendukung', 'BC-03',
+          tr('pH tanah ${_fmt(ph)} dalam rentang 5,5–7,0; tidak ada tanda masalah keasaman tanah.',
+              'Soil pH ${_fmt(ph)} is within 5.5–7.0; no sign of a soil acidity problem.'),
+          const ['ph']));
     }
     final soilNow = c.cur('soil');
     if (ph < c.cfg.phLow && soilNow != null && soilNow >= c.cfg.soilSaturated) {
       out.add(PhmLink('soilPh', 'perlu_diperhatikan', 'BC-04',
           tr('Tanah masam dan jenuh air: bintik cokelat bisa juga berasal dari keracunan besi, bukan penyakit.',
-              'Acidic, saturated soil: brown specks may also come from iron toxicity, not disease.')));
+              'Acidic, saturated soil: brown specks may also come from iron toxicity, not disease.'),
+          const ['ph', 'soil']));
     }
   } else if (c.fields['ph']!.quality != 'ok' && c.envUsable) {
     out.add(PhmLink('soilPh', 'tidak_dapat_dinilai', 'BC-03',
-        tr('pH tanah tidak dapat dinilai (data pH bermasalah).', 'Soil pH cannot be assessed (problematic pH data).')));
+        tr('pH tanah tidak dapat dinilai (data pH bermasalah).', 'Soil pH cannot be assessed (problematic pH data).'), const ['ph']));
   }
+  // BC-05: fase pemasakan [S9]
   if (c.crop.phase == 'pemasakan') {
     out.add(PhmLink('phase', 'perlu_diperhatikan', 'BC-05',
         tr('Fase pemasakan: bercak cokelat juga dapat menyerang gabah.', 'Ripening stage: brown spot can also attack the grains.')));
@@ -683,7 +1033,9 @@ List<PhmLink> _brownSpotLinks(_Ctx c) {
 }
 
 List<PhmLink> _tungroLinks(_Ctx c) => [
+      // TG-01 [S2][S3][S18]
       PhmLink('sensor', 'tidak_berkaitan', 'TG-01', _tungroSensorText),
+      // TG-02 [S2][S19]
       if (c.crop.phase == 'vegetatif')
         PhmLink('phase', 'mendukung', 'TG-02',
             tr('Tanaman dalam fase vegetatif, fase yang paling rentan terhadap tungro.',
@@ -703,18 +1055,19 @@ String _soilWhy(_Ctx c) {
   };
 }
 
-// ------------------------------------------------------------------ saran tindakan
+// ------------------------------------------------------------------ saran tindakan (matriks bagian 7)
 
 class _A {
   final String cat, text;
   final Set<String>? phases; // null = semua fase
   final bool triggered; // dipicu aturan lingkungan
-  _A(this.cat, this.text, {this.phases, this.triggered = false});
+  final List<String> sources;
+  _A(this.cat, this.text, {this.phases, this.triggered = false, this.sources = const []});
 }
 
 const _vegRep = {'vegetatif', 'reproduktif'};
 
-List<PhmAction> _actions(String term, String caseId, String? label, String phase, List<PhmLink> links, String risk,
+List<PhmAction> _actions(String term, String? label, String phase, List<PhmLink> links, String risk,
     List<String> visualNotes, int max) {
   bool rule(String id) => links.any((l) => l.ruleId == id && (l.supports || l.relation == 'perlu_diperhatikan'));
   final list = <_A>[];
@@ -722,63 +1075,87 @@ List<PhmAction> _actions(String term, String caseId, String? label, String phase
     list.add(visualNotes.contains('bukan_tanaman')
         ? _A('pemeriksaan_lanjutan', tr('Arahkan kamera ke daun atau rumpun padi.', 'Point the camera at rice leaves or clumps.'))
         : _A('pemeriksaan_lanjutan',
-            tr('Dekatkan kamera ke daun (±20–30 cm), pastikan cahaya cukup, dan tahan kamera tetap stabil.', 'Bring the camera close to the leaves (±20–30 cm), make sure there is enough light, and hold it steady.')));
-    list.add(_A('pemeriksaan_lanjutan', tr('Bila terlihat gejala, periksa langsung daun dan rumpun di sekitarnya.', 'If symptoms are visible, inspect the leaves and nearby clumps directly.')));
+            tr('Dekatkan kamera ke daun (±20–30 cm), pastikan cahaya cukup, dan tahan kamera tetap stabil.',
+                'Bring the camera close to the leaves (±20–30 cm), make sure there is enough light, and hold it steady.')));
+    list.add(_A('pemeriksaan_lanjutan',
+        tr('Bila terlihat gejala, periksa langsung daun dan rumpun di sekitarnya.', 'If symptoms are visible, inspect the leaves and nearby clumps directly.')));
   } else if (term == 'tampak sehat') {
     list.add(_A('pemantauan', tr('Lanjutkan pemantauan rutin dan pindai beberapa rumpun lain.', 'Continue routine monitoring and scan a few other clumps.')));
-    if (phase == 'lewat_umur') list.add(_A('pemantauan', tr('Periksa kesiapan panen (gabah menguning ±90 %).', 'Check harvest readiness (±90 % of grains yellow).')));
+    if (phase == 'lewat_umur') {
+      list.add(_A('pemantauan', tr('Periksa kesiapan panen (gabah menguning ±90 %).', 'Check harvest readiness (±90 % of grains yellow).')));
+    }
   } else {
     switch (label) {
       case 'Blast':
         list.addAll([
           _A('pemeriksaan_lanjutan', tr('Periksa bercak serupa pada daun dan rumpun lain.', 'Look for similar spots on other leaves and clumps.')),
           _A('pemeriksaan_lanjutan', tr('Periksa leher malai dan buku batang (menghitam atau patah).', 'Check the panicle neck and stem nodes (blackened or broken).'),
-              phases: {'reproduktif', 'pemasakan', 'lewat_umur'}),
+              phases: {'reproduktif', 'pemasakan', 'lewat_umur'}, sources: const ['S3', 'S4']),
           if (rule('BL-02'))
             _A('air', tr('Bila memungkinkan, genangi lahan; kekurangan air memperparah blas.', 'If possible, flood the field; water shortage worsens blast.'),
-                phases: _vegRep, triggered: true),
+                phases: _vegRep, triggered: true, sources: const ['S3', 'S4']),
           if (rule('BL-01'))
-            _A('lingkungan', tr('Hindari kegiatan di lahan saat tanaman basah agar spora tidak menyebar.', 'Avoid working in the field while plants are wet so spores do not spread.'),
-                triggered: true),
+            _A('lingkungan',
+                tr('Hindari kegiatan di lahan saat tanaman basah agar spora tidak menyebar.', 'Avoid working in the field while plants are wet so spores do not spread.'),
+                triggered: true, sources: const ['S3']),
           _A('pemupukan', tr('Hindari nitrogen berlebih; berikan N bertahap (2–3 kali), bukan sekaligus.', 'Avoid excess nitrogen; apply N in 2–3 splits, not all at once.'),
-              phases: _vegRep),
-          if (risk == 'tinggi') _A('pengendalian', tr('Konsultasikan fungisida yang sesuai dengan penyuluh pertanian.', 'Consult an agricultural extension officer about a suitable fungicide.')),
+              phases: _vegRep, sources: const ['S1', 'S2']),
+          if (risk == 'tinggi')
+            _A('pengendalian', tr('Konsultasikan fungisida yang sesuai dengan penyuluh pertanian.', 'Consult an agricultural extension officer about a suitable fungicide.'),
+                sources: const ['S1']),
         ]);
         break;
       case 'Blight':
         list.addAll([
           _A('pemeriksaan_lanjutan',
-              tr('Periksa tepi daun: garis kebasahan yang berubah kuning-oranye memanjang, kadang ada tetesan bakteri.', 'Check the leaf edges: water-soaked streaks turning long and yellow-orange, sometimes with bacterial droplets.')),
-          _A('air', tr('Jaga drainase; air genangan atau banjir menyebarkan bakteri antartanaman.', 'Keep drainage working; standing water or floods spread the bacteria between plants.')),
-          _A('pemupukan', tr('Berikan N secukupnya; tunda pemupukan N tambahan.', 'Apply only enough N; postpone extra N fertilizer.'), phases: _vegRep),
-          _A('lingkungan', tr('Kurangi pelukaan tanaman; jangan memotong ujung bibit saat tanam.', 'Reduce plant injuries; do not cut seedling tips when transplanting.'), phases: {'vegetatif'}),
+              tr('Periksa tepi daun: garis kebasahan yang berubah kuning-oranye memanjang, kadang ada tetesan bakteri.',
+                  'Check the leaf edges: water-soaked streaks turning long and yellow-orange, sometimes with bacterial droplets.'),
+              sources: const ['S3']),
+          _A('air', tr('Jaga drainase; air genangan atau banjir menyebarkan bakteri antartanaman.', 'Keep drainage working; standing water or floods spread the bacteria between plants.'),
+              sources: const ['S10']),
+          _A('pemupukan', tr('Berikan N secukupnya; tunda pemupukan N tambahan.', 'Apply only enough N; postpone extra N fertilizer.'),
+              phases: _vegRep, sources: const ['S3', 'S10']),
+          _A('lingkungan', tr('Kurangi pelukaan tanaman; jangan memotong ujung bibit saat tanam.', 'Reduce plant injuries; do not cut seedling tips when transplanting.'),
+              phases: {'vegetatif'}, sources: const ['S20']),
           _A('pengendalian', tr('Setelah panen, keringkan lahan dan benamkan atau bajak tunggul jerami.', 'After harvest, dry the field and plow under or bury the stubble.'),
-              phases: {'pemasakan', 'lewat_umur'}),
+              phases: {'pemasakan', 'lewat_umur'}, sources: const ['S3', 'S10']),
         ]);
         break;
       case 'Brown Spot':
         list.addAll([
-          _A('pemeriksaan_lanjutan', tr('Periksa bercak oval cokelat berpusat abu-abu pada daun dan gabah.', 'Look for oval brown spots with gray centers on leaves and grains.')),
+          _A('pemeriksaan_lanjutan', tr('Periksa bercak oval cokelat berpusat abu-abu pada daun dan gabah.', 'Look for oval brown spots with gray centers on leaves and grains.'),
+              sources: const ['S9']),
           if (rule('BC-04'))
             _A('pemeriksaan_lanjutan',
-                tr('Periksa tanda keracunan besi: daun kecokelatan merata dari ujung daun bawah dan akar berlapis oranye-cokelat.', 'Check for iron toxicity: lower leaves evenly browning from the tip and roots coated orange-brown.'),
-                triggered: true),
-          if (rule('BC-03')) _A('pemeriksaan_lanjutan', tr('Uji hara tanah (K, Si) dan pH.', 'Test soil nutrients (K, Si) and pH.'), triggered: true),
+                tr('Periksa tanda keracunan besi: daun kecokelatan merata dari ujung daun bawah dan akar berlapis oranye-cokelat.',
+                    'Check for iron toxicity: lower leaves evenly browning from the tip and roots coated orange-brown.'),
+                triggered: true, sources: const ['S17', 'S21', 'S22']),
+          if (rule('BC-03'))
+            _A('pemeriksaan_lanjutan', tr('Uji hara tanah (K, Si) dan pH.', 'Test soil nutrients (K, Si) and pH.'),
+                triggered: true, sources: const ['S14', 'S15']),
           if (rule('BC-02'))
-            _A('air', tr('Hindari tanaman kekurangan air.', 'Do not let the plants run short of water.'), phases: _vegRep, triggered: true),
-          _A('pemupukan', tr('Pupuk berimbang: urea sesuai dosis atau bagan warna daun, dan cukupi kalium.', 'Balanced fertilizer: urea at the right dose or by leaf color chart, with enough potassium.'),
-              phases: _vegRep),
+            _A('air', tr('Hindari tanaman kekurangan air.', 'Do not let the plants run short of water.'),
+                phases: _vegRep, triggered: true, sources: const ['S12', 'S13']),
+          _A('pemupukan',
+              tr('Pupuk berimbang: urea sesuai dosis atau bagan warna daun, dan cukupi kalium.', 'Balanced fertilizer: urea at the right dose or by leaf color chart, with enough potassium.'),
+              phases: _vegRep, sources: const ['S12', 'S13']),
         ]);
         break;
       case 'Tungro':
         list.addAll([
           if (term == 'dugaan')
             _A('pemeriksaan_lanjutan',
-                tr('Periksa rumpun lain: daun menguning-oranye dari ujung, tanaman kerdil, dan anakan sedikit.', 'Check other clumps: leaves yellow-orange from the tip, stunted plants, and few tillers.')),
-          _A('pengendalian', tr('Cabut dan musnahkan tanaman bergejala sedini mungkin.', 'Uproot and destroy symptomatic plants as early as possible.')),
-          _A('pemantauan', tr('Pantau populasi wereng hijau di lahan secara rutin.', 'Monitor the green leafhopper population in the field regularly.')),
+                tr('Periksa rumpun lain: daun menguning-oranye dari ujung, tanaman kerdil, dan anakan sedikit.',
+                    'Check other clumps: leaves yellow-orange from the tip, stunted plants, and few tillers.'),
+                sources: const ['S2', 'S19']),
+          _A('pengendalian', tr('Cabut dan musnahkan tanaman bergejala sedini mungkin.', 'Uproot and destroy symptomatic plants as early as possible.'),
+              sources: const ['S3']),
+          _A('pemantauan', tr('Pantau populasi wereng hijau di lahan secara rutin.', 'Monitor the green leafhopper population in the field regularly.'),
+              sources: const ['S3', 'S18']),
           _A('lingkungan',
-              tr('Musim berikutnya: tanam serempak dengan lahan sekitar, beri masa bera, dan gunakan varietas tahan.', 'Next season: plant at the same time as nearby fields, leave a fallow period, and use resistant varieties.')),
+              tr('Musim berikutnya: tanam serempak dengan lahan sekitar, beri masa bera, dan gunakan varietas tahan.',
+                  'Next season: plant at the same time as nearby fields, leave a fallow period, and use resistant varieties.'),
+              sources: const ['S3', 'S18']),
         ]);
         break;
     }
@@ -799,27 +1176,29 @@ List<PhmAction> _actions(String term, String caseId, String? label, String phase
   for (final a in sorted) {
     if (out.length >= max) break;
     if (out.any((x) => x.text == a.text)) continue;
-    out.add(PhmAction(a.cat, a.text));
+    out.add(PhmAction(a.cat, a.text, a.sources));
   }
   return out;
 }
 
 // ------------------------------------------------------------------ teks untuk pengguna (NFR-05)
 
-const Map<String, String> _namaId = {
-  'Blast': 'Blas',
-  'Blight': 'Hawar Daun Bakteri',
-  'Brown Spot': 'Bercak Cokelat',
-  'Tungro': 'Tungro',
-  'Healthy': 'Sehat',
-};
-const Map<String, String> _namaEn = {
-  'Blast': 'Blast',
-  'Blight': 'Bacterial Leaf Blight',
-  'Brown Spot': 'Brown Spot',
-  'Tungro': 'Tungro',
-  'Healthy': 'Healthy',
-};
+/// Nama penyakit untuk pengguna, mengikuti bahasa aktif.
+Map<String, String> get kNamaPenyakit => isEn
+    ? const {
+        'Blast': 'Blast',
+        'Blight': 'Bacterial Leaf Blight',
+        'Brown Spot': 'Brown Spot',
+        'Tungro': 'Tungro',
+        'Healthy': 'Healthy',
+      }
+    : const {
+        'Blast': 'Blas',
+        'Blight': 'Hawar Daun Bakteri',
+        'Brown Spot': 'Bercak Cokelat',
+        'Tungro': 'Tungro',
+        'Healthy': 'Sehat',
+      };
 
 /// Nama sensor untuk pengguna, mengikuti bahasa aktif.
 Map<String, String> get kNamaSensor => isEn
@@ -831,11 +1210,9 @@ Map<String, String> get kNamaRisiko => isEn
     ? const {'rendah': 'Low', 'sedang': 'Medium', 'tinggi': 'High', 'tidak_dapat_dinilai': 'Cannot be assessed yet'}
     : const {'rendah': 'Rendah', 'sedang': 'Sedang', 'tinggi': 'Tinggi', 'tidak_dapat_dinilai': 'Belum dapat dinilai'};
 
-/// Nama penyakit untuk pengguna, mengikuti bahasa aktif.
-Map<String, String> get kNamaPenyakit => isEn ? _namaEn : _namaId;
-
+/// Disclaimer NFR-20, mengikuti bahasa aktif.
 String get kDisclaimer => tr('Hasil ini adalah informasi pendukung, bukan pengganti pemeriksaan oleh ahli/penyuluh pertanian.',
-    'This result is supporting information, not a substitute for an examination by an agricultural expert/extension officer.');
+    'This result is supporting information and does not replace an examination by an agricultural expert or extension officer.');
 
 String _fmt(double? v, [int digits = 1]) => v == null ? '-' : decStr(v, digits);
 
@@ -845,12 +1222,20 @@ String _when(DateTime t) => '${t.hour.toString().padLeft(2, '0')}.${t.minute.toS
 String _unit(String k) => switch (k) { 'temp' => ' °C', 'ph' => '', _ => ' %' };
 
 String _qualityMessage(SensorField f) => switch (f.quality) {
-      'di_luar_rentang' =>
-        tr('${kNamaSensor[f.key]} ${_fmt(f.value, f.key == 'ph' ? 1 : 0)}${_unit(f.key)} di luar rentang wajar; periksa sensor (data tidak dipakai).',
-            '${kNamaSensor[f.key]} ${_fmt(f.value, f.key == 'ph' ? 1 : 0)}${_unit(f.key)} is outside the normal range; check the sensor (data not used).'),
-      'macet' => tr('${kNamaSensor[f.key]} tidak berubah pada $kStuckRun pembacaan terakhir; periksa sensor (data tidak dipakai).',
-          '${kNamaSensor[f.key]} has not changed over the last $kStuckRun readings; check the sensor (data not used).'),
+      'di_luar_rentang' => tr(
+          '${kNamaSensor[f.key]} ${_fmt(f.value, f.key == 'ph' ? 1 : 0)}${_unit(f.key)} di luar rentang wajar; periksa sensor (data tidak dipakai).',
+          '${kNamaSensor[f.key]} ${_fmt(f.value, f.key == 'ph' ? 1 : 0)}${_unit(f.key)} is outside the normal range; check the sensor (data not used).'),
+      'macet' => tr('${kNamaSensor[f.key]} tidak berubah sama sekali selama ${kStuckFor[f.key]!.inHours} jam terakhir; periksa sensor (data tidak dipakai).',
+          '${kNamaSensor[f.key]} has not changed at all over the last ${kStuckFor[f.key]!.inHours} hours; check the sensor (data not used).'),
       _ => '',
+    };
+
+/// Status hasil diagnosis untuk pengguna.
+String phmStatusName(PlantHealthResult r) => switch (r.term) {
+      'indikasi' => tr('Indikasi awal', 'Initial indication'),
+      'dugaan' => tr('Perlu pemeriksaan lebih lanjut', 'Needs further inspection'),
+      'tampak sehat' => tr('Tidak ditemukan gejala', 'No symptoms found'),
+      _ => tr('Hasil belum meyakinkan', 'Result not conclusive'),
     };
 
 /// Judul kondisi, mis. "Indikasi Penyakit Blas".
@@ -864,7 +1249,15 @@ String healthTitle(PlantHealthResult r) {
   };
 }
 
-/// Ringkasan nilai sensor terakhir, mis. "suhu 27,0 °C, kelembapan udara 88 %, kelembapan tanah 80 %".
+/// Skor model untuk pengguna, mis. "YOLO 92 % · CNN Blas 80 %". Bukan peluang tanaman sakit.
+String phmScoreText(PlantHealthResult r) {
+  final parts = <String>[];
+  if (r.yoloTop > 0) parts.add('YOLO ${(r.yoloTop * 100).round()} %');
+  if (r.cnnTop != null) parts.add('CNN ${kNamaPenyakit[r.cnnTop] ?? r.cnnTop} ${(r.cnnConf * 100).round()} %');
+  return parts.isEmpty ? tr('belum ada skor', 'no score yet') : parts.join(' · ');
+}
+
+/// Ringkasan nilai sensor yang layak, mis. "suhu udara 27,0 °C, kelembapan udara 88 %, kelembapan tanah 80 %".
 String sensorSummaryText(PlantHealthResult r) {
   final parts = <String>[];
   for (final f in r.fields.values) {
@@ -874,31 +1267,30 @@ String sensorSummaryText(PlantHealthResult r) {
   return parts.join(', ');
 }
 
-/// Narasi singkat (2–4 kalimat) yang menyusun hubungan SC–IoT menjadi satu penjelasan.
+/// Ringkasan hasil analisis (2–4 kalimat), disusun dari bukti SC, relasi IoT, fase, dan risiko.
 String healthNarrative(PlantHealthResult r) {
   final name = r.label == null ? '' : (kNamaPenyakit[r.label] ?? r.label!).toLowerCase();
   final pct = '${(r.score * 100).round()} %';
   final s = <String>[];
 
-  // 1. kondisi
+  // 1. temuan visual
   switch (r.term) {
     case 'indikasi':
-      s.add(tr('Hasil pindaian menunjukkan indikasi penyakit $name (keyakinan $pct, kedua model sepakat).',
-          'The scan indicates $name (confidence $pct, both models agree).'));
+      s.add(tr('Kamera menemukan gejala yang mengarah pada penyakit $name (skor model $pct, kedua model sepakat); ini indikasi awal yang perlu dicocokkan dengan ciri di lahan.',
+          'The camera found symptoms pointing to $name (model score $pct, both models agree); this is an initial indication to be matched with field signs.'));
       break;
     case 'dugaan':
       final why = switch (r.caseId) {
         'K2' => tr('model deteksi dan klasifikasi belum sepakat', 'the detection and classification models do not agree yet'),
-        'K5' => tr('gejala hanya dikenali model klasifikasi', 'only the classification model recognized the symptoms'),
-        _ => tr('keyakinan model masih sedang', 'model confidence is only moderate'),
+        'K5' => tr('letak gejala tidak ditandai, hanya dikenali model klasifikasi', 'symptom locations were not marked, only the classification model recognized them'),
+        _ => tr('skor model masih sedang', 'the model score is only moderate'),
       };
-      s.add(tr('Hasil pindaian mengarah pada dugaan penyakit $name (keyakinan $pct; $why), '
-              'sehingga perlu dipastikan dengan pemeriksaan langsung.',
-          'The scan suggests suspected $name (confidence $pct; $why), so it should be confirmed by direct inspection.'));
+      s.add(tr('Hasil pindaian mengarah pada dugaan penyakit $name (skor model $pct; $why), sehingga perlu dipastikan dengan pemeriksaan langsung.',
+          'The scan suggests suspected $name (model score $pct; $why), so it should be confirmed by direct inspection.'));
       break;
     case 'tampak sehat':
-      s.add(tr('Tidak ditemukan gejala penyakit pada bagian yang dipindai; tanaman tampak sehat (keyakinan $pct).',
-          'No disease symptoms were found in the scanned part; the plant looks healthy (confidence $pct).'));
+      s.add(tr('Tidak ditemukan gejala penyakit pada bagian yang dipindai; tanaman tampak sehat (skor model $pct).',
+          'No disease symptoms were found in the scanned part; the plant looks healthy (model score $pct).'));
       break;
     default:
       s.add(r.visualNotes.contains('bukan_tanaman')
@@ -908,49 +1300,42 @@ String healthNarrative(PlantHealthResult r) {
           ? tr('Model deteksi dan model klasifikasi memberi hasil yang bertentangan, sehingga kondisi tanaman belum dapat dipastikan.',
               'The detection and classification models disagree, so the plant condition cannot be determined yet.')
           : (r.visualNotes.contains('menunggu_cnn')
-              ? tr('Pindaian sedang dianalisis; kondisi tanaman belum dapat dipastikan.',
-                  'The scan is being analyzed; the plant condition is not yet conclusive.')
-              : tr('Kondisi tanaman belum dapat dipastikan dari pindaian ini.',
-                  'The plant condition cannot be determined from this scan.')));
+              ? tr('Pindaian sedang dianalisis; kondisi tanaman belum dapat dipastikan.', 'The scan is being analyzed; the plant condition is not yet conclusive.')
+              : tr('Bukti visual belum cukup, sehingga sistem tidak memaksakan diagnosis dari pindaian ini.',
+                  'The visual evidence is not sufficient, so the system does not force a diagnosis from this scan.')));
   }
 
-  // 2. lingkungan (hanya bila ada kondisi penyakit)
+  // 2. hubungan dengan lingkungan (hanya bila ada temuan penyakit)
   final disease = r.label != null && kDiseases.contains(r.label) && r.term != 'belum dapat dipastikan';
   if (disease) {
-    if (r.label == 'Tungro') {
-      s.add(_tungroSensorText);
-    } else if (!r.envUsable) {
-      s.add(r.freshness == 'usang'
-          ? tr('Penilaian tanpa data lingkungan karena data sensor terakhir sudah lebih dari 3 jam.',
-              'Assessed without environmental data because the last sensor data is more than 3 hours old.')
-          : tr('Penilaian tanpa data lingkungan karena data sensor tidak tersedia.',
-              'Assessed without environmental data because sensor data is unavailable.'));
+    if (!r.relevance.combined) {
+      s.add(r.relevance.reasons.first);
     } else {
-      final vals = sensorSummaryText(r);
+      final vals = [
+        for (final k in r.relevance.usedFactors)
+          '${kNamaSensor[k]!.toLowerCase()} ${_fmt(r.fields[k]!.value, k == 'ph' || k == 'temp' ? 1 : 0)}${_unit(k)}',
+      ].join(', ');
       final sup = r.links.where((l) => l.supports && l.factor != 'phase').toList();
-      final no = r.links.where((l) => l.relation == 'tidak_mendukung').toList();
       final prefix = vals.isEmpty ? '' : tr('Data sensor menunjukkan $vals. ', 'Sensor data shows $vals. ');
       if (sup.isNotEmpty) {
         final f = sup.map(_factorName).join(', ');
         s.add(prefix +
-            tr('PHM menilai ${sup.length} faktor lingkungan mendukung perkembangan $name ($f).',
-                'PHM finds ${sup.length} environmental factor${sup.length == 1 ? '' : 's'} favoring $name ($f).'));
-      } else if (no.isNotEmpty) {
+            tr('Kondisi ini mendukung perkembangan $name ($f), tetapi tidak menjadi bukti tunggal penyakit.',
+                'These conditions favor $name ($f), but are not proof of the disease on their own.'));
+      } else if (r.links.any((l) => l.relation == 'tidak_mendukung')) {
         s.add(prefix +
-            tr('Kondisi lingkungan yang terukur tidak menunjukkan faktor yang mendukung perkembangan $name; '
-                    'gejala yang sudah tampak tetap perlu diperiksa.',
+            tr('Kondisi lingkungan yang terukur tidak menunjukkan faktor yang mendukung perkembangan $name; gejala yang sudah tampak tetap perlu diperiksa.',
                 'The measured conditions show no factor favoring $name; visible symptoms still need checking.'));
       } else {
         s.add(prefix +
-            tr('Data lingkungan belum cukup untuk menilai kaitannya dengan $name.',
-                'There is not enough environmental data to assess its link with $name.'));
+            tr('Data lingkungan belum cukup untuk menilai kaitannya dengan $name.', 'There is not enough environmental data to assess its link with $name.'));
       }
     }
   }
 
   // 3. fase
   final c = r.crop;
-  if (c.hst != null && c.phase != 'tidak_diketahui') {
+  if (disease && c.hst != null && c.phase != 'tidak_diketahui') {
     final v = c.variety == null || c.variety!.isEmpty ? '' : ' (${c.variety})';
     s.add(tr('Tanaman berumur ${c.hst} HST$v, fase ${phaseName(c.phase)}${c.approx ? ' (perkiraan)' : ''}.',
         'The plant is ${c.hst} DAP$v, ${phaseName(c.phase)} stage${c.approx ? ' (estimated)' : ''}.'));
@@ -980,23 +1365,19 @@ class HealthDescription {
   const HealthDescription(this.title, this.subtitle, this.notes, this.recommendations);
 }
 
-/// Teks lengkap untuk Scan AR (label, Riwayat) dan halaman pengembang (live scan).
+/// Teks lengkap untuk tampilan ringkas (live scan, Riwayat, Unity).
 HealthDescription describeHealth(PlantHealthResult r, {PlantHealthConfig cfg = const PlantHealthConfig()}) {
-  final pct = '${(r.score * 100).round()}%';
-  final src = r.confidenceSource == 'cnn' ? tr('klasifikasi CNN', 'CNN classification') : tr('deteksi YOLO', 'YOLO detection');
   final subtitle = r.term == 'belum dapat dipastikan'
       ? (r.visualNotes.contains('menunggu_cnn')
           ? tr('Menganalisis…', 'Analyzing…')
-          : tr('Arahkan kamera lebih dekat ke daun', 'Move the camera closer to the leaves'))
-      : tr('Keyakinan ${levelName(r.level)} ($pct dari $src) · Risiko ${kNamaRisiko[r.risk]!.toLowerCase()}',
-          '${levelName(r.level)} confidence ($pct from $src) · ${kNamaRisiko[r.risk]} risk');
+          : tr('${phmStatusName(r)} · arahkan kamera lebih dekat ke daun', '${phmStatusName(r)} · move the camera closer to the leaves'))
+      : tr('${phmStatusName(r)} · skor model ${phmScoreText(r)} · risiko ${kNamaRisiko[r.risk]!.toLowerCase()}',
+          '${phmStatusName(r)} · model score ${phmScoreText(r)} · ${kNamaRisiko[r.risk]} risk');
   final notes = <String>[
     healthNarrative(r),
-    for (final l in r.links)
-      if (l.relation != 'tidak_berkaitan' || l.factor != 'sensor') l.message,
-    for (final f in r.fields.values)
-      if (f.quality == 'di_luar_rentang' || f.quality == 'macet') _qualityMessage(f),
+    ...r.evidence.where((e) => !healthNarrative(r).contains(e)),
     ...r.notes,
+    ...r.limitations,
   ];
   return HealthDescription(healthTitle(r), subtitle, notes, [for (final a in r.actions) a.text]);
 }

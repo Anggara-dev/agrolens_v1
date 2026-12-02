@@ -1,11 +1,11 @@
-// Plant Health Model v5: kasus K1–K7, aturan matriks relasi, risiko, saran per fase, dan kualitas sensor.
-// Contoh A–D sama dengan PHM_v5_matriks_relasi.md bagian 8.
-import 'package:flutter_test/flutter_test.dart';
-
+// Plant Health Model: validasi SC & IoT, kasus K1–K7, gerbang relevansi, aturan matriks relasi, risiko,
+// saran per fase, dan format keluaran. Contoh A–D sama dengan PHM_v5_matriks_relasi.md bagian 8.
+// Impor lewat package: agar memakai appLang yang sama dengan lib (bahasa bawaan Indonesia).
 import 'package:agrolens_v1/ml/crop_context.dart';
 import 'package:agrolens_v1/ml/detection.dart';
 import 'package:agrolens_v1/ml/plant_health_model.dart';
 import 'package:agrolens_v1/ml/sensor_reading.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 final _now = DateTime(2026, 11, 22, 9, 0);
 
@@ -99,6 +99,10 @@ void main() {
       expect(r.actions.first.category, 'pemeriksaan_lanjutan');
       expect(r.actions.first.text, contains('tepi daun'));
     });
+    test('K5 ketat: CNN penyakit 0,68 tanpa kotak = belum dapat dipastikan', () {
+      final r = evaluatePlantHealth([], _cnn('Blight', 0.68), null, _now, plantCoverage: 0.5);
+      expect(r.term, 'belum dapat dipastikan');
+    });
     test('K6: tanpa kotak + CNN < 0,60 = belum dapat dipastikan', () {
       final r = evaluatePlantHealth([], _cnn('Blast', 0.45), null, _now, plantCoverage: 0.5);
       expect(r.caseId, 'K6');
@@ -130,6 +134,8 @@ void main() {
       expect(r.status, 'tidak_pasti');
       expect(r.label, isNull);
       expect(r.visualNotes, contains('model_bertentangan'));
+      expect(r.evidence.join(' '), contains('model klasifikasi sangat yakin tanaman sehat'));
+      expect(r.evidence.join(' '), isNot(contains('terlalu rendah')));
       expect(r.notes.join(' '), contains('model klasifikasi menilai tanaman sehat'));
       expect(r.notes.join(' '), isNot(contains('Juga terdeteksi')));
     });
@@ -167,9 +173,7 @@ void main() {
       expect(bl01.relation, 'mendukung');
       final soil = r.links.firstWhere((l) => l.factor == 'soilMoisture');
       expect(soil.relation, 'tidak_mendukung');
-      final water = r.links.firstWhere((l) => l.factor == 'waterLevel');
-      expect(water.relation, 'tidak_dapat_dinilai');
-      expect(water.message, contains('tidak diukur'));
+      expect(r.links.where((l) => l.factor == 'waterLevel'), isEmpty); // sensor tinggi air tidak dipakai
       expect(r.riskScore, 3);
       expect(r.risk, 'sedang');
       final texts = r.actions.map((a) => a.text).join(' | ');
@@ -179,7 +183,8 @@ void main() {
       expect(r.actions.length, lessThanOrEqualTo(4));
       expect(r.actions.first.category, 'pemeriksaan_lanjutan');
       final n = healthNarrative(r);
-      expect(n, contains('indikasi penyakit blas'));
+      expect(n, contains('penyakit blas'));
+      expect(n, contains('indikasi awal'));
       expect(n, contains('mendukung'));
       expect(n, isNot(contains('menyebabkan')));
     });
@@ -280,7 +285,8 @@ void main() {
       final r = evaluatePlantHealth([_box('Blast', 0.92)], _cnn('Blast', 0.8), _sensor(hist: _hist()), _now, crop: _inpari32(100));
       final d = describeHealth(r);
       expect(d.title, 'Indikasi Penyakit Blas');
-      expect(d.subtitle, contains('Risiko sedang'));
+      expect(d.subtitle, contains('risiko sedang'));
+      expect(d.subtitle, contains('Indikasi awal'));
       expect(d.recommendations, isNotEmpty);
     });
     test('istilah "positif"/"pasti terkena" tidak pernah dipakai', () {
@@ -291,6 +297,138 @@ void main() {
         expect(all, isNot(contains('pasti terkena')));
         expect(all, isNot(contains('menyebabkan')));
       }
+    });
+  });
+
+  group('gerbang relevansi SC–IoT', () {
+    test('blas + sensor segar + riwayat cukup = dianalisis bersama; pH tidak dipakai karena tidak berkaitan', () {
+      final r = evaluatePlantHealth([_box('Blast', 0.92)], _cnn('Blast', 0.8), _sensor(hist: _hist()), _now, crop: _inpari32(100));
+      expect(r.relevance.combined, isTrue);
+      expect(r.relevance.usedFactors, containsAll(['hum', 'temp', 'soil']));
+      expect(r.relevance.usedFactors, isNot(contains('ph')));
+      expect(r.relevance.excluded['ph'], contains('tidak berkaitan'));
+      expect(r.relevance.visualFinding, contains('Indikasi blas'));
+      expect(healthNarrative(r), isNot(contains('pH')));
+    });
+    test('R1: tampak sehat tidak dikaitkan dengan lingkungan', () {
+      final r = evaluatePlantHealth([], _cnn('Healthy', 0.9), _sensor(hist: _hist()), _now, plantCoverage: 0.5);
+      expect(r.relevance.combined, isFalse);
+      expect(r.relevance.gate, 'R1');
+    });
+    test('R1: belum dapat dipastikan tidak dikaitkan dengan lingkungan', () {
+      final r = evaluatePlantHealth([_box('Blast', 0.30)], _cnn('Blast', 0.9), _sensor(hist: _hist()), _now);
+      expect(r.relevance.combined, isFalse);
+      expect(r.relevance.gate, 'R1');
+      expect(r.risk, 'tidak_dapat_dinilai');
+    });
+    test('R2: tungro tidak dianalisis bersama sensor', () {
+      final r = evaluatePlantHealth([_box('Tungro', 0.9)], _cnn('Tungro', 0.9), _sensor(hist: _hist()), _now);
+      expect(r.relevance.combined, isFalse);
+      expect(r.relevance.gate, 'R2');
+      expect(r.relevance.reasons.first, contains('wereng hijau'));
+    });
+    test('R3: data usang tidak dipakai dan tidak menambah risiko', () {
+      final r = evaluatePlantHealth([_box('Blast', 0.92)], _cnn('Blast', 0.8),
+          _sensor(age: const Duration(hours: 5), hist: _hist(soilMin: 40)), _now);
+      expect(r.relevance.gate, 'R3');
+      expect(r.riskScore, 2);
+    });
+    test('R4: semua faktor relevan bermasalah = hanya temuan visual', () {
+      final r = evaluatePlantHealth([_box('Blast', 0.92)], _cnn('Blast', 0.8), _sensor(temp: 60, hum: null, soil: 0), _now);
+      expect(r.relevance.combined, isFalse);
+      expect(r.relevance.gate, 'R4');
+      expect(r.relevance.excluded['temp'], contains('di luar rentang'));
+    });
+    test('R5: kelembapan udara sesaat tanpa riwayat 24 jam tidak dipakai, faktor lain tetap dipakai', () {
+      final r = evaluatePlantHealth([_box('Blast', 0.92)], _cnn('Blast', 0.8), _sensor(), _now);
+      expect(r.relevance.combined, isTrue);
+      expect(r.relevance.usedFactors, isNot(contains('hum')));
+      expect(r.relevance.excluded['hum'], contains('riwayat 24 jam'));
+    });
+  });
+
+  group('validasi masukan SC dan IoT', () {
+    test('kotak dengan kelas/skor/koordinat tidak valid diabaikan dan dicatat', () {
+      final r = evaluatePlantHealth([
+        _box('Blast', 0.92),
+        const Detection('Wereng', 0.9, 0.1, 0.1, 0.2, 0.2), // kelas tidak didukung
+        const Detection('Blast', 1.5, 0.1, 0.1, 0.2, 0.2), // skor > 1
+        const Detection('Blast', 0.9, 0.5, 0.5, 0.4, 0.6), // x2 < x1
+      ], _cnn('Blast', 0.8), null, _now);
+      expect(r.scCheck.boxesRejected, 3);
+      expect(r.scCheck.boxesAccepted, 1);
+      expect(r.term, 'indikasi');
+      expect(r.limitations.join(' '), contains('diabaikan'));
+    });
+    test('probabilitas CNN tidak valid tidak dipakai', () {
+      final r = evaluatePlantHealth([], {'Healthy': double.nan}, null, _now, plantCoverage: 0.5);
+      expect(r.scCheck.cnnValid, isFalse);
+      expect(r.term, 'belum dapat dipastikan');
+    });
+    test('waktu sensor lebih maju dari waktu pemindaian = tidak valid, tidak dipakai', () {
+      final r = evaluatePlantHealth([_box('Blast', 0.92)], _cnn('Blast', 0.8), _sensor(age: const Duration(hours: -1), hist: _hist()), _now);
+      expect(r.freshness, 'tidak_valid');
+      expect(r.relevance.gate, 'R3');
+      expect(r.riskScore, 2);
+      expect(r.limitations.join(' '), contains('jam perangkat'));
+    });
+    test('tanaman padi dikenali dari kotak atau porsi warna tanaman', () {
+      expect(evaluatePlantHealth([_box('Blast', 0.9)], null, null, _now).scCheck.plant, 'padi');
+      expect(evaluatePlantHealth([], _cnn('Healthy', 0.9), null, _now, plantCoverage: 0.05).scCheck.plant, 'bukan_padi');
+    });
+  });
+
+  group('format keluaran', () {
+    test('status hasil: indikasi awal / perlu pemeriksaan lebih lanjut / belum meyakinkan / tidak ditemukan gejala', () {
+      expect(phmStatusName(evaluatePlantHealth([_box('Blast', 0.92)], _cnn('Blast', 0.8), null, _now)), 'Indikasi awal');
+      expect(phmStatusName(evaluatePlantHealth([_box('Blast', 0.5)], _cnn('Blast', 0.8), null, _now)), 'Perlu pemeriksaan lebih lanjut');
+      expect(phmStatusName(evaluatePlantHealth([_box('Blast', 0.3)], null, null, _now)), 'Hasil belum meyakinkan');
+      expect(phmStatusName(evaluatePlantHealth([], _cnn('Healthy', 0.9), null, _now, plantCoverage: 0.5)), 'Tidak ditemukan gejala');
+    });
+    test('gejala visual disusun dari kotak SC dan dicocokkan dengan basis pengetahuan', () {
+      final r = evaluatePlantHealth([_box('Blast', 0.92), _box('Blast', 0.8, 0.6)], _cnn('Blast', 0.8), null, _now);
+      expect(r.visual.boxes, 2);
+      expect(r.visual.pattern, 'per_bercak');
+      expect(r.visual.description, contains('2 bercak'));
+      expect(r.visual.knowledge!.pathogen, 'Pyricularia oryzae');
+      expect(r.visual.knowledge!.signs, isNotEmpty);
+    });
+    test('skor model ditampilkan sebagai skor, bukan peluang', () {
+      final r = evaluatePlantHealth([_box('Blast', 0.92)], _cnn('Blast', 0.8), null, _now);
+      expect(phmScoreText(r), contains('YOLO 92 %'));
+      expect(phmScoreText(r), contains('CNN Blas 80 %'));
+      expect(r.limitations.join(' '), contains('bukan peluang'));
+    });
+    test('interpretasi IoT: empat parameter selalu ditampilkan, faktor tak berkaitan diberi alasan', () {
+      final r = evaluatePlantHealth([_box('Blast', 0.92)], _cnn('Blast', 0.8), _sensor(hist: _hist()), _now, crop: _inpari32(100));
+      expect(r.envReadings.map((e) => e.key), ['temp', 'hum', 'soil', 'ph']);
+      final hum = r.envReadings.firstWhere((e) => e.key == 'hum');
+      expect(hum.used, isTrue);
+      expect(hum.relation, 'mendukung');
+      expect(hum.reading, contains('7 jam'));
+      final ph = r.envReadings.firstWhere((e) => e.key == 'ph');
+      expect(ph.used, isFalse);
+      expect(ph.meaning, contains('tidak berkaitan'));
+    });
+    test('alasan diagnosis memisahkan bukti visual, faktor lingkungan pendukung, dan peran data IoT', () {
+      final r = evaluatePlantHealth([_box('Blast', 0.92)], _cnn('Blast', 0.8), _sensor(hist: _hist()), _now, crop: _inpari32(100));
+      final e = r.evidence.join(' | ');
+      expect(e, contains('SC menandai 1 bercak'));
+      expect(e, contains('kedua model sepakat'));
+      expect(e, contains('mendukung perkembangan jamur blas'));
+      expect(e, contains('bukan untuk menentukan nama penyakit'));
+    });
+    test('CNN penyakit tanpa kotak dan skor sedang: tidak dipaksakan menjadi diagnosis', () {
+      final r = evaluatePlantHealth([], _cnn('Blight', 0.68), _sensor(hist: _hist()), _now, plantCoverage: 0.5);
+      expect(r.term, 'belum dapat dipastikan');
+      expect(r.label, isNull);
+      expect(r.links, isEmpty);
+      expect(r.evidence.join(' '), contains('belum cukup tinggi'));
+    });
+    test('saran disertai kode sumber basis pengetahuan', () {
+      final r = evaluatePlantHealth([_box('Blast', 0.92)], _cnn('Blast', 0.8), null, _now, crop: _inpari32(40));
+      final neck = r.actions.firstWhere((a) => a.text.contains('leher malai'));
+      expect(neck.sources, containsAll(['S3', 'S4']));
     });
   });
 
@@ -305,8 +443,22 @@ void main() {
       expect(s.rhHours90, 7);
       expect(s.tempMean, closeTo(26, 1e-9));
       expect(s.enough, isTrue);
-      expect(s.stuck, contains('temp')); // suhu persis sama di 10 data terakhir
+      expect(s.stuck, contains('temp')); // suhu persis sama selama 24 jam
       expect(s.stuck, isNot(contains('ph')));
+    });
+    test('nilai bulat yang berulang beberapa jam (tanah, pH) atau menit (udara) tidak dianggap macet', () {
+      final samples = [
+        for (var m = 0; m < 24 * 60; m++)
+          EnvSample(_now.subtract(Duration(minutes: m)),
+              temp: m < 60 ? 27.1 : 26.0, hum: m < 60 ? 80 : 75, ph: m < 12 * 60 ? 6.2 : 6.3, soil: m < 12 * 60 ? 78 : 79),
+      ];
+      expect(summarize24(samples, _now).stuck, isEmpty);
+    });
+    test('tanah dan pH yang sama persis seharian dianggap macet', () {
+      final samples = [
+        for (var m = 0; m < 24 * 60; m += 5) EnvSample(_now.subtract(Duration(minutes: m)), temp: 26 + (m % 3) * 0.1, ph: 7.0, soil: 60),
+      ];
+      expect(summarize24(samples, _now).stuck, {'ph', 'soil'});
     });
     test('nilai jenuh (RH/tanah 100 %) berulang tidak dianggap macet', () {
       final samples = [for (var m = 0; m < 30; m++) EnvSample(_now.subtract(Duration(minutes: m)), hum: 100, soil: 100)];

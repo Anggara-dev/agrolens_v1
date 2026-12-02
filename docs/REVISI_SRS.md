@@ -41,7 +41,7 @@ Pada revisi v1.3.0, bagian-bagian berikut dibiarkan seperti semula sesuai arahan
 ## 3. Daftar file
 
 **Baru**
-- `functions/index.js`, `functions/reset_logic.js`, `functions/package.json`, `functions/test/reset_logic.test.js`: server pemulihan kata sandi.
+- `firmware/functions/index.js`, `firmware/functions/reset_logic.js`, `firmware/functions/package.json`, `firmware/functions/test/reset_logic.test.js`: server pemulihan kata sandi.
 - `lib/password_reset_service.dart`, `lib/reset_http_io.dart`, `lib/reset_http_stub.dart`: klien pemulihan kata sandi.
 - `lib/password_policy.dart`: syarat kata sandi FR-07.
 - `lib/land.dart`: entitas Lahan.
@@ -71,7 +71,7 @@ Pada revisi v1.3.0, bagian-bagian berikut dibiarkan seperti semula sesuai arahan
 
 | Pengujian | Hasil | Keterangan |
 |---|---|---|
-| Logika server pemulihan kata sandi (`cd functions && npm test`) | **10/10 lulus** | Dijalankan saat revisi (Node 22). Mencakup kode 6 digit tersimpan sebagai hash, jeda kirim ulang 60 detik, sekali pakai, 5 kali salah, kedaluwarsa, token, syarat sandi, dan pesan Bahasa Indonesia. |
+| Logika server pemulihan kata sandi (`cd firmware/functions && npm test`) | **10/10 lulus** | Dijalankan saat revisi (Node 22). Mencakup kode 6 digit tersimpan sebagai hash, jeda kirim ulang 60 detik, sekali pakai, 5 kali salah, kedaluwarsa, token, syarat sandi, dan pesan Bahasa Indonesia. |
 | Sintaks seluruh file Dart (64 file `lib/` dan `test/`) | **Lulus** | Kurung, string, dan interpolasi seimbang di semua file. |
 | Seluruh unit dan widget test Dart (`flutter test`) | **473 test lulus** | Dijalankan ulang pada November 2026 (Flutter 3.47.4), sudah termasuk test validasi sensor, kemungkinan penyakit lain, dan lembar detail. Saat revisi v1.3.0 dibuat, Flutter SDK belum tersedia sehingga test baru dijalankan kemudian. |
 | Uji Model (golden) dan Benchmark di HP | 10/10 (sebelum revisi) | Revisi tidak mengubah `lib/ml/` maupun model. Jalankan ulang Uji Model untuk konfirmasi. |
@@ -117,10 +117,10 @@ flutter run --release
    ```bash
    npm install -g firebase-tools
    firebase login
-   cd functions
+   cd firmware/functions
    npm install
    npm test
-   cd ..
+   cd ../..
    firebase functions:secrets:set SMTP_USER
    firebase functions:secrets:set SMTP_PASS
    firebase deploy --only database,functions

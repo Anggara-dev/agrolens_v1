@@ -80,7 +80,7 @@ class ScanResult {
   final String? cropPhase; // vegetatif | reproduktif | pemasakan | lewat_umur | tidak_diketahui
   final int? hst;
   final String? variety;
-  final String? sensorFreshness; // terkini | terlambat | usang | tidak_tersedia
+  final String? sensorFreshness; // terkini | terlambat | usang | tidak_valid | tidak_tersedia
   final Map<String, String>? sensorQuality; // temp/hum/ph/soil -> ok | tidak_tersedia | di_luar_rentang | macet
   final Map<String, double>? sensorValues; // hanya nilai yang dipakai/terbaca (tanpa angka bawaan)
   const ScanResult(this.health, this.maturity, this.pest, this.note,

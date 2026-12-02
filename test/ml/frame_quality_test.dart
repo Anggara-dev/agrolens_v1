@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:agrolens_v1/ml/frame_quality.dart';
+import 'package:agrolens_v1/ml/scan_validator.dart';
 
 Uint8List _solid(int w, int h, int r, int g, int b) {
   final out = Uint8List(w * h * 3);
@@ -25,6 +26,30 @@ void main() {
   test('meanLuma: data tidak lengkap = 0 (tidak melempar)', () {
     expect(meanLuma(Uint8List(10), 48, 64), 0);
     expect(meanLuma(Uint8List(0), 0, 0), 0);
+  });
+
+  test('cnnDue: belum ada hasil, gilirannya, atau akan kedaluwarsa', () {
+    expect(cnnDue(cnnAgeMs: null, frameNo: 1, every: 3, inferenceMs: 0), isTrue);
+    expect(cnnDue(cnnAgeMs: 300, frameNo: 3, every: 3, inferenceMs: 200), isTrue);
+    expect(cnnDue(cnnAgeMs: 300, frameNo: 1, every: 3, inferenceMs: 200), isFalse);
+    expect(cnnDue(cnnAgeMs: 1500, frameNo: 1, every: 3, inferenceMs: 400), isTrue);
+  });
+
+  test('hasil sehat (K4, bergantung CNN) tetap tervalidasi pada semua jeda analisis', () {
+    const inference = 400;
+    for (var gap = 500; gap <= 2500; gap += 100) {
+      final v = ScanValidator();
+      int? cnnMs;
+      var valid = false;
+      for (var i = 0; i < 20; i++) {
+        final start = i * gap, done = start + inference;
+        if (cnnDue(cnnAgeMs: cnnMs == null ? null : start - cnnMs, frameNo: i, every: 3, inferenceMs: inference)) cnnMs = done;
+        final fresh = done - cnnMs! < kCnnFreshMs;
+        expect(fresh, isTrue, reason: 'jeda $gap ms, frame $i');
+        valid = v.add(done, fresh ? 'aman' : 'tidak_pasti', fresh ? 'Healthy' : null, fresh ? 0.95 : 0) != null || valid;
+      }
+      expect(valid, isTrue, reason: 'jeda $gap ms');
+    }
   });
 
   test('frameIssue: bergerak, gelap, atau layak', () {

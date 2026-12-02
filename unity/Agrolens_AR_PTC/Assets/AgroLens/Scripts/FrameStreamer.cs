@@ -52,7 +52,7 @@ namespace AgroLens.AR
         /// <summary>
         /// Kecepatan gerak gambar (derajat/detik) = putar + geser dilihat dari tanaman sejauh [AssumedDepth].
         /// Dikirim ke Flutter sebagai <c>motion</c>; frame di atas 40°/s tidak dianalisis (buram karena gerak).
-        /// Geser ikut dihitung karena uji di HP: HP yang digeser cepat ke samping hanya berputar ±26°/s.
+        /// Geser ikut dihitung karena HP yang digeser ke samping hampir tidak berputar (di HP tercatat paling tinggi ±26°/s).
         /// </summary>
         public float ImageMotion => AngularSpeed + Mathf.Rad2Deg * LinearSpeed / AssumedDepth;
 

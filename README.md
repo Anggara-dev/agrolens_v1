@@ -24,7 +24,7 @@ Alur sistem: **Kamera + Sensor → Analisis → Penilaian Kesehatan → Visualis
 | Augmented Reality berbasis ARCore | ✅ Mode **Scan AR**: label hasil menempel pada tanaman lewat Anchor ARCore (FR-33 – FR-36). Tombol **Deteksi** langsung membuka Scan AR; HP tanpa ARCore mendapat penjelasan bahwa Scan membutuhkan ARCore |
 | Tampilan Scan AR versi Unity | 🟡 Proyek Unity ([`unity/Agrolens_AR_PTC`](unity/Agrolens_AR_PTC), AR Foundation + ARCore) selesai dan berjalan dalam mode demo: HUD pindai, label 3D, lembar detail berisi faktor lingkungan PHM v5 dan penyakit lain yang juga terdeteksi ([`docs/UNITY_SCAN_AR.md`](docs/UNITY_SCAN_AR.md)). Disematkan ke aplikasi lewat `flutter_embed_unity`: tombol **Deteksi** selalu membuka tampilan Unity (Scan AR native sudah dihapus). Tampilan baru: kartu hasil (istilah PHM v5, risiko, saran utama), panduan singkat saat pertama dibuka, dan dok bawah (Bersihkan · tombol pindai untuk jeda/lanjut · Panduan) |
 | AI Assistant (Ask AgroLens) | ✅ NLP on-device (Naive Bayes + pipeline Bahasa Indonesia, [`docs/nlp.md`](docs/nlp.md)); berjalan tanpa internet |
-| Pemulihan kata sandi dengan kode 6 digit (FR-05 s.d. FR-08) | ✅ Cloud Functions [`functions/`](functions/) + halaman Verifikasi Kode & Kata Sandi Baru. Bila fungsi belum di-deploy, aplikasi menawarkan tautan pemulihan Firebase sebagai cadangan |
+| Pemulihan kata sandi dengan kode 6 digit (FR-05 s.d. FR-08) | ✅ Cloud Functions [`firmware/functions/`](firmware/functions/) + halaman Verifikasi Kode & Kata Sandi Baru. Bila fungsi belum di-deploy, aplikasi menawarkan tautan pemulihan Firebase sebagai cadangan |
 | Data Lahan (ERD entitas Lahan) | ✅ Akun → Data Lahan; dipakai di Utama, Monitor, dan pengingat jadwal panen |
 | Dukungan iOS | ⛔ Di luar ruang lingkup tahap ini (SRS 1.2) |
 
@@ -140,10 +140,10 @@ agrolens_v1/
 │   └── golden/             # Data uji pencocokan hasil model (golden)
 ├── database.rules.json     # Firebase Security Rules
 ├── firmware/
+│   ├── functions/          # Cloud Functions: kode 6 digit pemulihan kata sandi
 │   └── agrolens_esp32/     # Firmware ESP32: baca sensor, OLED, kirim ke Firebase (lihat README di dalamnya)
 ├── firebase.json
 ├── docs/                   # REVISI_SRS, SCAN_AR, UNITY_SCAN_AR, evaluasi_model, firebase, nlp, screenshot
-├── functions/              # Cloud Functions: kode 6 digit pemulihan kata sandi
 ├── test/                   # Unit dan widget test (ML, PHM v5, NLP, Scan AR, Riwayat, kata sandi, lahan, notifikasi)
 ├── tools/                  # Skrip pendukung (pelatihan NLP, uji gerbang kotak deteksi)
 ├── unity/

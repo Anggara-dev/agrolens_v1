@@ -14,7 +14,17 @@ const Map<String, (double, double)> kValidRange = {
   'soil': (1.0, 100.0), // %; 0 = titik kalibrasi udara kering (probe tidak menyentuh tanah)
 };
 
-/// Jumlah pembacaan riwayat berturut-turut yang persis sama agar sensor dianggap macet (nilai awal).
+/// Lama nilai riwayat persis sama tanpa berubah agar sensor dianggap macet (nilai rancangan, belum diuji
+/// di lahan). Sengaja panjang: firmware mengirim nilai yang dibulatkan (tanah 1 %, lainnya 0,1), sehingga
+/// sensor sehat pun wajar mengulang angka yang sama beberapa menit (udara) atau beberapa jam (tanah, pH).
+const Map<String, Duration> kStuckFor = {
+  'temp': Duration(hours: 3),
+  'hum': Duration(hours: 3),
+  'ph': Duration(hours: 20),
+  'soil': Duration(hours: 20),
+};
+
+/// Jumlah pembacaan identik minimal di dalam [kStuckFor], agar riwayat yang jarang tidak disebut macet.
 const int kStuckRun = 10;
 
 /// Nilai jenuh yang sah walaupun berulang (RH 100 % saat embun, tanah 100 % saat tergenang).
@@ -81,7 +91,7 @@ class EnvSummary {
   final int? rhHours85; // jumlah jam dengan rata-rata RH >= 85 %
   final double? tempMean; // suhu rata-rata 24 jam
   final double? soilMin; // kelembapan tanah per jam terendah
-  final Set<String> stuck; // field yang macet (>= kStuckRun nilai identik terakhir)
+  final Set<String> stuck; // field yang macet (nilai identik selama kStuckFor)
 
   const EnvSummary({
     required this.until,
@@ -97,7 +107,7 @@ class EnvSummary {
 }
 
 /// Menghitung ringkasan 24 jam terakhir dari [samples] (urutan bebas).
-EnvSummary summarize24(List<EnvSample> samples, DateTime now, {int stuckRun = kStuckRun}) {
+EnvSummary summarize24(List<EnvSample> samples, DateTime now) {
   final from = now.subtract(const Duration(hours: 24));
   final win = samples.where((s) => !s.time.isBefore(from) && !s.time.isAfter(now)).toList()
     ..sort((a, b) => a.time.compareTo(b.time));
@@ -131,18 +141,25 @@ EnvSummary summarize24(List<EnvSample> samples, DateTime now, {int stuckRun = kS
   final sl = hourly('soil');
   double? mean(List<double> v) => v.isEmpty ? null : v.reduce((a, b) => a + b) / v.length;
 
-  // sensor macet: kStuckRun pembacaan terakhir persis sama (kecuali nilai jenuh yang sah)
+  // sensor macet: nilai terakhir persis sama selama kStuckFor (kecuali nilai jenuh yang sah)
   final stuck = <String>{};
   for (final k in kValidRange.keys) {
-    final vals = [for (final s in win) s.valueOf(k)].whereType<double>().toList();
-    if (vals.length < stuckRun) continue;
-    final tail = vals.sublist(vals.length - stuckRun);
-    final first = tail.first;
-    if (tail.every((v) => v == first)) {
-      final sat = kSaturationOk[k];
-      if (sat != null && first >= sat) continue;
-      stuck.add(k);
+    double? last;
+    DateTime? end, since;
+    var n = 0;
+    for (final s in win.reversed) {
+      final v = s.valueOf(k);
+      if (v == null) continue;
+      if (last != null && v != last) break;
+      last = v;
+      end ??= s.time;
+      since = s.time;
+      n++;
     }
+    if (last == null || n < kStuckRun) continue;
+    final sat = kSaturationOk[k];
+    if (sat != null && last >= sat) continue;
+    if (end!.difference(since!) >= kStuckFor[k]!) stuck.add(k);
   }
 
   return EnvSummary(

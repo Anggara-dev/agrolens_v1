@@ -44,6 +44,15 @@ enum HeatMode {
 /// Jeda minimal antar-analisis pada [HeatMode.slow].
 const int kSlowAnalysisGapMs = 1500;
 
+/// Hasil CNN hanya dipakai bila umurnya di bawah ini (ScanSession).
+const int kCnnFreshMs = 2000;
+
+/// true bila CNN harus dijalankan pada frame ini: belum ada hasil, sudah gilirannya ([frameNo] kelipatan
+/// [every]), atau hasil lama akan kedaluwarsa saat frame ini selesai. Tanpa syarat terakhir, analisis yang
+/// diperlambat ([HeatMode.slow]) membuat hasil CNN hilang-timbul sehingga hasil Scan tidak pernah tervalidasi.
+bool cnnDue({required int? cnnAgeMs, required int frameNo, required int every, required int inferenceMs}) =>
+    cnnAgeMs == null || frameNo % every == 0 || cnnAgeMs + inferenceMs >= kCnnFreshMs - 200;
+
 /// Status 3 tidak lagi menjeda analisis. Uji di Infinix X6833B: HP ini menyatakan status 3 saat CPU baru
 /// 55 °C (kulit ±47 °C), yang tercapai ±2 menit setelah Scan AR dibuka di ruangan sejuk, sehingga analisis
 /// hampir selalu terjeda. Di status 3 analisis diperlambat (beban model turun ±50 % dari mode hemat);

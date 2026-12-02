@@ -121,7 +121,8 @@ void main() {
       final en = phmCheckJson(r);
       expect(en['v'], id['v']); // hanya teks yang berubah, bukan hasil
       expect(en['h'], startsWith('Risk: '));
-      expect([for (final c in en['c'] as List) c['s']], contains('Water level'));
+      expect([for (final c in en['c'] as List) c['s']], contains('Air humidity'));
+      expect([for (final c in en['c'] as List) c['s']], isNot(contains('Water level'))); // sensor tinggi air tidak dipakai
     });
   });
 
