@@ -2,7 +2,7 @@
 // Dart murni. Kembaran class ScanValidator di agrolens_reference.py.
 
 class ValidationEvent {
-  final String key; // "status:label"
+  final String key; // "status:label" frame yang memicu validasi
   final int startMs; // Waktu_Mulai_Deteksi
   final int validatedMs; // Waktu_Validasi
   final int frames;
@@ -13,9 +13,10 @@ class ValidationEvent {
 
 class _Entry {
   final int t;
-  final String key;
+  final String key; // kelompok: indikasi dan dugaan penyakit yang sama dihitung satu hasil
+  final String status;
   final double score;
-  const _Entry(this.t, this.key, this.score);
+  const _Entry(this.t, this.key, this.status, this.score);
 }
 
 class ScanValidator {
@@ -57,8 +58,11 @@ class ScanValidator {
 
   /// Tambahkan hasil satu frame. Mengembalikan event tepat sekali saat hasil menjadi valid.
   ValidationEvent? add(int tMs, String status, String? label, double score) {
-    final key = '$status:${label ?? 'None'}';
-    _window.add(_Entry(tMs, key, score));
+    // Skor yang naik-turun di sekitar ambang membuat status berganti indikasi <-> dugaan, padahal penyakitnya
+    // sama. Kestabilan dinilai dari penyakitnya.
+    final group = status == 'terindikasi' || status == 'waspada' ? 'penyakit' : status;
+    final key = '$group:${label ?? 'None'}';
+    _window.add(_Entry(tMs, key, status, score));
     _window.removeWhere((e) => tMs - e.t > stableMs);
 
     final counts = <String, int>{};
@@ -86,11 +90,15 @@ class ScanValidator {
     }
     if (key == cand) _streakFrames++;
     if (_validatedKey == cand) return null;
+    // Hanya frame yang sesuai hasil stabil yang boleh memicu: hasil frame inilah yang ditampilkan dan disimpan.
+    if (key != cand) return null;
     final same = _window.where((e) => e.key == cand).toList();
+    final own = same.where((e) => e.status == status).length;
+    if (own * 2 < same.length) return null; // status frame ini minoritas: tunggu frame berikutnya
     final mean = same.fold<double>(0, (a, e) => a + e.score) / same.length;
     if (tMs - _sinceMs! >= stableMs && _streakFrames >= minFrames && mean >= minMeanScore) {
       _validatedKey = cand;
-      return ValidationEvent(cand, _sinceMs!, tMs, _streakFrames, mean);
+      return ValidationEvent('$status:${label ?? 'None'}', _sinceMs!, tMs, _streakFrames, mean);
     }
     return null;
   }

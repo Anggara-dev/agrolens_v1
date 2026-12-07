@@ -20,6 +20,14 @@ import '../../ml/scan_validator.dart';
 import '../../ml/scan_worker_stub.dart' if (dart.library.ffi) '../../ml/scan_worker.dart';
 import '../../ml/sensor_reading.dart';
 
+/// Skor untuk kestabilan hasil (bukan skor yang ditampilkan). Bila CNN memberi kelas yang sama, buktinya
+/// rata-rata kedua model: bercak kecil (blas) jarang mendapat skor YOLO >= 0,45, sehingga tanpa ini dugaan
+/// 0,35–0,45 yang didukung CNN tidak pernah tervalidasi.
+double validationScore(PlantHealthResult h, Map<String, double>? cnn) {
+  final c = cnn?[h.label];
+  return h.modelsAgree && c != null && c > h.score ? (h.score + c) / 2 : h.score;
+}
+
 class ScanSession extends ChangeNotifier {
   final SensorSource sensors;
   final CropSource crops; // PHM v5: konteks tanaman (fase) lahan aktif
@@ -177,7 +185,7 @@ class ScanSession extends ChangeNotifier {
     final h = evaluatePlantHealth(detections, cnnProbs, sensors.latest(), now,
         cfg: config, crop: crops.current(now), plantCoverage: plantCoverage);
     health = h;
-    final ev = validator.add(now.millisecondsSinceEpoch, h.status, h.label, h.score);
+    final ev = validator.add(now.millisecondsSinceEpoch, h.status, h.label, validationScore(h, cnnProbs));
     if (ev != null) {
       onValidated?.call(h, ev, detections, frame);
     }

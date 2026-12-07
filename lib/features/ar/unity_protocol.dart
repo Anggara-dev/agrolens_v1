@@ -187,6 +187,7 @@ Map<String, dynamic> validatedMsg({
   required String status,
   String? term,
   String? risk,
+  String? riskWhy,
   required String level,
   required Color color,
   required double score,
@@ -213,9 +214,12 @@ Map<String, dynamic> validatedMsg({
       // lingkungan (rendah | sedang | tinggi | tidak_dapat_dinilai) untuk chip dan lencana di kartu Unity.
       if (term != null) 'term': term,
       if (risk != null) 'risk': risk,
+      // alasan tingkat risiko (riskWhyText), ditampilkan di bawah baris risiko pada lembar detail
+      if (riskWhy != null && riskWhy.isNotEmpty) 'riskWhy': riskWhy,
       'level': level,
       'color': colorHex(color),
-      'score': _r3(score.clamp(0.0, 1.0)),
+      // persen bulat (mis. 0,695 -> 0,70) agar angka di Unity sama dengan tingkat keyakinan PHM
+      'score': (score.clamp(0.0, 1.0) * 100).round() / 100,
       'advice': advice,
       if (check != null) 'check': check,
       'saved': saved,
@@ -273,7 +277,7 @@ Map<String, dynamic> phmCheckJson(PlantHealthResult h) {
         for (final n in h.alsoDetected)
           {
             'l': n,
-            'sc': _r3((h.fused[n] ?? 0.0).clamp(0.0, 1.0).toDouble()),
+            'sc': _r3((h.alsoDetectedScores[n] ?? h.fused[n] ?? 0.0).clamp(0.0, 1.0).toDouble()),
             'v': 'tidak_dicek',
             'h': tr('Juga terdeteksi kamera', 'Also detected by the camera'),
             's': '',

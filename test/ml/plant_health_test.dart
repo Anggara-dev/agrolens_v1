@@ -91,8 +91,8 @@ void main() {
       expect(r.risk, 'rendah');
       expect(r.notes.first, contains('periksa beberapa rumpun'));
     });
-    test('K5: tanpa kotak + CNN penyakit >= 0,60 = dugaan; HDB: saran pertama periksa tepi daun (SC-02)', () {
-      final r = evaluatePlantHealth([], _cnn('Blight', 0.90), null, _now, plantCoverage: 0.5);
+    test('K5: tanpa kotak + CNN penyakit >= 0,95 = dugaan; HDB: saran pertama periksa tepi daun (SC-02)', () {
+      final r = evaluatePlantHealth([], _cnn('Blight', 0.96), null, _now, plantCoverage: 0.5);
       expect(r.caseId, 'K5');
       expect(r.term, 'dugaan');
       expect(r.label, 'Blight');
@@ -115,8 +115,8 @@ void main() {
       expect(r.term, 'belum dapat dipastikan');
       expect(r.visualNotes, contains('bukan_tanaman'));
     });
-    test('K7: hanya kotak < 0,35 = belum dapat dipastikan', () {
-      final r = evaluatePlantHealth([_box('Blast', 0.30)], _cnn('Blast', 0.9), null, _now);
+    test('K7: hanya kotak < 0,35 dan CNN < 0,85 = belum dapat dipastikan', () {
+      final r = evaluatePlantHealth([_box('Blast', 0.30)], _cnn('Blast', 0.8), null, _now);
       expect(r.caseId, 'K7');
       expect(r.term, 'belum dapat dipastikan');
     });
@@ -159,6 +159,29 @@ void main() {
       expect(evaluatePlantHealth([_box('Blight', 0.65)], _cnn('Blast', 0.99), null, _now).caseId, 'K3');
       expect(evaluatePlantHealth([_box('Blight', 0.65)], _cnn('Blight', 0.9999), null, _now).caseId, 'K1');
     });
+    test('kotak lemah (< 0,35) tidak membungkam CNN yang yakin, untuk semua penyakit', () {
+      for (final d in kDiseases) {
+        for (final box in kDiseases) {
+          final r = evaluatePlantHealth([_box(box, 0.30)], _cnn(d, 0.95), null, _now, plantCoverage: 0.8);
+          expect((r.caseId, r.label, r.term), ('K5', d, 'dugaan'), reason: 'kotak $box, CNN $d');
+        }
+        // CNN belum yakin, atau bukan tanaman: tetap belum dapat dipastikan
+        expect(evaluatePlantHealth([_box(d, 0.30)], _cnn(d, 0.80), null, _now, plantCoverage: 0.8).caseId, 'K7');
+        expect(evaluatePlantHealth([_box(d, 0.30)], _cnn(d, 0.95), null, _now, plantCoverage: 0.05).caseId, 'K7');
+      }
+      expect(evaluatePlantHealth([_box('Blast', 0.30)], _cnn('Healthy', 0.97), null, _now, plantCoverage: 0.8).caseId, 'K4');
+      expect(evaluatePlantHealth([_box('Blast', 0.30)], _cnn('Healthy', 0.90), null, _now, plantCoverage: 0.8).caseId, 'K7');
+    });
+    test('kotak 0,35–0,50 + CNN >= 0,95 pada penyakit lain = penyakit CNN, kotaknya tetap disebut', () {
+      final r = evaluatePlantHealth([_box('Tungro', 0.42)], _cnn('Blast', 0.98), null, _now, plantCoverage: 0.8);
+      expect((r.caseId, r.label), ('K5', 'Blast'));
+      expect(r.alsoDetected, ['Tungro']);
+      // CNN kurang yakin, kotak cukup yakin, atau bercak banyak: hasil YOLO tetap dipakai
+      expect(evaluatePlantHealth([_box('Tungro', 0.42)], _cnn('Blast', 0.9), null, _now).label, 'Tungro');
+      expect(evaluatePlantHealth([_box('Tungro', 0.55)], _cnn('Blast', 0.98), null, _now).label, 'Tungro');
+      final many = [for (var i = 0; i < 3; i++) _box('Blast', 0.42, 0.1 + i * 0.2)];
+      expect(evaluatePlantHealth(many, _cnn('Blight', 0.98), null, _now).label, 'Blast');
+    });
     test('kotak Healthy (model lama) tidak dianggap penyakit', () {
       final r = evaluatePlantHealth([const Detection('Healthy', 0.9, 0, 0, 1, 1)], _cnn('Healthy', 0.9), null, _now);
       expect(r.term, 'tampak sehat');
@@ -166,7 +189,7 @@ void main() {
   });
 
   group('contoh matriks relasi bagian 8', () {
-    test('Contoh A: blas, RH>=90% 7 jam, 26 °C, tanah 80 %, lewat umur -> risiko sedang', () {
+    test('Contoh A: blas, RH>=90% 7 jam, 26 °C, tanah 80 %, lewat umur -> risiko tinggi', () {
       final r = evaluatePlantHealth([_box('Blast', 0.92)], _cnn('Blast', 0.8), _sensor(hist: _hist()), _now, crop: _inpari32(100));
       final bl01 = r.links.firstWhere((l) => l.factor == 'airHumidity');
       expect(bl01.ruleId, 'BL-01');
@@ -174,8 +197,8 @@ void main() {
       final soil = r.links.firstWhere((l) => l.factor == 'soilMoisture');
       expect(soil.relation, 'tidak_mendukung');
       expect(r.links.where((l) => l.factor == 'waterLevel'), isEmpty); // sensor tinggi air tidak dipakai
-      expect(r.riskScore, 3);
-      expect(r.risk, 'sedang');
+      expect(r.riskScore, 5); // indikasi keyakinan tinggi 4 + 1 faktor lingkungan
+      expect(r.risk, 'tinggi');
       final texts = r.actions.map((a) => a.text).join(' | ');
       expect(texts, contains('leher malai'));
       expect(texts, contains('tanaman basah'));
@@ -188,11 +211,11 @@ void main() {
       expect(n, contains('mendukung'));
       expect(n, isNot(contains('menyebabkan')));
     });
-    test('Contoh B: RH>=90% hanya 1 jam -> BL-01b tidak mendukung, risiko sedang', () {
+    test('Contoh B: RH>=90% hanya 1 jam -> BL-01b tidak mendukung, risiko tetap tinggi (dari keyakinan)', () {
       final r = evaluatePlantHealth([_box('Blast', 0.92)], _cnn('Blast', 0.8), _sensor(hist: _hist(rh90: 1)), _now, crop: _inpari32(100));
       expect(r.links.firstWhere((l) => l.factor == 'airHumidity').ruleId, 'BL-01b');
-      expect(r.riskScore, 2);
-      expect(r.risk, 'sedang');
+      expect(r.riskScore, 4);
+      expect(r.risk, 'tinggi');
     });
     test('Contoh C: tungro dugaan di fase vegetatif -> sensor tidak berkaitan, risiko sedang', () {
       final r = evaluatePlantHealth([_box('Tungro', 0.62)], _cnn('Tungro', 0.9), _sensor(hist: _hist()), _now, crop: _inpari32(30));
@@ -209,6 +232,133 @@ void main() {
       expect(r.links, isEmpty);
       // kondisi lingkungan mendukung penyakit jamur -> catatan pencegahan, risiko tetap rendah
       expect(r.notes.join(' '), contains('lanjutkan pemantauan'));
+    });
+  });
+
+  group('pengaman salah baca (uji foto asli IRRI/Bugwood)', () {
+    test('daun Tungro terbaca CNN Blas 0,88 tanpa kotak YOLO = belum dapat dipastikan, bukan Dugaan Blas', () {
+      final r = evaluatePlantHealth([], {'Blight': 0.11, 'Blast': 0.88, 'Brown Spot': 0.0, 'Healthy': 0.0, 'Tungro': 0.01}, null, _now);
+      expect(r.term, 'belum dapat dipastikan');
+      expect(r.label, isNull);
+    });
+    test('CNN saja tanpa kotak: Blas / Bercak Cokelat / HDB perlu >= 0,95, Tungro cukup >= 0,85', () {
+      for (final d in ['Blast', 'Brown Spot', 'Blight']) {
+        expect(evaluatePlantHealth([], _cnn(d, 0.90), null, _now).term, 'belum dapat dipastikan', reason: d);
+        final r = evaluatePlantHealth([], _cnn(d, 0.96), null, _now);
+        expect(r.term, 'dugaan', reason: d);
+        expect(r.label, d, reason: d);
+      }
+      final t = evaluatePlantHealth([], _cnn('Tungro', 0.90), null, _now);
+      expect(t.term, 'dugaan');
+      expect(t.label, 'Tungro');
+    });
+    test('foto Bercak Cokelat: 4 kotak Blas lemah (< 0,50) tidak mengalahkan CNN Bercak Cokelat 0,99', () {
+      final dets = [_box('Blast', 0.47), _box('Blast', 0.32, 0.5), _box('Blast', 0.31, 0.6), _box('Blast', 0.25, 0.7)];
+      final r = evaluatePlantHealth(dets, {'Blight': 0.01, 'Blast': 0.0, 'Brown Spot': 0.99, 'Healthy': 0.0, 'Tungro': 0.0}, null, _now);
+      expect(r.label, 'Brown Spot');
+      expect(r.term, 'dugaan');
+      expect(r.alsoDetected, ['Blast']); // kotak Blas tetap disebut
+    });
+    test('model berbeda pendapat: kelas CNN (>= 0,20) disebut sebagai kemungkinan lain', () {
+      final r = evaluatePlantHealth([_box('Blast', 0.86)], {'Blight': 0.64, 'Blast': 0.36, 'Brown Spot': 0.0, 'Healthy': 0.0, 'Tungro': 0.0}, null, _now);
+      expect(r.label, 'Blast');
+      expect(r.term, 'dugaan');
+      expect(r.alsoDetected, ['Blight']);
+      expect(r.alsoDetectedScores['Blight'], closeTo(0.64, 1e-9));
+      expect(r.notes.join(' '), contains('Juga terdeteksi: Hawar Daun Bakteri 64%'));
+      // HDB dengan Tungro sebagai kemungkinan kedua: Tungro ikut disebut
+      final b = evaluatePlantHealth([_box('Blight', 0.8)], {'Blight': 0.7, 'Blast': 0.0, 'Brown Spot': 0.0, 'Healthy': 0.0, 'Tungro': 0.3}, null, _now);
+      expect(b.alsoDetected, ['Tungro']);
+    });
+  });
+
+  group('risiko selaras dengan tingkat keyakinan (PHM v5.2)', () {
+    test('indikasi keyakinan tinggi tanpa sensor = risiko tinggi, untuk keempat penyakit', () {
+      for (final d in kDiseases) {
+        final r = evaluatePlantHealth([_box(d, 0.8)], _cnn(d, 0.8), null, _now);
+        expect(r.term, 'indikasi', reason: d);
+        expect(r.level, 'tinggi', reason: d);
+        expect(r.risk, 'tinggi', reason: d);
+        expect(r.riskReasons.first, contains('keyakinan tinggi'), reason: d);
+      }
+    });
+    test('kasus layar: blas YOLO 0,57 dikuatkan CNN 0,95 = keyakinan 76 % (tinggi), risiko tinggi', () {
+      final r = evaluatePlantHealth([_box('Blast', 0.57)], _cnn('Blast', 0.95), null, _now);
+      expect(r.term, 'indikasi');
+      expect(r.score, closeTo(0.76, 1e-9));
+      expect(r.level, 'tinggi');
+      expect(r.risk, 'tinggi');
+      expect(healthNarrative(r), contains('Tingkat risiko tinggi karena indikasi (kedua model sepakat) dengan keyakinan tinggi'));
+    });
+    test('indikasi keyakinan sedang = risiko sedang; naik ke tinggi bila >= 2 poin faktor pendukung', () {
+      final a = evaluatePlantHealth([_box('Blast', 0.39)], _cnn('Blast', 0.99), null, _now);
+      expect(a.term, 'indikasi');
+      expect(a.level, 'sedang');
+      expect(a.risk, 'sedang');
+      final b = evaluatePlantHealth([_box('Blast', 0.39)], _cnn('Blast', 0.99), _sensor(hist: _hist(soilMin: 55)), _now,
+          crop: _inpari32(20));
+      expect(b.level, 'sedang');
+      expect(b.risk, 'tinggi');
+    });
+    test('dugaan keyakinan tinggi dibatasi sedang (dengan alasan), naik ke tinggi bila didukung lapangan', () {
+      final a = evaluatePlantHealth([_box('Blight', 0.85)], _cnn('Brown Spot', 0.7), null, _now);
+      expect(a.term, 'dugaan');
+      expect(a.level, 'tinggi');
+      expect(a.risk, 'sedang');
+      expect(a.riskReasons.first, contains('dibatasi sedang'));
+      final b = evaluatePlantHealth([_box('Blast', 0.85)], _cnn('Blight', 0.7), _sensor(hist: _hist(soilMin: 55)), _now,
+          crop: _inpari32(20));
+      expect(b.term, 'dugaan');
+      expect(b.risk, 'tinggi');
+    });
+    test('dugaan keyakinan rendah = risiko rendah; faktor pendukung menaikkan paling banyak satu tingkat', () {
+      final a = evaluatePlantHealth([_box('Blast', 0.40)], _cnn('Blight', 0.6), null, _now);
+      expect(a.term, 'dugaan');
+      expect(a.level, 'rendah');
+      expect(a.risk, 'rendah');
+      final b = evaluatePlantHealth([_box('Blast', 0.40)], _cnn('Blight', 0.6), _sensor(hist: _hist(soilMin: 55)), _now,
+          crop: _inpari32(20));
+      expect(b.risk, 'sedang'); // bukan tinggi walau banyak faktor mendukung
+    });
+    test('tingkat keyakinan mengikuti persen yang ditampilkan: 69,5 % = 70 % tinggi, 49,5 % = 50 % sedang', () {
+      // dikuatkan CNN: keyakinan = rata-rata YOLO dan CNN
+      final a = evaluatePlantHealth([_box('Blast', 0.39)], _cnn('Blast', 1.0), null, _now); // 0,695
+      expect((a.score * 100).round(), 70);
+      expect(a.level, 'tinggi');
+      expect(a.risk, 'tinggi');
+      final b = evaluatePlantHealth([_box('Blast', 0.38)], _cnn('Blast', 1.0), null, _now); // 0,69
+      expect(b.level, 'sedang');
+      expect(b.risk, 'sedang');
+      final c = evaluatePlantHealth([_box('Brown Spot', 0.495)], _cnn('Blight', 0.6), null, _now); // dugaan 49,5 %
+      expect(c.term, 'dugaan');
+      expect(c.level, 'sedang');
+      final d = evaluatePlantHealth([_box('Brown Spot', 0.494)], _cnn('Blight', 0.6), null, _now);
+      expect(d.level, 'rendah');
+      expect(d.risk, 'rendah');
+    });
+    test('risiko tidak pernah di bawah dasar keyakinan dan tidak lebih dari satu tingkat di atasnya', () {
+      const rank = {'rendah': 0, 'sedang': 1, 'tinggi': 2};
+      final sensors = <SensorReading?>[null, _sensor(hist: _hist()), _sensor(hist: _hist(soilMin: 55, rh90: 12, t: 30))];
+      for (final d in kDiseases) {
+        for (final other in [d, ...kYoloLabels.where((n) => n != d)]) {
+          for (final c in [0.36, 0.45, 0.55, 0.65, 0.75, 0.9]) {
+            for (final p in [0.6, 0.96]) {
+              for (final s in sensors) {
+                for (final hst in [20, 60, 100]) {
+                  final r = evaluatePlantHealth([_box(d, c)], _cnn(other, p), s, _now, crop: _inpari32(hst));
+                  if (r.term != 'indikasi' && r.term != 'dugaan') continue;
+                  final base = r.term == 'dugaan' && r.level == 'tinggi' ? 1 : rank[r.level]!;
+                  final got = rank[r.risk]!;
+                  final tag = '$d/$other c=$c p=$p hst=$hst ${r.term} ${r.level} -> ${r.risk}';
+                  expect(got, greaterThanOrEqualTo(base), reason: tag);
+                  expect(got, lessThanOrEqualTo(base + 1), reason: tag);
+                  if (r.term == 'indikasi' && r.level == 'tinggi') expect(r.risk, 'tinggi', reason: tag);
+                }
+              }
+            }
+          }
+        }
+      }
     });
   });
 
@@ -230,7 +380,7 @@ void main() {
           _now);
       expect(r.freshness, 'usang');
       expect(r.links.any((l) => l.supports), isFalse);
-      expect(r.riskScore, 2);
+      expect(r.riskScore, 4); // dasar dari keyakinan tinggi; data usang tidak menambah
       expect(healthNarrative(r), contains('tanpa data lingkungan'));
     });
     test('data 10 menit = terlambat, tetap dipakai dengan keterangan waktu baca', () {
@@ -257,7 +407,7 @@ void main() {
     test('BL-02: tanah mengering mendukung blas, dan menambah saran pengairan pada fase vegetatif', () {
       final r = evaluatePlantHealth([_box('Blast', 0.92)], _cnn('Blast', 0.8), _sensor(hist: _hist(soilMin: 55)), _now, crop: _inpari32(20));
       expect(r.links.firstWhere((l) => l.factor == 'soilMoisture').supports, isTrue);
-      expect(r.riskScore, 4); // indikasi 2 + 2 faktor lingkungan
+      expect(r.riskScore, 6); // indikasi keyakinan tinggi 4 + 2 faktor lingkungan
       expect(r.risk, 'tinggi');
       expect(r.actions.map((a) => a.category), contains('air'));
     });
@@ -269,14 +419,15 @@ void main() {
       final r = evaluatePlantHealth([_box('Brown Spot', 0.8)], _cnn('Brown Spot', 0.8), _sensor(ph: 4.8, soil: 100, hist: _hist(rh85: 2)), _now);
       expect(r.links.where((l) => l.ruleId == 'BC-03' && l.relation == 'perlu_diperhatikan'), isNotEmpty);
       expect(r.links.where((l) => l.ruleId == 'BC-04'), isNotEmpty);
-      expect(r.riskScore, 2);
+      expect(r.riskScore, 4); // keyakinan tinggi saja; "perlu diperhatikan" tidak menambah
       expect(r.actions.map((a) => a.text).join(' '), contains('keracunan besi'));
     });
     test('bercak banyak menambah risiko', () {
       final dets = [for (var i = 0; i < 10; i++) _box('Brown Spot', 0.8, i * 0.08)];
       final r = evaluatePlantHealth(dets, _cnn('Brown Spot', 0.8), null, _now);
       expect(r.lesionLevel, 'banyak');
-      expect(r.riskScore, 3);
+      expect(r.riskScore, 5); // keyakinan tinggi 4 + bercak banyak 1
+      expect(r.riskReasons, contains('bercak banyak (10)'));
     });
   });
 
@@ -285,7 +436,7 @@ void main() {
       final r = evaluatePlantHealth([_box('Blast', 0.92)], _cnn('Blast', 0.8), _sensor(hist: _hist()), _now, crop: _inpari32(100));
       final d = describeHealth(r);
       expect(d.title, 'Indikasi Penyakit Blas');
-      expect(d.subtitle, contains('risiko sedang'));
+      expect(d.subtitle, contains('risiko tinggi'));
       expect(d.subtitle, contains('Indikasi awal'));
       expect(d.recommendations, isNotEmpty);
     });
@@ -316,7 +467,7 @@ void main() {
       expect(r.relevance.gate, 'R1');
     });
     test('R1: belum dapat dipastikan tidak dikaitkan dengan lingkungan', () {
-      final r = evaluatePlantHealth([_box('Blast', 0.30)], _cnn('Blast', 0.9), _sensor(hist: _hist()), _now);
+      final r = evaluatePlantHealth([_box('Blast', 0.30)], _cnn('Blast', 0.8), _sensor(hist: _hist()), _now);
       expect(r.relevance.combined, isFalse);
       expect(r.relevance.gate, 'R1');
       expect(r.risk, 'tidak_dapat_dinilai');
@@ -331,7 +482,7 @@ void main() {
       final r = evaluatePlantHealth([_box('Blast', 0.92)], _cnn('Blast', 0.8),
           _sensor(age: const Duration(hours: 5), hist: _hist(soilMin: 40)), _now);
       expect(r.relevance.gate, 'R3');
-      expect(r.riskScore, 2);
+      expect(r.riskScore, 4); // hanya dasar keyakinan tinggi; data usang tidak menambah
     });
     test('R4: semua faktor relevan bermasalah = hanya temuan visual', () {
       final r = evaluatePlantHealth([_box('Blast', 0.92)], _cnn('Blast', 0.8), _sensor(temp: 60, hum: null, soil: 0), _now);
@@ -369,7 +520,7 @@ void main() {
       final r = evaluatePlantHealth([_box('Blast', 0.92)], _cnn('Blast', 0.8), _sensor(age: const Duration(hours: -1), hist: _hist()), _now);
       expect(r.freshness, 'tidak_valid');
       expect(r.relevance.gate, 'R3');
-      expect(r.riskScore, 2);
+      expect(r.riskScore, 4);
       expect(r.limitations.join(' '), contains('jam perangkat'));
     });
     test('tanaman padi dikenali dari kotak atau porsi warna tanaman', () {

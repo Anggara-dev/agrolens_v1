@@ -112,6 +112,9 @@ Perubahan aplikasi:
 - **Veto CNN** (`cnnHealthyVeto` 0,95): kotak penyakit yang lemah (< 0,80, paling banyak 2 kotak) yang berlawanan dengan CNN yang sangat yakin sehat menjadi *belum dapat dipastikan*, bukan *dugaan*, sehingga tidak tersimpan ke Riwayat.
 - **Dikuatkan CNN** (`cnnConfirm` 0,95): kotak YOLO 0,35–0,70 yang disepakati CNN ≥ 0,95 pada penyakit yang sama menjadi *indikasi*, dengan keyakinan rata-rata keduanya. Tanpa aturan ini, blas hampir tidak pernah tervalidasi karena keyakinan YOLO untuk bercak kecil jarang > 0,45 (batas skor validator).
 - **K5 di Scan AR**: dugaan dari klasifikasi seluruh gambar (tanpa kotak YOLO) tidak lagi dibuang, tetapi ditempel di tengah layar seperti K4.
+- **Kotak lemah tidak membungkam CNN** (revisi 2 Des 2026): kotak YOLO < 0,35 dengan CNN penyakit ≥ 0,85 kini menjadi K5 (*dugaan*), dan dengan CNN sehat ≥ 0,95 menjadi K4; sebelumnya selalu K7. Kotak 0,35–0,50 (paling banyak 2) dengan CNN ≥ 0,95 pada penyakit lain memakai penyakit dari CNN, dan kotaknya disebut *juga terdeteksi*. Aturan ini memakai ambang yang sudah ada.
+- **Validator** (`scan_validator.dart`): hasil *indikasi* dan *dugaan* pada penyakit yang sama dihitung satu hasil, sehingga skor yang naik-turun di sekitar ambang tidak mengulang validasi; validasi hanya dipicu frame yang sesuai hasil stabil. Bila CNN sepakat, skor kestabilan = rata-rata kedua model (skor yang ditampilkan tidak berubah).
+- Simulasi aturan (bukan uji model: skor buatan, derau ±0,05, 3 fps, 6 detik, 100 ulangan per titik), persen hasil yang tervalidasi benar, sebelum → sesudah: YOLO 0,32 + CNN 0,95: 0 → 100; YOLO 0,42 + CNN 0,92: 5 → 100; YOLO 0,65 + CNN 0,95: 24 → 100; YOLO 0,70 + CNN 0,75: 27 → 100. Tanpa kotak dan CNN < 0,85 tetap tidak didiagnosis.
 - **Gerbang kualitas frame**: frame saat gambar bergerak > 40°/detik (putar + geser kamera) atau gelap tidak dianalisis; saat HP panas (status 3) analisis diperlambat, bukan dijeda (`lib/ml/frame_quality.dart`).
 
 Ambang 0,95 dan 0,80 dipilih dari sampel golden dan belum dikalibrasi pada set uji. PHM v5/v5.1 dan model v3/v3.1 **belum dievaluasi** pada set uji; angka di bagian 1–3 masih milik versi lama.
@@ -133,6 +136,92 @@ Ambang 0,95 dan 0,80 dipilih dari sampel golden dan belum dikalibrasi pada set u
 - Belum ada foto dari kamera HP di sawah Indonesia (varietas lokal, berbagai fase dan cahaya), padi menguning, kekurangan hara, maupun gambar latar bukan padi.
 
 **Evaluasi**: buat skrip evaluasi PHM v5.1 utuh (YOLO + CNN + aturan fusi) pada set uji, dan tambahkan set uji kecil dari kamera HP di lapangan.
+
+## 7. Audit pipeline Scan AR (3 Des 2026)
+
+**Pembacaan model.** Model v3 + v3.1 dijalankan ulang di laptop dengan LiteRT 2.4.1. Pra-proses memakai port Python dari `frame_preprocess.dart` (resize *stretch* rata-rata kotak, YOLO NCHW ÷255, CNN NHWC 0..255). Hasilnya 10/10 sampel golden identik dengan Colab:
+- checksum tensor input sama;
+- kotak dan keyakinan YOLO berselisih 0,0000;
+- probabilitas CNN berselisih 0,0000.
+
+Dengan demikian berkas model, bentuk tensor (`[1,3,416,416]` → `[1,300,6]`; `[1,224,224,3]` → `[1,5]`), normalisasi, dan urutan label YOLO maupun CNN (`to_yolo`) sudah benar.
+
+**Bug yang ditemukan: posisi kotak dan label di Scan AR.** Unity memetakan koordinat gambar CPU ARCore (yang dianalisis model) ke layar dengan anggapan gambar itu memenuhi layar seperti latar kamera (*aspect fill*). Di HP uji, gambar CPU ternyata mencakup bidang pandang yang lebih sempit. Akibatnya:
+- Kotak dan label tampil ±1,3–1,6 kali lebih jauh dari tengah layar daripada bercaknya, misalnya label Blas di pojok foto, bukan di bercak.
+- Bagian gambar yang dianggap "tampak di layar" (`detectionsInView`) terlalu sempit, sehingga bercak di tepi layar yang sebenarnya terlihat ikut dibuang.
+
+Buktinya: YOLO dijalankan pada screenshot yang disusun ulang menjadi frame tanpa pergeseran. Kotak Blast (0,76 / 0,55 / 0,32) jatuh tepat di bercak, sedangkan di aplikasi kotak yang sama tampil di tepi foto.
+
+Perbaikan (`CameraImageMap.cs`):
+- Titik gambar dipetakan lewat intrinsik gambar CPU dan matriks proyeksi kamera AR.
+- Bila bidang pandangnya sama, hasilnya identik dengan cara lama (diuji di Editor).
+- Lihat [UNITY_SCAN_AR.md](UNITY_SCAN_AR.md).
+
+**Catatan uji dengan foto di layar monitor.** Pada gambar blas yang difoto dari layar laptop, CNN memilih Blight (0,87–0,92), sedangkan YOLO memilih Blast. Hasilnya menjadi K3 *dugaan*, bukan *indikasi*. Ini kelemahan model terhadap moiré dan warna layar, bukan bug. Untuk menilai akurasi, uji pada daun sungguhan atau foto cetak.
+
+## 8. Risiko PHM selaras dengan tingkat keyakinan (v5.2, 3 Des 2026)
+
+**Masalah.** Lembar detail Scan AR menampilkan "Blas · Indikasi · keyakinan 76% (tinggi) · Risiko sedang". Penyebabnya, skor risiko lama hanya melihat istilah hasil (indikasi = 2, dugaan = 1) dan tidak memakai tingkat keyakinan. Tanpa data sensor, indikasi selalu berisiko *sedang* dan dugaan selalu *rendah*, setinggi apa pun keyakinannya. Hal ini berlaku untuk keempat penyakit.
+
+**Aturan baru** (`evaluatePlantHealth`, bagian 7), sama untuk Blas, Hawar Daun Bakteri, Bercak Coklat, dan Tungro:
+
+| Hasil kamera | Keyakinan tinggi (≥ 70%) | Keyakinan sedang (50–69%) | Keyakinan rendah (< 50%) |
+|---|---|---|---|
+| Indikasi (kedua model sepakat) | Tinggi | Sedang | Rendah |
+| Dugaan (belum dikonfirmasi kedua model) | Sedang* | Sedang | Rendah |
+
+\* Dugaan dibatasi paling tinggi *sedang* karena kedua model belum sepakat. Alasan ini ditulis di narasi dan di lembar detail.
+
+- **Faktor pendukung:** lingkungan (1 faktor = 1 poin, ≥ 2 faktor = 2 poin), fase rentan (1 poin), dan bercak banyak (1 poin).
+- **Skor:** dasar (rendah 0 / sedang 2 / tinggi 4) + min(poin, 2). Hasilnya ≥ 4 tinggi, ≥ 2 sedang, selain itu rendah.
+- **Akibatnya:**
+  - Risiko tidak pernah lebih rendah daripada dasar keyakinannya.
+  - Faktor lapangan menaikkan risiko paling banyak satu tingkat, dan hanya bila ada ≥ 2 poin. Contohnya, dugaan dengan keyakinan rendah tidak bisa langsung menjadi risiko tinggi.
+  - Data sensor yang usang atau tidak relevan tetap tidak menambah risiko.
+
+**Contoh setelah perbaikan:**
+- Kasus layar (YOLO 0,57 dikuatkan CNN 0,95, keyakinan 76%) → risiko **tinggi**.
+- Contoh A matriks (blas 0,92 + 1 faktor lingkungan) → tinggi, skor 5.
+- Tungro dugaan 0,62 di fase vegetatif → sedang.
+
+**Tampilan:**
+- Tingkat keyakinan dinilai dari persen bulat yang ditampilkan, dan Unity menerima skor yang sudah dibulatkan. Jadi skor 0,695 tampil "70% (tinggi)", bukan "70% (sedang)". Batasnya: ≥ 70% tinggi, 50–69% sedang, < 50% rendah.
+- Pesan `validated` membawa `riskWhy` (`riskWhyText`). Lembar detail Unity menampilkannya di bawah baris risiko, misalnya "Karena indikasi (kedua model sepakat) dengan keyakinan tinggi."
+- Riwayat lama tetap menyimpan risiko versi lama.
+
+**Uji:** `test/ml/plant_health_test.dart` grup *risiko selaras dengan tingkat keyakinan* memeriksa kisi 4 penyakit × kelas CNN × skor × sensor × fase. Hasilnya: risiko ≥ dasar keyakinan, ≤ dasar + 1, dan indikasi berkeyakinan tinggi selalu berisiko tinggi.
+
+## 9. Uji salah baca per penyakit dan pengaman PHM (5 Des 2026)
+
+**Data uji.** Uji memakai 10 sampel golden dari dataset latih/uji, ditambah 21 foto asli dari luar dataset: IRRI Rice Knowledge Bank dan Bugwood/LSU, masing-masing diuji sebagai gambar penuh dan potongan 3:4 seperti frame kamera. Totalnya 52 kasus. Model dijalankan dengan LiteRT (identik dengan Dart), lalu hasilnya dinilai oleh `evaluatePlantHealth` yang dipakai aplikasi.
+
+**Kesesuaian label.** Urutan label YOLO dan CNN serta pemetaan `to_yolo` sudah benar, dan 10/10 sampel golden identik dengan Colab. Kesalahan bukan berasal dari label yang tertukar. Dataset lengkap ada di Colab/Drive dan tidak diaudit di laptop.
+
+**Salah baca yang ditemukan (sebelum perbaikan, 5 dari 52 kasus):**
+- **Daun Tungro → "Dugaan Blas".** CNN memberi Blas 0,87–0,88 tanpa satu pun kotak YOLO. Dari 4 foto Tungro IRRI, CNN condong ke Blas (0,58–0,88), dan YOLO hampir tidak pernah memberi kotak Tungro. Tungro juga bisa tertukar dengan Hawar Daun Bakteri karena sama-sama daun menguning.
+- **Bercak Coklat → "Dugaan Blas".** YOLO memberi 4 kotak Blas lemah (0,25–0,47), sedangkan CNN Bercak Coklat 0,99. Kotak lemah menang karena jumlahnya lebih dari 2.
+
+**Pengaman PHM v5.2** (`PlantHealthConfig`):
+
+| Aturan | Nilai | Tujuan |
+|---|---|---|
+| `cnnDiseaseStrictMin` | 0,95 | Blas, Bercak Coklat, atau HDB yang hanya dibaca CNN (tanpa kotak YOLO) harus hampir pasti. Tungro tetap memakai `cnnDiseaseMin` 0,85 karena YOLO tidak mendeteksi Tungro. |
+| Tukar bercak Blas ↔ Bercak Coklat | — | Kotak lemah (< 0,50) kalah dari CNN ≥ 0,95 pada penyakit bercak lain, berapa pun jumlah kotaknya. Pasangan lain tetap dibatasi paling banyak 2 kotak. |
+| `cnnAltMin` | 0,20 | Penyakit lain dengan peluang CNN ≥ 20% disebut di "Kemungkinan penyakit lain", misalnya Tungro di samping HDB. |
+
+**Hasil setelah perbaikan (52 kasus):**
+
+| Penyakit | Benar | Belum dapat dipastikan | Salah |
+|---|---|---|---|
+| Blas | 12 | 0 | 0 |
+| Hawar Daun Bakteri | 12 | 0 | 0 |
+| Bercak Coklat | 10 | 2 | 0 |
+| Tungro | 2 | 12 | 0 |
+| Sehat (golden) | 1 | 1 | 0 |
+
+Tidak ada hasil benar yang berubah. Tungro yang tidak dikenali kini tampil "belum dapat dipastikan", bukan penyakit yang salah. Pengenalan Tungro baru bisa diperbaiki dengan melatih ulang model. Sarannya: tambahkan foto daun Tungro jarak dekat dari kamera HP, karena data Tungro Paddy Doctor sebagian besar foto kanopi. Ukur juga matriks kebingungan Tungro–HDB–Blas pada set uji.
+
+Uji unit ada di `test/ml/plant_health_test.dart`, grup *pengaman salah baca*.
 
 ## Batasan data
 

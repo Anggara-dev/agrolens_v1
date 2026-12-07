@@ -10,7 +10,8 @@
 //   5. Relevansi       : apakah temuan SC dan data IoT layak dianalisis bersama (phm_relevance.dart, R1–R5).
 //   6. Relasi SC–IoT   : aturan bersumber BL-/HD-/BC-/TG- menilai apakah lingkungan MENDUKUNG penyakit itu.
 //                        Data IoT tidak pernah menentukan atau mengganti nama penyakit.
-//   7. Risiko          : skor sederhana (matriks bagian 6); hanya dihitung bila ada temuan penyakit.
+//   7. Risiko          : dasar = tingkat keyakinan (dugaan paling tinggi sedang), naik paling banyak satu tingkat
+//                        oleh faktor pendukung (matriks bagian 6); hanya dihitung bila ada temuan penyakit.
 //   8. Saran           : per penyakit, aturan pemicu, dan fase pertumbuhan (matriks bagian 7), dengan kode sumber.
 //   9. Keluaran        : status hasil, ringkasan, gejala, skor model, interpretasi IoT, alasan, risiko, saran,
 //                        dan keterbatasan, semuanya disusun dari data pindaian (tidak ada teks diagnosis statis).
@@ -55,6 +56,15 @@ class PlantHealthConfig {
   final int vetoMaxBoxes; // ... dan jumlah kotaknya <= ini (2); bercak banyak tidak ditahan
   final double cnnConfirm; // CNN penyakit sama >= ini menaikkan K3 menjadi indikasi (0,95)
 
+  // Pengaman salah baca (revisi v5.2, uji foto asli IRRI/Bugwood 5 Des 2026):
+  // - Daun Tungro terbaca CNN sebagai Blas 0,58–0,88 tanpa satu pun kotak YOLO. YOLO cukup andal untuk Blas,
+  //   Bercak Cokelat, dan Hawar Daun Bakteri (semua foto HDB mendapat kotak 0,63–0,80), jadi bila YOLO tidak
+  //   menandai apa pun, CNN saja harus hampir pasti. Tungro tetap memakai cnnDiseaseMin karena YOLO hampir
+  //   tidak pernah memberi kotak Tungro.
+  // - CNN yang memberi peluang cukup besar pada penyakit lain disebut sebagai kemungkinan lain.
+  final double cnnDiseaseStrictMin; // K5 tanpa kotak untuk Blas / Bercak Cokelat / HDB (0,95)
+  final double cnnAltMin; // peluang CNN penyakit lain >= ini disebut "kemungkinan lain" (0,20)
+
   /// Batas "data terkini" untuk label riwayat (dipakai history.dart).
   Duration get sensorMaxAge => freshMax;
 
@@ -81,6 +91,8 @@ class PlantHealthConfig {
     this.vetoYoloMax = 0.80,
     this.vetoMaxBoxes = 2,
     this.cnnConfirm = 0.95,
+    this.cnnDiseaseStrictMin = 0.95,
+    this.cnnAltMin = 0.20,
   });
 }
 
@@ -177,7 +189,8 @@ class PlantHealthResult {
   final String? cnnTop;
   final double cnnConf;
   final double yoloTop; // skor kotak tertinggi kelas terpilih (0 bila tanpa kotak)
-  final List<String> alsoDetected; // SC-03
+  final List<String> alsoDetected; // SC-03: penyakit lain dari kotak YOLO atau peluang CNN
+  final Map<String, double> alsoDetectedScores; // skor tiap penyakit di [alsoDetected] (maks YOLO / CNN)
   final int lesionCount;
   final String? lesionLevel; // sedikit | sedang | banyak (Blas / Bercak Cokelat)
   final double? plantCoverage;
@@ -238,6 +251,7 @@ class PlantHealthResult {
     required this.cnnConf,
     required this.yoloTop,
     required this.alsoDetected,
+    this.alsoDetectedScores = const {},
     required this.lesionCount,
     required this.lesionLevel,
     required this.plantCoverage,
@@ -355,11 +369,32 @@ PlantHealthResult evaluatePlantHealth(
       cnnConf >= cfg.cnnHealthyVeto &&
       top.conf < cfg.vetoYoloMax &&
       counts[top.label]! <= cfg.vetoMaxBoxes;
+  // Kotak YOLO yang lemah tidak boleh membungkam CNN yang yakin (tanpa kotak sama sekali, CNN itu diterima):
+  // - kotak < 0,35 + CNN penyakit >= 0,85 = K5; + CNN sehat >= 0,95 = K4.
+  // - kotak 0,35–0,50 (paling banyak 2) + CNN >= 0,95 pada penyakit LAIN = K5 penyakit CNN; kotaknya tetap
+  //   disebut sebagai "juga terdeteksi".
+  final covered = plantCoverage == null || plantCoverage >= cfg.minPlantCoverage;
+  final weakBox = top != null && top.conf < cfg.uncertainBelow;
+  // CNN saja (tanpa kotak kelasnya) untuk Blas / Bercak Cokelat / HDB harus hampir pasti; Tungro cukup 0,85.
+  final cnnOnlyMin = cnnTop == 'Tungro' ? cfg.cnnDiseaseMin : cfg.cnnDiseaseStrictMin;
+  final cnnDecides = hasCnn && covered && (cnnTop == 'Healthy' ? cnnConf >= cfg.cnnHealthyVeto : cnnConf >= cnnOnlyMin);
+  // Kotak lemah (< 0,50) kalah dari CNN >= 0,95 pada penyakit lain bila kotaknya paling banyak 2. Untuk pasangan
+  // bercak Blas <-> Bercak Cokelat batas jumlah kotak tidak berlaku: YOLO sering menukar keduanya (foto Bercak
+  // Cokelat -> 4 kotak Blas 0,25–0,47 sedangkan CNN Bercak Cokelat 0,99).
+  final lesionSwap = top != null && kLesionClasses.contains(top.label) && kLesionClasses.contains(cnnTop);
+  final cnnOverrides = top != null &&
+      !weakBox &&
+      top.conf < cfg.confMid &&
+      (counts[top.label]! <= cfg.vetoMaxBoxes || lesionSwap) &&
+      cnnDecides &&
+      cnnTop != 'Healthy' &&
+      cnnTop != top.label &&
+      cnnConf >= cfg.cnnConfirm;
   if (vetoed) {
     term = 'belum dapat dipastikan';
     caseId = 'K7';
     visualNotes.add('model_bertentangan');
-  } else if (top != null && top.conf >= cfg.uncertainBelow) {
+  } else if (top != null && !weakBox && !cnnOverrides) {
     label = top.label;
     score = top.conf;
     source = 'yolo';
@@ -383,7 +418,7 @@ PlantHealthResult evaluatePlantHealth(
       term = 'dugaan';
       caseId = 'K3';
     }
-  } else if (top != null) {
+  } else if (weakBox && !cnnDecides) {
     term = 'belum dapat dipastikan';
     caseId = 'K7';
   } else if (plantCoverage != null && plantCoverage < cfg.minPlantCoverage) {
@@ -401,7 +436,7 @@ PlantHealthResult evaluatePlantHealth(
     source = 'cnn';
     term = 'tampak sehat';
     caseId = 'K4';
-  } else if (cnnTop != 'Healthy' && cnnConf >= cfg.cnnDiseaseMin) {
+  } else if (cnnTop != 'Healthy' && cnnConf >= cnnOnlyMin) {
     // K5: penyakit HANYA dari CNN (YOLO tidak menemukan gejala) -> ambang lebih ketat
     label = cnnTop;
     score = cnnConf;
@@ -424,20 +459,29 @@ PlantHealthResult evaluatePlantHealth(
       ? 'padi'
       : (plantCoverage != null ? 'bukan_padi' : 'tidak_diketahui');
 
-  // SC-03: kelas penyakit lain yang juga terdeteksi
-  final others = <String>[
-    for (final n in kDiseases)
-      if (n != label && yolo[n]! >= cfg.uncertainBelow) n,
-  ]..sort((a, b) => yolo[b]!.compareTo(yolo[a]!));
+  // SC-03: kelas penyakit lain yang juga terdeteksi: kotak YOLO >= 0,35 atau peluang CNN >= 0,20
+  // (mis. Tungro yang mirip Hawar Daun Bakteri tetap disebut sebagai kemungkinan lain).
+  // Peluang CNN hanya dipakai bila ada diagnosis; tanpa diagnosis hanya kotak YOLO yang disebut (seperti v5.1).
+  final withCnnAlt = label != null && term != 'belum dapat dipastikan';
+  final otherScore = <String, double>{};
+  for (final n in kDiseases) {
+    if (n == label) continue;
+    final y = yolo[n]!, c = withCnnAlt ? (cnn[n] ?? 0.0) : 0.0;
+    if (y >= cfg.uncertainBelow || c >= cfg.cnnAltMin) otherScore[n] = y > c ? y : c;
+  }
+  final others = otherScore.keys.toList()..sort((a, b) => otherScore[b]!.compareTo(otherScore[a]!));
 
   final lesions = label == null ? 0 : (counts[label] ?? 0);
   String? lesionLevel;
   if (label != null && kLesionClasses.contains(label) && source == 'yolo') {
     lesionLevel = lesions >= cfg.lesionHigh ? 'banyak' : (lesions >= cfg.lesionMid ? 'sedang' : 'sedikit');
   }
+  // Tingkat keyakinan dinilai dari persen bulat yang DITAMPILKAN (bukan skor mentah), agar layar tidak pernah
+  // menulis "70% (sedang)" untuk skor 0,695: >= 70 % tinggi, 50–69 % sedang, < 50 % rendah.
+  final pct = (score.clamp(0.0, 1.0) * 100).round();
   final level = term == 'belum dapat dipastikan'
       ? 'rendah'
-      : (score >= cfg.confHigh ? 'tinggi' : (score >= cfg.confMid ? 'sedang' : 'rendah'));
+      : (pct >= (cfg.confHigh * 100).round() ? 'tinggi' : (pct >= (cfg.confMid * 100).round() ? 'sedang' : 'rendah'));
   final agree = hasCnn && label != null && cnnTop == label;
   final fused = source == 'yolo' || !hasCnn
       ? Map<String, double>.of(yolo)
@@ -515,7 +559,15 @@ PlantHealthResult evaluatePlantHealth(
   final envSupport = relevance.combined ? links.where((l) => l.supports && l.factor != 'phase').toList() : <PhmLink>[];
   final phaseLink = links.where((l) => l.factor == 'phase' && l.supports).firstOrNull;
 
-  // ================= 7. risiko (matriks bagian 6)
+  // ================= 7. risiko (matriks bagian 6, PHM v5.2)
+  // Risiko dasar mengikuti tingkat keyakinan hasil kamera, sehingga keyakinan dan risiko tidak bertentangan
+  // (mis. indikasi dengan keyakinan tinggi tidak lagi berisiko "sedang" hanya karena belum ada data sensor):
+  //   indikasi (kedua model sepakat)        : dasar = tingkat keyakinan (tinggi / sedang / rendah)
+  //   dugaan (belum dikonfirmasi kedua model): dasar = tingkat keyakinan, paling tinggi sedang
+  // Faktor pendukung: lingkungan (1 faktor = 1 poin, >= 2 faktor = 2 poin), fase rentan 1, bercak banyak 1.
+  // Skor = dasar (rendah 0 / sedang 2 / tinggi 4) + min(poin pendukung, 2); >= 4 tinggi, >= 2 sedang, lainnya
+  // rendah. Jadi faktor pendukung menaikkan risiko paling banyak satu tingkat (perlu >= 2 poin) dan risiko
+  // tidak pernah lebih rendah daripada dasar visualnya. Berlaku sama untuk keempat penyakit.
   var riskScore = 0;
   final reasons = <String>[];
   String risk;
@@ -526,24 +578,32 @@ PlantHealthResult evaluatePlantHealth(
     risk = 'rendah';
     reasons.add(tr('tidak ditemukan gejala penyakit pada bagian yang dipindai', 'no disease symptoms were found in the scanned part'));
   } else {
-    riskScore = term == 'indikasi' ? 2 : 1;
+    final capped = term == 'dugaan' && level == 'tinggi';
+    final base = capped ? 'sedang' : level;
+    riskScore = switch (base) { 'tinggi' => 4, 'sedang' => 2, _ => 0 };
     reasons.add(term == 'indikasi'
-        ? tr('gejala visual kuat dan kedua model sepakat', 'strong visual symptoms and both models agree')
-        : tr('gejala masih berupa dugaan', 'symptoms are still only suspected'));
+        ? tr('indikasi (kedua model sepakat) dengan keyakinan ${levelName(level)}',
+            'an indication (both models agree) with ${levelName(level)} confidence')
+        : capped
+            ? tr('hasil masih dugaan (belum dikonfirmasi kedua model), sehingga risiko dasar dibatasi sedang walau keyakinan tinggi',
+                'the result is still only suspected (not confirmed by both models), so the base risk is capped at medium despite high confidence')
+            : tr('hasil masih dugaan dengan keyakinan ${levelName(level)}', 'the result is still only suspected, with ${levelName(level)} confidence'));
+    var support = 0;
     if (envSupport.isNotEmpty) {
-      riskScore += envSupport.length >= 2 ? 2 : 1;
+      support += envSupport.length >= 2 ? 2 : 1;
       reasons.add(envSupport.length >= 2
           ? tr('${envSupport.length} faktor lingkungan mendukung', '${envSupport.length} environmental factors are favorable')
           : tr('1 faktor lingkungan mendukung', '1 environmental factor is favorable'));
     }
     if (phaseLink != null) {
-      riskScore += 1;
+      support += 1;
       reasons.add(tr('fase ${phaseName(crop.phase)} rentan', 'the ${phaseName(crop.phase)} stage is susceptible'));
     }
     if (lesionLevel == 'banyak') {
-      riskScore += 1;
+      support += 1;
       reasons.add(tr('bercak banyak ($lesions)', 'many lesions ($lesions)'));
     }
+    riskScore += support > 2 ? 2 : support;
     risk = riskScore >= 4 ? 'tinggi' : (riskScore >= 2 ? 'sedang' : 'rendah');
   }
 
@@ -576,8 +636,8 @@ PlantHealthResult evaluatePlantHealth(
     evidence.add(tr('Data lingkungan hanya dipakai sebagai faktor pendukung, bukan untuk menentukan nama penyakit.',
         'Environmental data is only a supporting factor, not used to determine the disease name.'));
   } else if (term == 'tampak sehat') {
-    evidence.add(tr('Model deteksi tidak menandai gejala penyakit, dan model klasifikasi menilai daun normal (skor ${(score * 100).round()} %).',
-        'The detection model marked no disease symptoms, and the classification model rated the leaves as normal (score ${(score * 100).round()} %).'));
+    evidence.add(tr('Model deteksi tidak menandai gejala penyakit${weakBox ? ' dengan skor yang cukup' : ''}, dan model klasifikasi menilai daun normal (skor ${(score * 100).round()} %).',
+        'The detection model marked no disease symptoms${weakBox ? ' with a sufficient score' : ''}, and the classification model rated the leaves as normal (score ${(score * 100).round()} %).'));
   } else {
     evidence.add(switch (caseId) {
       _ when vetoed => tr('Model deteksi menandai gejala ${kNamaPenyakit[top.label]} (skor ${(top.conf * 100).round()} %), tetapi model klasifikasi sangat yakin tanaman sehat (skor ${(cnnConf * 100).round()} %).',
@@ -614,7 +674,7 @@ PlantHealthResult evaluatePlantHealth(
         'The detection model marked $marked, but the classification model rates the plant as healthy ($healthy). '
             'Move the camera closer to the marked part to confirm.'));
   } else if (others.isNotEmpty) {
-    final list = others.map((n) => '${kNamaPenyakit[n]} ${(yolo[n]! * 100).round()}%').join(', ');
+    final list = others.map((n) => '${kNamaPenyakit[n]} ${(otherScore[n]! * 100).round()}%').join(', ');
     notes.add(tr('Juga terdeteksi: $list.', 'Also detected: $list.'));
   }
   if (freshness == 'terlambat') {
@@ -671,6 +731,7 @@ PlantHealthResult evaluatePlantHealth(
     cnnConf: cnnConf,
     yoloTop: label == null ? 0.0 : (yolo[label] ?? 0.0),
     alsoDetected: others,
+    alsoDetectedScores: otherScore,
     lesionCount: lesions,
     lesionLevel: lesionLevel,
     plantCoverage: plantCoverage,
@@ -1356,6 +1417,12 @@ String _factorName(PhmLink l) => switch (l.factor) {
       'soilPh' => tr('pH tanah', 'soil pH'),
       _ => l.factor,
     };
+
+/// Alasan tingkat risiko dalam satu kalimat untuk kartu/lembar detail, mis. "Karena indikasi (kedua model
+/// sepakat) dengan keyakinan tinggi, 1 faktor lingkungan mendukung." null bila tidak ada temuan penyakit.
+String? riskWhyText(PlantHealthResult r) => (r.term != 'indikasi' && r.term != 'dugaan') || r.riskReasons.isEmpty
+    ? null
+    : tr('Karena ${r.riskReasons.join(', ')}.', 'Because ${r.riskReasons.join(', ')}.');
 
 class HealthDescription {
   final String title;

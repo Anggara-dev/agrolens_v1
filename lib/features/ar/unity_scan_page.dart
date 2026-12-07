@@ -286,7 +286,9 @@ class _UnityScanPageState extends State<UnityScanPage> {
   }
 
   Future<void> _place(PlantHealthResult h, ValidationEvent ev, List<Detection> dets, FrameInput frame, int seq) async {
-    final (u, v) = anchorPoint(dets);
+    // Label ditempel pada gejala penyakit yang dilaporkan, bukan pada kotak kelas lain yang skornya lebih tinggi.
+    final own = [for (final d in dets) if (d.label == h.label) d];
+    final (u, v) = anchorPoint(own);
     ({Uint8List rgba, int width, int height})? p;
     try {
       p = frame.previewRgba(width: 240);
@@ -300,7 +302,7 @@ class _UnityScanPageState extends State<UnityScanPage> {
     // PHM v5: label dari kamera; data IoT dan fase tanaman menilai apakah lingkungan mendukung penyakit itu.
     final d = describeHealth(h, cfg: _ml.config);
     final advice = d.recommendations;
-    final r = scanResultOf(h, dets, maturity: maturity);
+    final r = scanResultOf(h, [for (final d in dets) if (d.label == h.label || d.conf >= _ml.config.uncertainBelow) d], maturity: maturity);
     final saved = await _saveToHistory(r, h, ev, p);
     final id = 'u${_nextId++}';
     _results[id] = r;
@@ -311,7 +313,7 @@ class _UnityScanPageState extends State<UnityScanPage> {
       u: u,
       v: v,
       seq: seq,
-      box: anchorBox(dets),
+      box: anchorBox(own),
       label: h.label,
       title: h.label == 'Healthy'
           ? tr('Tampak Sehat', 'Looks Healthy')
@@ -321,6 +323,7 @@ class _UnityScanPageState extends State<UnityScanPage> {
       status: h.status,
       term: h.term,
       risk: h.risk,
+      riskWhy: riskWhyText(h),
       level: h.level,
       color: kWarnaKelas[h.label] ?? Colors.white,
       score: h.score,

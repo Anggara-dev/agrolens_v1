@@ -53,7 +53,8 @@ class Spec {
 const sensorSpecs = [
   Spec('temp', 'Suhu udara', 'Air temperature', '24–32 °C', '24–32 °C', 24, 32, 15, 40),
   Spec('ph', 'pH tanah', 'Soil pH', '5,5–7,0', '5.5–7.0', 5.5, 7.0, 4, 9),
-  Spec('soil', 'Kelembapan tanah', 'Soil moisture', '50–80 %', '50–80 %', 50, 80, 0, 100),
+  // Sama dengan PlantHealthConfig: < 70 % mengering (soilDry), >= 95 % jenuh (soilSaturated).
+  Spec('soil', 'Kelembapan tanah', 'Soil moisture', '70–95 %', '70–95 %', 70, 95, 0, 100),
   Spec('hum', 'Kelembapan udara', 'Air humidity', '60–90 %', '60–90 %', 60, 90, 0, 100),
 ];
 Spec specOf(String key) => sensorSpecs.firstWhere((s) => s.key == key);
@@ -112,7 +113,8 @@ abstract class SensorService {
 
 abstract class ScanService {
   /// [rgba] = sampel piksel frame kamera (4 byte/piksel). null = tanpa kamera (simulasi).
-  ScanResult analyzeFrame(Uint8List? rgba); // TODO: ganti dengan model CNN/YOLO (TFLite)
+  /// Hanya dipakai untuk nilai kematangan; diagnosis penyakit berasal dari model YOLO/CNN (lib/ml/).
+  ScanResult analyzeFrame(Uint8List? rgba);
 }
 
 abstract class ChatService {

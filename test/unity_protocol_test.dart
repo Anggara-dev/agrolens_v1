@@ -140,6 +140,7 @@ void main() {
         status: 'terindikasi',
         term: h.term,
         risk: h.risk,
+        riskWhy: riskWhyText(h),
         level: 'tinggi',
         color: const Color(0xFFFB8C00),
         score: 0.8712,
@@ -150,10 +151,13 @@ void main() {
       expect(m['type'], 'validated');
       expect(m['v'], 1.0);
       expect(m['color'], '#FB8C00');
-      expect(m['score'], 0.871);
+      expect(m['score'], 0.87); // persen bulat, sama dengan dasar tingkat keyakinan
       // PHM v5: istilah hasil dan tingkat risiko ikut dikirim untuk chip dan lencana kartu Unity.
       expect(['indikasi', 'dugaan', 'tampak sehat', 'belum dapat dipastikan'], contains(m['term']));
       expect(['rendah', 'sedang', 'tinggi', 'tidak_dapat_dinilai'], contains(m['risk']));
+      // alasan risiko ikut dikirim agar kartu menjelaskan mengapa risikonya setingkat itu
+      expect(m['riskWhy'], startsWith('Karena '));
+      expect(m['riskWhy'], contains('keyakinan'));
       final c = m['check'] as Map<String, dynamic>;
       expect(['didukung', 'sebagian', 'tidak_didukung', 'tidak_dicek'], contains(c['v']));
       expect((c['c'] as List), isNotEmpty);
@@ -205,6 +209,7 @@ void main() {
         id: 'u3', u: 0.5, v: 0.5, label: 'Healthy', title: 'Padi Sehat', status: 'sehat', level: 'rendah', color: Colors.green, score: 0.9, advice: const []);
     expect(tanpaKotak.containsKey('bx1'), isFalse);
     expect(tanpaKotak.containsKey('term'), isFalse); // pesan lama tanpa istilah v5 tetap sah
+    expect(tanpaKotak.containsKey('riskWhy'), isFalse);
   });
 
   test('HUD AR hanya menggambar kotak objek dengan keyakinan cukup', () {
