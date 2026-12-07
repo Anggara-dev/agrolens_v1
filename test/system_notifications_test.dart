@@ -38,6 +38,15 @@ void main() {
       }
     });
 
+    test('mengikuti umur varietas lahan', () {
+      final land = Land(id: 'l1', name: 'Sawah', area: 1, plant: DateTime(2026, 9, 1), durationHss: 120);
+      final t = harvestReminderTimes(land.plant!, DateTime(2026, 9, 2), harvestDays: land.harvestDays);
+      expect(t.last.$2, DateTime(2026, 9, 1 + 99, kReminderHour));
+      for (final (m, at) in t) {
+        expect(land.daysToHarvest(at), m);
+      }
+    });
+
     test('tanggal yang sudah lewat tidak dijadwalkan', () {
       final plant = DateTime(2026, 9, 1);
       final afterH7 = DateTime(2026, 9, 1 + kHarvestDays - 7, 8);

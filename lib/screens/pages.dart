@@ -315,8 +315,8 @@ class _LandFormPageState extends State<LandFormPage> {
             const SizedBox(height: 12),
             if (method == 'pindah') _f(tr('Umur bibit saat tanam (hari)', 'Seedling age at transplanting (days)'), seed, TextInputType.number, hint: tr('bawaan 21', 'default 21')),
             Text(
-                tr('Umur varietas di deskripsi resmi dihitung sejak sebar. Untuk tanam pindah, umur bibit ditambahkan ke HST. Tanpa varietas, fase memakai perkiraan 110 HST.',
-                    'The official variety duration counts from sowing. For transplanted rice, seedling age is added to DAP. Without a variety, the stage uses an estimate of 110 DAP.'),
+                tr('Umur varietas di deskripsi resmi dihitung sejak sebar. Untuk tanam pindah, umur bibit ditambahkan ke HST. Tanpa umur varietas, fase dan jadwal panen memakai perkiraan 110 HST.',
+                    'The official variety duration counts from sowing. For transplanted rice, seedling age is added to DAP. Without a variety duration, the stage and harvest schedule use an estimate of 110 DAP.'),
                 style: const TextStyle(color: Colors.black54, fontSize: 12)),
             if (err != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(err!, style: const TextStyle(color: Colors.red, fontSize: 13))),
             const SizedBox(height: 14),

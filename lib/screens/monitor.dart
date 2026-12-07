@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../l10n.dart';
 import '../data.dart';
+import '../land.dart' show kHarvestDays;
 import '../state.dart';
 import '../cloud.dart' show useFirebase;
 import 'common.dart';
@@ -96,8 +97,10 @@ class _MonitorPageState extends State<MonitorPage> {
             final envNow = !envOn ? '–' : [app.temp(d.temp), '${d.hum.round()}%', '${d.soil.round()}%', decStr(d.ph)][env];
             final pts = [for (final e in sensorLog) e.$1.of(ek)];
             final trend = pts.length < 2 ? '' : ((pts.last - pts.first).abs() < (ek == 'ph' ? .15 : 1.5) ? tr('stabil', 'stable') : (pts.last > pts.first ? tr('naik', 'rising') : tr('turun', 'falling')));
-            final days = app.daysSincePlanting;
             final land = app.land; // ERD Lahan: nama, luas, lokasi, tanggal tanam
+            final days = app.daysSincePlanting ?? 0; // hanya ditampilkan bila tanggal tanam diisi
+            final total = land?.harvestDays ?? kHarvestDays;
+            final left = days > total ? 0 : total - days;
             final t = sensorTime.value;
             final off = app.devices.where((x) => !x.on).toList();
 
@@ -134,11 +137,11 @@ class _MonitorPageState extends State<MonitorPage> {
                       ]),
                       if (land?.plant != null) ...[
                       const SizedBox(height: 14),
-                      ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: days / 110, minHeight: 6, color: kLime, backgroundColor: Colors.white30)),
+                      ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: (days / total).clamp(0.0, 1.0).toDouble(), minHeight: 6, color: kLime, backgroundColor: Colors.white30)),
                       const SizedBox(height: 6),
                       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                        Text(tr('${110 - days} hari menuju panen', '${110 - days} days to harvest'), style: const TextStyle(color: Colors.white, fontSize: 12)),
-                        Text(tr('$days/110 hari', '$days/110 days'), style: const TextStyle(color: Colors.white, fontSize: 12)),
+                        Text(tr('$left hari menuju panen', '$left days to harvest'), style: const TextStyle(color: Colors.white, fontSize: 12)),
+                        Text(tr('$days/$total hari', '$days/$total days'), style: const TextStyle(color: Colors.white, fontSize: 12)),
                       ]),
                       ],
                     ]),

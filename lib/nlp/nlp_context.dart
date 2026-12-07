@@ -52,7 +52,7 @@ class NlpContext {
   final SensorFacts sensor;
   final List<HistoryFact> history; // terbaru lebih dulu
   final DateTime now;
-  final int daysSincePlanting;
+  final int? daysSincePlanting; // null = tanggal tanam lahan belum diisi
   const NlpContext({
     required this.scan, required this.sensor, required this.history, required this.now, required this.daysSincePlanting,
   });

@@ -28,6 +28,17 @@ void main() {
     expect(diffUpdates(fromServer, {'profile': {'name': 'A', 'email': 'a@b.c'}, 'records/1': rec}), isEmpty);
   });
 
+  test('pendingUpdates: hanya koleksi dan lahan aktif; base tidak diketahui = tidak ada', () {
+    final local = {'profile': {'name': 'B'}, 'records/2': rec, 'activeLand': 'L1'};
+    expect(pendingUpdates(null, local), isEmpty);
+    expect(pendingUpdates({'profile': {'name': 'A'}, 'records/1': rec}, local), {'records/1': null, 'records/2': rec});
+    expect(pendingUpdates({'activeLand': 'L0'}, {'activeLand': 'L1'}), {'activeLand': 'L1'});
+  });
+
+  test('applyUpdates: menambah, mengganti, menghapus', () {
+    expect(applyUpdates({'a': 1, 'b': 2}, {'a': null, 'b': 3, 'c': 4}), {'b': 3, 'c': 4});
+  });
+
   test('flattenUserNode memecah node koleksi per item', () {
     final f = flattenUserNode({'records': {'1': 1, '2': 2}, 'lands': {'L1': {'name': 'A'}}, 'activeLand': 'L1'});
     expect(f.keys.toSet(), {'records/1', 'records/2', 'lands/L1', 'activeLand'});

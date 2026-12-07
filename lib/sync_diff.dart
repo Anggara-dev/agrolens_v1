@@ -35,6 +35,26 @@ Map<String, Object?> diffUpdates(Map<String, Object?> pushed, Map<String, Object
   return out;
 }
 
+/// Koleksi yang boleh digabung saat data cloud dimuat (profil tidak: selalu mengikuti cloud).
+bool _mergeable(String path) => path == 'activeLand' || const ['records/', 'notifs/', 'threads/', 'lands/'].any(path.startsWith);
+
+/// Perubahan di perangkat yang belum dikonfirmasi server: [local] dibandingkan [base] (keadaan terakhir yang
+/// sama dengan server). [base] null = tidak diketahui, jadi tidak ada yang dianggap tertunda.
+Map<String, Object?> pendingUpdates(Map<String, Object?>? base, Map<String, Object?> local) {
+  if (base == null) return const {};
+  final d = diffUpdates(base, local);
+  // Lahan aktif hanya digabung bila nilai awalnya diketahui, agar tidak menimpa pilihan di cloud.
+  d.removeWhere((path, _) => !_mergeable(path) || (path == 'activeLand' && base[path] == null));
+  return d;
+}
+
+/// [flat] setelah [updates] diterapkan (nilai null = dihapus).
+Map<String, Object?> applyUpdates(Map<String, Object?> flat, Map<String, Object?> updates) {
+  final out = {...flat};
+  updates.forEach((path, v) => v == null ? out.remove(path) : out[path] = v);
+  return out;
+}
+
 /// Meratakan node pengguna dari server menjadi path per item, untuk titik awal [diffUpdates].
 /// [collections] = node yang berisi banyak item (records, notifs, threads, lands).
 Map<String, Object?> flattenUserNode(Map<String, dynamic>? remote, {Set<String> collections = const {'records', 'notifs', 'threads', 'lands'}}) {

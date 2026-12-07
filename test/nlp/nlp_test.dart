@@ -157,6 +157,20 @@ void main() {
     expect(a, isNot(b));
   });
 
+  test('jadwal panen: tanpa tanggal tanam tidak menyebut umur karangan', () {
+    NlpContext ctx(int? hst) => NlpContext(
+          scan: ScanFacts.none,
+          sensor: SensorFacts(params: const [], fresh: false, time: null),
+          history: const [],
+          now: DateTime(2026, 1, 1, 9),
+          daysSincePlanting: hst,
+        );
+    final r = engine.analyze('kapan waktu panen?', const []);
+    expect(r.intent, 'panen');
+    expect(responder.generate(r, ctx(null)), allOf(contains('Tanggal tanam belum diisi'), isNot(contains('hari setelah tanam'))));
+    expect(responder.generate(r, ctx(30)), contains('±30 hari setelah tanam'));
+  });
+
   test('pertanyaan lanjutan memakai konteks percakapan', () {
     final r = engine.analyze('cara mengatasinya', ['apa itu tungro?']);
     expect(r.intent, 'penanganan');

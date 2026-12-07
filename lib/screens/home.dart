@@ -190,9 +190,25 @@ class HomePage extends StatelessWidget {
                               alignment: Alignment.centerLeft,
                               child: Text(tr('Status Kesehatan Padi', 'Rice Health Status'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: kDark)))),
                       const SizedBox(width: 10),
-                      GestureDetector(
-                        onTap: () => go(context, ChatPage(ctx: app.lastResult)),
-                        child: const Text('✨ Ask AgroLens', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, decoration: TextDecoration.underline, decorationColor: Colors.white)),
+                      Material(
+                        color: Colors.white,
+                        elevation: 2,
+                        shadowColor: Colors.black26,
+                        shape: const StadiumBorder(),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => go(context, ChatPage(ctx: app.lastResult)),
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              Icon(Icons.auto_awesome, size: 16, color: kGreen),
+                              SizedBox(width: 6),
+                              Text('Ask AgroLens', style: TextStyle(color: kGreen, fontWeight: FontWeight.w800, fontSize: 13)),
+                              SizedBox(width: 2),
+                              Icon(Icons.chevron_right_rounded, size: 18, color: kGreen),
+                            ]),
+                          ),
+                        ),
                       ),
                     ]),
                   ),

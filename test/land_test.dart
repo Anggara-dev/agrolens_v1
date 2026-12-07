@@ -1,5 +1,6 @@
 // Entitas Lahan (SRS ERD): penyimpanan, validasi formulir, HST, dan sisa hari panen.
 import 'package:agrolens_v1/land.dart';
+import 'package:agrolens_v1/ml/crop_context.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -41,8 +42,23 @@ void main() {
     expect(l.daysSincePlanting(DateTime(2026, 8, 1, 9)), 0);
     expect(l.daysSincePlanting(DateTime(2026, 10, 31, 17)), 91);
     expect(l.daysToHarvest(DateTime(2026, 10, 31)), kHarvestDays - 91);
-    expect(l.daysSincePlanting(DateTime(2027, 3, 1)), kHarvestDays); // dibatasi umur panen
+    expect(l.daysSincePlanting(DateTime(2027, 3, 1)), 212); // umur sebenarnya, walau lewat masa panen
+    expect(l.daysToHarvest(DateTime(2027, 3, 1)), 0);
     expect(const Land(id: 'b', name: 'B', area: 1).daysSincePlanting(DateTime(2026, 10, 31)), isNull);
+  });
+
+  test('umur panen mengikuti umur varietas, sama dengan PHM', () {
+    final p = DateTime(2026, 8, 1), now = DateTime(2026, 10, 31);
+    final pindah = Land(id: 'a', name: 'A', area: 1, plant: p, durationHss: 120, seedlingAge: 21);
+    final tabela = Land(id: 'b', name: 'B', area: 1, plant: p, durationHss: 120, method: 'tabela');
+    expect(pindah.harvestDays, 99);
+    expect(tabela.harvestDays, 120);
+    expect(Land(id: 'c', name: 'C', area: 1, plant: p).harvestDays, kHarvestDays);
+    expect(pindah.daysToHarvest(now), 8);
+    for (final l in [pindah, tabela]) {
+      final c = CropContext.fromPlanting(p, now, durationHss: l.durationHss, method: l.method, seedlingAge: l.seedlingAge);
+      expect(c.harvestHst, l.harvestDays);
+    }
   });
 
   test('validasi formulir lahan memberi pesan yang jelas', () {

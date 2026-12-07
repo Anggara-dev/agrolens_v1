@@ -149,7 +149,6 @@ class AppState extends ChangeNotifier {
   bool deviceOnline = true; // dari status perangkat di cloud (FR-42)
   String? sensorError; // penyebab data alat gagal dibaca dari cloud (ditampilkan di Monitor)
   String name = '404 not Found', email = '404notfound@gmail.com', phone = '', lang = kLangId;
-  DateTime plantDate = DateTime.now().subtract(const Duration(days: 100));
   // Kunci tetap Bahasa Indonesia (dipakai sebagai kunci preferensi tersimpan); teks tampilan: [notifLabel].
   final Map<String, bool> notif = {'Peringatan hama': true, 'Sensor di luar batas ideal': true, 'Jadwal panen': true, 'Pengingat scan harian': false};
   final List<Device> devices = [
@@ -193,6 +192,10 @@ class AppState extends ChangeNotifier {
   String? activeLandId;
   final Set<String> _active = {};
   Map<String, Object?> _pushed = {}; // salinan terakhir yang dikirim ke cloud (sinkron per item)
+  // Keadaan terakhir yang sudah dikonfirmasi server, disimpan di perangkat. Selisihnya dengan data lokal =
+  // perubahan yang belum terkirim (mis. Scan saat offline), yang tidak boleh hilang saat data cloud dimuat.
+  Map<String, Object?>? _base;
+  String? _baseUid;
   Timer? _reminders;
   SharedPreferences? _p;
   UserStore? _store; // users/{uid} di Realtime Database; null = mode lokal / belum masuk
@@ -206,8 +209,8 @@ class AppState extends ChangeNotifier {
     return lands.firstWhere((l) => l.id == activeLandId, orElse: () => lands.first);
   }
 
-  /// Konteks tanaman lahan aktif untuk PHM v5 (tanpa nilai cadangan [plantDate]: bila tanggal tanam
-  /// kosong, fase = tidak_diketahui; kontrak data bagian 4.3).
+  /// Konteks tanaman lahan aktif untuk PHM v5 (bila tanggal tanam kosong,
+  /// fase = tidak_diketahui; kontrak data bagian 4.3).
   CropContext cropContext(DateTime now) {
     final l = land;
     if (l == null) return CropContext.unknown;
@@ -219,8 +222,8 @@ class AppState extends ChangeNotifier {
         landName: l.name);
   }
 
-  /// HST dari tanggal tanam lahan aktif; tanpa data lahan memakai nilai lama ([plantDate]).
-  int get daysSincePlanting => land?.daysSincePlanting(DateTime.now()) ?? cl(DateTime.now().difference(plantDate).inDays, 0, kHarvestDays);
+  /// HST dari tanggal tanam lahan aktif; null bila tanggal tanam belum diisi.
+  int? get daysSincePlanting => land?.daysSincePlanting(DateTime.now());
   int get activeDevices => devices.where((d) => d.on).length;
   bool get iotOnline => activeDevices > 0 && deviceOnline;
 
@@ -277,8 +280,6 @@ class AppState extends ChangeNotifier {
     phone = p.getString('phone') ?? phone;
     lang = langFromName(p.getString('lang')) == AppLang.en ? kLangEn : kLangId;
     appLang.value = langFromName(lang);
-    final pd = p.getString('plant');
-    if (pd != null) plantDate = DateTime.parse(pd);
     for (final k in notif.keys.toList()) {
       notif[k] = p.getBool('n_$k') ?? notif[k]!;
     }
@@ -295,6 +296,7 @@ class AppState extends ChangeNotifier {
     threads = dec('threads', ChatThread.fromJson, useFirebase ? () => <ChatThread>[] : _seedThreads);
     lands = _decodeLands(p.getString('lands'));
     activeLandId = p.getString('activeLand');
+    _loadBase(p.getString('syncBase'));
     final u = p.getString('users');
     users = u == null
         ? [{'name': '404 not Found', 'email': '404notfound@gmail.com', 'phone': '', 'pass': _hash('agrolens123')}]
@@ -346,6 +348,14 @@ class AppState extends ChangeNotifier {
     }
     if (_store != store) return;
     _synced = true;
+    applyRemote(remote, uid: uid, displayName: displayName, mail: mail);
+  }
+
+  /// Memasang data cloud ke aplikasi. Perubahan lokal yang belum terkirim (dibuat saat offline) dipertahankan
+  /// di atas data cloud, lalu ikut dikirim oleh sinkron berikutnya.
+  @visibleForTesting
+  void applyRemote(Map<String, dynamic>? remote, {required String uid, String? displayName, String? mail}) {
+    final pending = _baseUid == uid ? pendingUpdates(_base, _flat()) : const <String, Object?>{};
     final prof = remote?['profile'];
     name = (prof is Map ? prof['name'] as String? : null) ?? displayName ?? mail?.split('@').first ?? 'Petani AgroLens';
     email = (mail ?? (prof is Map ? prof['email'] as String? : null) ?? '').toLowerCase();
@@ -361,12 +371,71 @@ class AppState extends ChangeNotifier {
     ]..sort((a, b) => a.id.compareTo(b.id));
     activeLandId = remote?['activeLand'] as String?;
     _pushed = flattenUserNode(remote); // titik awal sinkron per item
+    _baseUid = uid;
+    _base = _flat();
+    if (pending.isNotEmpty) _useFlat(applyUpdates(_flat(), pending));
     if (remote == null) {
       notifs.insert(0, NotifItem(DateTime.now().millisecondsSinceEpoch, tr('Selamat datang di AgroLens!', 'Welcome to AgroLens!'),
           tr('Lengkapi profil akun Anda', 'Complete your account profile'), 'ok', 'plant', DateTime.now(), action: 'profile'));
     }
     update(() {});
+    _saveBase(); // setelah data lokal tersimpan: base tidak boleh lebih baru dari data lokal
     checkReminders();
+  }
+
+  /// Data pengguna sebagai path per item, sama dengan bentuk di users/{uid}.
+  Map<String, Object?> _flat() => {
+        'profile': {'name': name, 'email': email, 'phone': phone},
+        for (final r in records) 'records/${r.time.millisecondsSinceEpoch}': r.toJson(),
+        for (final n in notifs.take(100)) 'notifs/${n.id}': n.toJson(),
+        for (final t in threads) 'threads/${t.id}': t.toJson(),
+        for (final l in lands) 'lands/${l.id}': l.toJson(),
+        'activeLand': activeLandId,
+      };
+
+  /// Kebalikan [_flat] untuk koleksi dan lahan aktif.
+  void _useFlat(Map<String, Object?> flat) {
+    List<(String, Map<String, dynamic>)> items(String k) => [
+          for (final e in flat.entries)
+            if (e.key.startsWith('$k/') && e.value is Map) (e.key.substring(k.length + 1), Map<String, dynamic>.from(e.value as Map)),
+        ];
+    records = [for (final (_, j) in items('records')) ScanRecord.fromJson(j)]..sort((a, b) => b.time.compareTo(a.time));
+    notifs = [for (final (_, j) in items('notifs')) NotifItem.fromJson(j)]..sort((a, b) => b.time.compareTo(a.time));
+    threads = [for (final (_, j) in items('threads')) ChatThread.fromJson(j)]..sort((a, b) => b.time.compareTo(a.time));
+    lands = [for (final (id, j) in items('lands')) Land.fromJson(id, j)]..sort((a, b) => a.id.compareTo(b.id));
+    activeLandId = flat['activeLand'] as String?;
+  }
+
+  void _loadBase(String? raw) {
+    _base = null;
+    _baseUid = null;
+    if (raw == null) return;
+    try {
+      final j = jsonDecode(raw) as Map;
+      _base = Map<String, Object?>.from(j['data'] as Map);
+      _baseUid = j['uid'] as String;
+    } catch (_) {
+      _base = null;
+    }
+  }
+
+  void _saveBase() {
+    final p = _p;
+    if (p == null) return;
+    if (_base == null || _baseUid == null) {
+      p.remove('syncBase');
+    } else {
+      p.setString('syncBase', jsonEncode({'uid': _baseUid, 'data': _base}));
+    }
+  }
+
+  /// Akun [uid] baru masuk di perangkat ini: mulai dari kosong, dan semua yang dibuat sebelum data cloud
+  /// selesai dimuat dianggap belum terkirim.
+  void _startUser(String uid) {
+    _clearUserData();
+    _baseUid = uid;
+    _base = {};
+    _saveBase();
   }
 
   void _pushLater() {
@@ -379,18 +448,18 @@ class AppState extends ChangeNotifier {
   Future<void> _pushNow() async {
     final st = _store;
     if (st == null || !_synced) return;
-    final next = <String, Object?>{
-      'profile': {'name': name, 'email': email, 'phone': phone},
-      for (final r in records) 'records/${r.time.millisecondsSinceEpoch}': r.toJson(),
-      for (final n in notifs.take(100)) 'notifs/${n.id}': n.toJson(),
-      for (final t in threads) 'threads/${t.id}': t.toJson(),
-      for (final l in lands) 'lands/${l.id}': l.toJson(),
-      'activeLand': land?.id,
-    };
+    final next = {..._flat(), 'activeLand': land?.id};
     final updates = diffUpdates(_pushed, next);
     if (updates.isEmpty) return;
     _pushed = next; // Firebase mengantre tulisan saat offline dan mengirimnya ketika online lagi
-    await st.push(updates).catchError((_) {});
+    try {
+      await st.push(updates); // selesai setelah server menerima
+    } catch (_) {
+      return; // tetap dianggap belum terkirim; dikirim lagi saat aplikasi dibuka berikutnya
+    }
+    if (_store != st || _base == null) return;
+    _base = applyUpdates(_base!, updates);
+    _saveBase();
   }
 
   /// Memperbarui tampilan tanpa menyimpan (dipakai untuk data sensor yang sering berubah).
@@ -409,6 +478,9 @@ class AppState extends ChangeNotifier {
     lands = [];
     activeLandId = null;
     _pushed = {};
+    _base = null;
+    _baseUid = null;
+    _saveBase();
   }
 
   void _save() {
@@ -420,7 +492,6 @@ class AppState extends ChangeNotifier {
     p.setString('email', email);
     p.setString('phone', phone);
     p.setString('lang', lang);
-    p.setString('plant', plantDate.toIso8601String());
     for (final e in notif.entries) {
       p.setBool('n_${e.key}', e.value);
     }
@@ -492,7 +563,7 @@ class AppState extends ChangeNotifier {
       try {
         final cred = await fbAuth.signInWithEmailAndPassword(email: k, password: pass);
         final u = cred.user!;
-        _clearUserData();
+        _startUser(u.uid);
         await _attach(u.uid, u.displayName, u.email);
         update(() => loggedIn = true);
         return null;
@@ -514,7 +585,7 @@ class AppState extends ChangeNotifier {
         final u = cred.user!;
         await u.updateDisplayName(n.trim());
         unawaited(u.sendEmailVerification().catchError((_) {}));
-        _clearUserData();
+        _startUser(u.uid);
         _store = UserStore(u.uid);
         _synced = true; // akun baru: belum ada data cloud
         _pushed = {};
@@ -556,7 +627,7 @@ class AppState extends ChangeNotifier {
     if (useFirebase) {
       try {
         final u = (await signInWithGoogle()).user!;
-        _clearUserData();
+        _startUser(u.uid);
         await _attach(u.uid, u.displayName, u.email);
         update(() => loggedIn = true);
         return null;
@@ -634,6 +705,19 @@ class AppState extends ChangeNotifier {
   void notify(String title, String sub, String level, String icon, {String action = '', NotifKey? key}) {
     update(() => notifs.insert(0, NotifItem(DateTime.now().microsecondsSinceEpoch, title, sub, level, icon, DateTime.now(), action: action)));
     unawaited(systemNotifier.show(title, sub, level: level, action: action, key: key));
+  }
+
+  /// Menghapus notifikasi dalam aplikasi menurut id; di server ikut terhapus saat sinkron. Notifikasi di
+  /// status bar dan jadwal pengingat tidak disentuh.
+  void deleteNotifs(Set<int> ids) {
+    if (ids.isEmpty || !notifs.any((n) => ids.contains(n.id))) return;
+    update(() => notifs.removeWhere((n) => ids.contains(n.id)));
+  }
+
+  /// Menghapus percakapan Ask AgroLens menurut id; di server ikut terhapus saat sinkron.
+  void deleteThreads(Set<String> ids) {
+    if (ids.isEmpty || !threads.any((t) => ids.contains(t.id))) return;
+    update(() => threads.removeWhere((t) => ids.contains(t.id)));
   }
 
   /// Mengubah preferensi notifikasi (FR-48) dan menyesuaikan jadwal pengingat di HP.
@@ -758,10 +842,12 @@ class AppState extends ChangeNotifier {
       final hit = marks.where((m) => left <= m).toList();
       if (hit.isNotEmpty) {
         final m = hit.last; // tahap terdekat yang sudah tercapai
-        final key = '${l.id}|${dateKey(l.plant!)}|$m';
+        // umur panen ikut dalam kunci: bila umur varietas diubah, pengingat dihitung ulang
+        final id = '${l.id}|${dateKey(l.plant!)}${l.harvestDays == kHarvestDays ? '' : '|${l.harvestDays}'}';
+        final key = '$id|$m';
         final sent = p.getStringList('remind_harvest') ?? const <String>[];
         if (!sent.contains(key)) {
-          p.setStringList('remind_harvest', [...sent, for (final x in hit) '${l.id}|${dateKey(l.plant!)}|$x']);
+          p.setStringList('remind_harvest', [...sent, for (final x in hit) '$id|$x']);
           notify(_harvestTitle(l, left), _harvestBody(l), left <= 0 ? 'alert' : 'ok', 'plant', action: 'monitor', key: harvestKey(m));
         }
       }
@@ -775,8 +861,8 @@ class AppState extends ChangeNotifier {
   String _harvestTitle(Land l, int left) => left <= 0
       ? tr('Perkiraan masa panen ${l.name} telah tiba', 'Estimated harvest time for ${l.name} has arrived')
       : tr('Jadwal panen ${l.name}: ±$left hari lagi', 'Harvest schedule for ${l.name}: ±$left days left');
-  String _harvestBody(Land l) => tr('Dihitung dari tanggal tanam ${fmtDate(l.plant!)} (umur panen ±$kHarvestDays hari)',
-      'Calculated from the planting date ${fmtDate(l.plant!)} (harvest age ±$kHarvestDays days)');
+  String _harvestBody(Land l) => tr('Dihitung dari tanggal tanam ${fmtDate(l.plant!)} (umur panen ±${l.harvestDays} hari)',
+      'Calculated from the planting date ${fmtDate(l.plant!)} (harvest age ±${l.harvestDays} days)');
 
   /// Pengingat yang dijadwalkan ke Android agar tetap muncul walaupun aplikasi ditutup:
   /// scan harian 7 hari ke depan (pukul 07.00) dan H-14 / H-7 / hari panen lahan aktif.
@@ -791,7 +877,7 @@ class AppState extends ChangeNotifier {
     }
     final l = land;
     if (notif['Jadwal panen'] == true && l != null && l.plant != null) {
-      for (final (m, t) in harvestReminderTimes(l.plant!, now)) {
+      for (final (m, t) in harvestReminderTimes(l.plant!, now, harvestDays: l.harvestDays)) {
         out.add(PlannedNotif(harvestKey(m), t, _harvestTitle(l, m), _harvestBody(l), 'monitor'));
       }
     }

@@ -45,9 +45,9 @@ List<DateTime> scanReminderTimes(DateTime now, {required bool scannedToday, int 
     ].where((t) => t.isAfter(now)).toList();
 
 /// Pengingat panen yang masih akan datang: (H-mark, waktu) untuk tanggal tanam [plant].
-/// Hari ke-(kHarvestDays - mark) setelah tanam, pukul 07.00 (sama dengan Land.daysToHarvest).
-List<(int, DateTime)> harvestReminderTimes(DateTime plant, DateTime now, {List<int> marks = const [14, 7, 0], int hour = kReminderHour}) => [
-      for (final m in marks) (m, DateTime(plant.year, plant.month, plant.day + kHarvestDays - m, hour)),
+/// Hari ke-([harvestDays] - mark) setelah tanam, pukul 07.00 (sama dengan Land.daysToHarvest).
+List<(int, DateTime)> harvestReminderTimes(DateTime plant, DateTime now, {int harvestDays = kHarvestDays, List<int> marks = const [14, 7, 0], int hour = kReminderHour}) => [
+      for (final m in marks) (m, DateTime(plant.year, plant.month, plant.day + harvestDays - m, hour)),
     ].where((e) => e.$2.isAfter(now)).toList();
 
 /// Satu notifikasi yang dijadwalkan.

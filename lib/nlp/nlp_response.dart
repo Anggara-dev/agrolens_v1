@@ -361,12 +361,13 @@ class NlpResponder {
   String _panen(NlpContext c) {
     final s = c.scan;
     final hst = c.daysSincePlanting;
+    const noDate = 'Tanggal tanam belum diisi, jadi umur tanaman belum diketahui. Isi di Akun → Data Lahan.';
     if (!s.available) {
-      return 'Umur tanaman ±$hst hari setelah tanam (dari tanggal tanam di Akun). '
+      return '${hst == null ? noDate : 'Umur tanaman ±$hst hari setelah tanam (dari tanggal tanam di Akun).'} '
           'Lakukan scan agar fase dan kematangan bulir dapat diperkirakan.';
     }
     final out = [
-      'Umur tanaman ±$hst hari setelah tanam. Dari scan ${_when(c)}, fase ${s.phase.toLowerCase()} dengan warna kuning ±${s.maturity}%.',
+      '${hst == null ? noDate : 'Umur tanaman ±$hst hari setelah tanam.'} Dari scan ${_when(c)}, fase ${s.phase.toLowerCase()} dengan warna kuning ±${s.maturity}%.',
       '${s.harvest}. Perkiraan ini dapat bergeser sesuai varietas dan cuaca.',
     ];
     if ((s.label == 'Tungro' || s.label == 'Blight') && (s.status == 'terindikasi' || s.status == 'waspada')) {

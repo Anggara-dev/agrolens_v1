@@ -4,7 +4,7 @@
 
 import 'l10n.dart';
 
-/// Umur panen yang dipakai aplikasi (hari setelah tanam), sama dengan bar "hari menuju panen" di Monitor.
+/// Umur panen acuan (hari setelah tanam) bila umur varietas lahan belum diisi. Lihat [Land.harvestDays].
 const kHarvestDays = 110;
 
 class Land {
@@ -32,6 +32,10 @@ class Land {
 
   /// Umur bibit efektif (0 untuk tabela).
   int get effectiveSeedlingAge => method == 'tabela' ? 0 : (seedlingAge ?? 21);
+
+  /// Umur panen lahan ini dalam HST: umur varietas (HSS) dikurangi umur bibit, sama dengan PHM
+  /// (`CropContext.harvestHst`); tanpa umur varietas memakai acuan [kHarvestDays].
+  int get harvestDays => durationHss == null || durationHss! <= 0 ? kHarvestDays : durationHss! - effectiveSeedlingAge;
 
   Map<String, dynamic> toJson() => {
         'name': name,
@@ -64,18 +68,18 @@ class Land {
     return '${isEn ? s : s.replaceAll('.', ',')} ha';
   }
 
-  /// Hari setelah tanam (0..kHarvestDays); null bila tanggal tanam belum diisi.
+  /// Hari setelah tanam (tidak dibatasi umur panen); null bila tanggal tanam belum diisi.
   int? daysSincePlanting(DateTime now) {
     final p = plant;
     if (p == null) return null;
     final d = DateTime(now.year, now.month, now.day).difference(DateTime(p.year, p.month, p.day)).inDays;
-    return d < 0 ? 0 : (d > kHarvestDays ? kHarvestDays : d);
+    return d < 0 ? 0 : d;
   }
 
-  /// Sisa hari menuju perkiraan panen; null bila tanggal tanam belum diisi.
+  /// Sisa hari menuju perkiraan panen (paling kecil 0); null bila tanggal tanam belum diisi.
   int? daysToHarvest(DateTime now) {
     final d = daysSincePlanting(now);
-    return d == null ? null : kHarvestDays - d;
+    return d == null ? null : (d > harvestDays ? 0 : harvestDays - d);
   }
 }
 
