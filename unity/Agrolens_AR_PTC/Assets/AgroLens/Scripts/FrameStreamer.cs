@@ -6,12 +6,19 @@
 // kecil hilang. Frame berikutnya baru
 // dikirim setelah Flutter membalas frame_result (tidak menumpuk). Posisi kamera tiap frame dicatat agar
 // label ditempel memakai posisi kamera saat gambar itu diambil, bukan saat hasilnya tiba.
-// Gambar dikirim utuh (rasio input model tidak berubah), disertai bagian yang tampak di layar: latar kamera
-// memenuhi layar sehingga ±40 % lebar gambar (sisi kiri-kanan) tidak terlihat pengguna.
+// Gambar dikirim utuh (rasio input model tidak berubah), disertai bagian yang tampak di layar. Bagian itu
+// dihitung dari intrinsik gambar CPU dan proyeksi kamera AR (CameraImageMap), karena gambar CPU bisa lebih sempit
+// daripada latar kamera di layar; tanpa intrinsik dipakai anggapan aspect fill (sisi kiri-kanan terpotong).
+// Thread utama Unity hanya mengambil gambar CPU ARCore (konversi native, cepat). Memutar gambar, JPEG, base64,
+// dan JSON dikerjakan di thread latar (ImageConversion.EncodeArrayToJPG dan JsonUtility aman dipakai di luar
+// thread utama), lalu pesannya dikirim dari Update. Sebelumnya semua itu di thread utama dan membuat tampilan
+// kamera tersendat setiap kali frame dikirim (±3 kali per detik).
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using Unity.Collections;
 using UnityEngine;
+using UnityEngine.Experimental.Rendering;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.XR.ARSubsystems;
 
@@ -63,14 +70,67 @@ namespace AgroLens.AR
         Vector3 _prevPos;
         float _prevRotAt = -1f;
 
-        Texture2D _tex;
-        byte[] _rotated;
-        int _seq;
+        byte[] _raw, _rotated; // dipakai thread latar; frame berikutnya baru diambil setelah thread latar selesai
+        int _seq, _sentSeq;
         float _lastSent = -10f;
         bool _awaiting;
 
+        // hasil thread latar: pesan frame siap kirim (JSON), dikirim dari Update di thread utama
+        volatile bool _encoding;
+        readonly object _outLock = new object();
+        string _outJson;
+        int _outSeq;
+
+        class Job
+        {
+            public int w, h, rot, quality;
+            public FrameOutMsg msg;
+        }
+
+        // pemetaan titik gambar CPU -> arah pandang kamera (CameraImageMap); hanya dipakai di thread utama
+        Camera _cam;
+        XRCameraIntrinsics _intr;
+        bool _hasIntr;
+        int _rot = 90;
+
+        /// <summary>Intrinsik gambar CPU tersedia dan sesuai; titik gambar dipetakan lewat intrinsik, bukan aspect fill.</summary>
+        public bool HasIntrinsics => _hasIntr;
+
+        public XRCameraIntrinsics Intrinsics => _intr;
+
+        /// <summary>Arah pandang kamera (ruang lokal kamera, z = 1) ke titik (u, v) gambar tegak. false = tanpa intrinsik.</summary>
+        public bool TryImageDir(float u, float v, out Vector3 dir)
+        {
+            dir = _hasIntr ? CameraImageMap.ImageToDir(_intr, _rot, u, v) : default;
+            return _hasIntr;
+        }
+
+        void UpdateMapping(int cpuW, int cpuH, int rot)
+        {
+            _rot = rot;
+            if (cameraManager.TryGetIntrinsics(out var k) && CameraImageMap.Valid(k, cpuW, cpuH))
+            {
+                _intr = k;
+                _hasIntr = true;
+            }
+            else if (_hasIntr && !CameraImageMap.Valid(_intr, cpuW, cpuH))
+            {
+                _hasIntr = false; // ukuran gambar CPU berubah: intrinsik lama tidak berlaku
+            }
+        }
+
+        /// <summary>Bagian gambar tegak (0..1, v dari atas) yang tampak di layar.</summary>
+        Rect VisibleRect()
+        {
+            if (_hasIntr && _cam != null) return CameraImageMap.VisibleImageRect(_cam.projectionMatrix, _intr, _rot);
+            var (fx, fy) = VisibleFraction(ImageAspect, Screen.width / (float)Mathf.Max(1, Screen.height));
+            return Rect.MinMaxRect((1f - fx) / 2f, (1f - fy) / 2f, (1f + fx) / 2f, (1f + fy) / 2f);
+        }
+
         void OnEnable()
         {
+            if (cameraManager != null && _cam == null) _cam = cameraManager.GetComponent<Camera>();
+            if (_cam == null) _cam = Camera.main;
             if (cameraManager != null) cameraManager.frameReceived += OnFrame;
             if (AgroBridge.Instance != null) AgroBridge.Instance.FrameResultReceived += OnResult;
         }
@@ -81,14 +141,17 @@ namespace AgroLens.AR
             if (AgroBridge.Instance != null) AgroBridge.Instance.FrameResultReceived -= OnResult;
         }
 
-        void OnDestroy()
-        {
-            if (_tex != null) Destroy(_tex);
-        }
-
         void OnResult(FrameResultMsg r)
         {
-            if (r.seq == _seq) _awaiting = false;
+            if (r.seq == _sentSeq) _awaiting = false;
+        }
+
+        bool HasOutput
+        {
+            get
+            {
+                lock (_outLock) return _outJson != null;
+            }
         }
 
         void OnFrame(ARCameraFrameEventArgs _)
@@ -96,11 +159,13 @@ namespace AgroLens.AR
             TrackMotion();
             var bridge = AgroBridge.Instance;
             if (!Streaming || bridge == null || !bridge.Embedded) return;
+            if (_encoding || HasOutput) return; // frame sebelumnya masih disiapkan / belum terkirim
             var now = Time.unscaledTime;
             if (now - _lastSent < (Eco ? ecoInterval : interval)) return;
             if (_awaiting && now - _lastSent < 2f) return; // Flutter belum membalas; batas tunggu 2 detik
             if (!cameraManager.TryAcquireLatestCpuImage(out var image)) return;
 
+            Job job;
             using (image)
             {
                 var factor = Mathf.Max(1, Mathf.CeilToInt(Mathf.Max(image.width, image.height) / (float)maxSide));
@@ -114,47 +179,101 @@ namespace AgroLens.AR
                     transformation = XRCpuImage.Transformation.MirrorY, // baris bawah dulu, sesuai tekstur Unity
                 };
                 var size = image.GetConvertedDataSize(conv);
-                using var raw = new NativeArray<byte>(size, Allocator.Temp);
-                image.Convert(conv, raw);
+                if (_raw == null || _raw.Length != size) _raw = new byte[size];
+                using (var raw = new NativeArray<byte>(size, Allocator.Temp))
+                {
+                    image.Convert(conv, raw);
+                    raw.CopyTo(_raw);
+                }
 
                 var rot = RotationForScreen();
                 var (ow, oh) = rot % 180 == 0 ? (w, h) : (h, w);
-                if (_rotated == null || _rotated.Length != ow * oh * 4) _rotated = new byte[ow * oh * 4];
-                Rotate(raw, w, h, rot, _rotated);
-
-                if (_tex == null || _tex.width != ow || _tex.height != oh)
-                {
-                    if (_tex != null) Destroy(_tex);
-                    _tex = new Texture2D(ow, oh, TextureFormat.RGBA32, false);
-                }
-                _tex.LoadRawTextureData(_rotated);
-                _tex.Apply(false);
                 ImageAspect = ow / (float)oh;
                 LastSize = new Vector2Int(ow, oh);
-
-                var jpg = _tex.EncodeToJPG(jpegQuality);
-                var (fx, fy) = VisibleFraction(ImageAspect, Screen.width / (float)Mathf.Max(1, Screen.height));
+                UpdateMapping(image.width, image.height, rot);
+                var view = VisibleRect();
                 _seq++;
                 var cam = cameraManager.transform;
                 _poses[_seq] = new Pose(cam.position, cam.rotation);
                 _poseOrder.Enqueue(_seq);
                 while (_poseOrder.Count > PoseHistory) _poses.Remove(_poseOrder.Dequeue());
-                _awaiting = true;
-                _lastSent = now;
-                bridge.Send(new FrameOutMsg
+                job = new Job
                 {
-                    seq = _seq,
-                    w = ow,
-                    h = oh,
-                    t = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-                    jpg = Convert.ToBase64String(jpg),
-                    vx1 = (1f - fx) / 2f,
-                    vy1 = (1f - fy) / 2f,
-                    vx2 = (1f + fx) / 2f,
-                    vy2 = (1f + fy) / 2f,
-                    motion = ImageMotion,
-                });
+                    w = w,
+                    h = h,
+                    rot = rot,
+                    quality = jpegQuality,
+                    msg = new FrameOutMsg
+                    {
+                        seq = _seq,
+                        w = ow,
+                        h = oh,
+                        t = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                        vx1 = view.xMin,
+                        vy1 = view.yMin,
+                        vx2 = view.xMax,
+                        vy2 = view.yMax,
+                        motion = ImageMotion,
+                    },
+                };
             }
+            _lastSent = now;
+            _encoding = true;
+            if (!ThreadPool.QueueUserWorkItem(Encode, job)) _encoding = false;
+        }
+
+        /// <summary>Thread latar: putar gambar, JPEG, base64, JSON. Tidak menyentuh objek Unity.</summary>
+        void Encode(object state)
+        {
+            var job = (Job)state;
+            string json = null;
+            try
+            {
+                json = EncodeFrame(_raw, job.w, job.h, job.rot, job.quality, job.msg, ref _rotated);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[FrameStreamer] frame gagal disiapkan: " + e.Message);
+            }
+            lock (_outLock)
+            {
+                _outJson = json;
+                _outSeq = job.msg.seq;
+            }
+            _encoding = false;
+        }
+
+        /// <summary>
+        /// RGBA baris bawah dulu [raw] (w x h) -> diputar [rot]° -> JPEG -> pesan frame JSON. Aman dipanggil di
+        /// thread mana pun; [rotated] adalah penampung yang dipakai ulang.
+        /// </summary>
+        public static string EncodeFrame(byte[] raw, int w, int h, int rot, int quality, FrameOutMsg msg, ref byte[] rotated)
+        {
+            var (ow, oh) = rot % 180 == 0 ? (w, h) : (h, w);
+            if (rotated == null || rotated.Length != ow * oh * 4) rotated = new byte[ow * oh * 4];
+            Rotate(raw, w, h, rot, rotated);
+            var jpg = ImageConversion.EncodeArrayToJPG(rotated, GraphicsFormat.R8G8B8A8_UNorm, (uint)ow, (uint)oh, 0, quality);
+            msg.jpg = Convert.ToBase64String(jpg);
+            return JsonUtility.ToJson(msg);
+        }
+
+        void Update()
+        {
+            string json;
+            int seq;
+            lock (_outLock)
+            {
+                json = _outJson;
+                seq = _outSeq;
+                _outJson = null;
+            }
+            if (json == null) return;
+            var bridge = AgroBridge.Instance;
+            // dijeda (hasil tervalidasi, tombol jeda, lembar detail, halaman lain) selagi frame disiapkan: dibuang
+            if (!Streaming || bridge == null || !bridge.Embedded) return;
+            _sentSeq = seq;
+            _awaiting = true;
+            bridge.SendJson(json);
         }
 
         /// <summary>Kecepatan putar dan geser kamera dari pose antar-frame kamera (dihaluskan setengah-setengah).</summary>
@@ -203,11 +322,11 @@ namespace AgroLens.AR
         /// Rumus diturunkan dalam koordinat tampilan (y dari atas): titik (x, yt) berpindah ke
         /// 90°: (H-1-yt, x) · 180°: (W-1-x, H-1-yt) · 270°: (yt, W-1-x).
         /// </summary>
-        public static void Rotate(NativeArray<byte> src, int w, int h, int rot, byte[] dst)
+        public static void Rotate(byte[] src, int w, int h, int rot, byte[] dst)
         {
             if (rot == 0)
             {
-                src.CopyTo(dst);
+                Buffer.BlockCopy(src, 0, dst, 0, w * h * 4);
                 return;
             }
             int dw = rot == 180 ? w : h, dh = rot == 180 ? h : w;

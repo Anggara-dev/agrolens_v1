@@ -100,6 +100,7 @@ namespace AgroLens.AR
         public string status; // terindikasi | sehat | waspada | tidak_pasti
         public string term; // PHM v5: indikasi | dugaan | tampak sehat | belum dapat dipastikan (kosong = pesan lama)
         public string risk; // PHM v5: rendah | sedang | tinggi | tidak_dapat_dinilai
+        public string riskWhy; // alasan tingkat risiko (dasar keyakinan + faktor pendukung); kosong = tidak ada
         public string level; // tinggi | sedang | rendah
         public string color; // warna kelas, mis. "#FB8C00"
         public float score; // keyakinan Plant Health Model 0..1

@@ -158,6 +158,7 @@ namespace AgroLens.AR
                 14, Theme.Ink, FontStyles.Bold);
             var risk = Theme.RiskText(r.risk);
             if (risk != null) Text(risk, 13, Theme.RiskColor(r.risk), FontStyles.Bold);
+            if (risk != null && !string.IsNullOrEmpty(r.riskWhy)) Text(r.riskWhy, 12, Theme.Sub);
             Text(Loc.T("Diagnosis dari kamera: YOLO dan MobileNetV3 mencocokkan gambar dengan dataset gambar penyakit padi. " +
                        "AR hanya menampilkan hasilnya.",
                        "Camera diagnosis: YOLO and MobileNetV3 match the image against a dataset of rice disease images. " +

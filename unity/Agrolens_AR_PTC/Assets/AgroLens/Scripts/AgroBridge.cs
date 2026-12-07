@@ -104,19 +104,23 @@ namespace AgroLens.AR
         public void Send(object msg)
         {
             var json = JsonUtility.ToJson(msg);
-            if (_send != null)
+            if (!SendJson(json) && !(msg is FrameOutMsg)) Debug.Log("[AgroBridge] -> Flutter: " + json);
+        }
+
+        /// <summary>Kirim pesan yang sudah berupa JSON (mis. frame yang disiapkan di thread latar). Thread utama saja.</summary>
+        public bool SendJson(string json)
+        {
+            if (_send == null) return false;
+            try
             {
-                try
-                {
-                    _send.Invoke(_manager, new object[] { json });
-                    return;
-                }
-                catch (Exception e)
-                {
-                    Debug.LogWarning("[AgroBridge] gagal mengirim ke Flutter: " + e.Message);
-                }
+                _send.Invoke(_manager, new object[] { json });
+                return true;
             }
-            if (!(msg is FrameOutMsg)) Debug.Log("[AgroBridge] -> Flutter: " + json);
+            catch (Exception e)
+            {
+                Debug.LogWarning("[AgroBridge] gagal mengirim ke Flutter: " + e.Message);
+                return false;
+            }
         }
     }
 }

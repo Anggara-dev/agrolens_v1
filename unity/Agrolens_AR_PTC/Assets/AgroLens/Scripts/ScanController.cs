@@ -226,6 +226,7 @@ namespace AgroLens.AR
 
         void OnFrameResult(FrameResultMsg r)
         {
+            if (_sheet != null && _sheet.IsOpen) return; // balasan frame yang terlambat saat lembar detail dibuka
             _screenBoxes.Clear();
             if (r.boxes != null)
             {
@@ -241,6 +242,7 @@ namespace AgroLens.AR
 
         void OnResult(ResultMsg r)
         {
+            StopAfterResult();
             var camT = arCamera.transform;
             var cam = new Pose(camT.position, camT.rotation);
             if (!Demo && streamer != null && streamer.TryGetPose(r.seq, out var captured)) cam = captured;
@@ -678,12 +680,31 @@ namespace AgroLens.AR
                           (pause.Length > 0 ? $" · jeda {pause.Trim()}" : "") +
                           $"\nNaN {_dbgNaN}/{_dbgFramePts} · pose awan {(_dbgPoseOk ? "sah" : "TIDAK SAH")} · " +
                           (_dbgHasP0 ? $"titik sah {V(_dbgRaw)} di kamera {V(_dbgP0Cam)}" : "titik sah -") +
-                          $" · langkah {_dbgSteps}");
+                          $" · langkah {_dbgSteps}\n{MapText}");
         }
 
         static string V(Vector3 v) => $"({v.x:0.00},{v.y:0.00},{v.z:0.00})";
 
         string FrameSize => streamer == null || streamer.LastSize.x == 0 ? "-" : $"{streamer.LastSize.x}×{streamer.LastSize.y}";
+
+        /// <summary>
+        /// Diagnostik pemetaan gambar CPU -> layar: intrinsik yang dipakai, dan berapa kali lebih lebar gambar CPU
+        /// tampil dengan anggapan lama (aspect fill) dibanding pemetaan intrinsik (1,00 = sama; > 1 = kotak dulu
+        /// tampil terlalu jauh dari tengah layar).
+        /// </summary>
+        string MapText
+        {
+            get
+            {
+                if (streamer == null || !streamer.HasIntrinsics) return "peta aspect-fill";
+                var k = streamer.Intrinsics;
+                var w = ImageToScreen(1f, 0.5f).x - ImageToScreen(0f, 0.5f).x;
+                float sw = Screen.width, sh = Screen.height, aspect = streamer.ImageAspect;
+                var oldW = aspect * Mathf.Max(sw / aspect, sh);
+                return $"peta intrinsik f {k.focalLength.x:0} pp ({k.principalPoint.x:0},{k.principalPoint.y:0}) {k.resolution.x}×{k.resolution.y}" +
+                       $" · skala lama {(Mathf.Abs(w) < 1f ? 0f : oldW / w):0.00}×";
+            }
+        }
 
         string MotionText => streamer == null ? "gerak -"
             : $"gerak {streamer.ImageMotion:0}°/s (p {streamer.AngularSpeed:0} · g {streamer.LinearSpeed * 100f:0} cm/s)";
@@ -724,11 +745,18 @@ namespace AgroLens.AR
 
         /// <summary>
         /// Koordinat 0..1 pada gambar tegak yang dikirim ke Flutter -> piksel layar (y dari bawah).
-        /// Latar kamera ARCore memenuhi layar (aspect fill), jadi sisi gambar yang berlebih terpotong di tengah.
+        /// Lewat intrinsik gambar CPU ARCore dan matriks proyeksi kamera AR (CameraImageMap): gambar CPU bisa lebih
+        /// sempit daripada latar kamera di layar. Tanpa intrinsik (dan mode demo): gambar dianggap memenuhi layar
+        /// (aspect fill), sisi yang berlebih terpotong di tengah.
         /// </summary>
         Vector2 ImageToScreen(float u, float v)
         {
             float sw = Screen.width, sh = Screen.height;
+            if (!Demo && streamer != null && streamer.TryImageDir(u, v, out var dir))
+            {
+                var vp = CameraImageMap.DirToViewport(arCamera.projectionMatrix, dir);
+                return new Vector2(vp.x * sw, vp.y * sh);
+            }
             var aspect = Demo || streamer == null ? sw / sh : streamer.ImageAspect;
             float iw = aspect, ih = 1f;
             var scale = Mathf.Max(sw / iw, sh / ih);
@@ -749,6 +777,7 @@ namespace AgroLens.AR
         {
             if (r == null) return;
             _sheet.Show(r);
+            _hud.ResetAnalysis(); // kotak deteksi tidak tertinggal di belakang lembar detail
             UpdateStreaming(); // hemat daya selama detail dibuka
             Send("detail", r.id);
         }
@@ -761,6 +790,19 @@ namespace AgroLens.AR
         {
             if (streamer == null) return;
             streamer.Streaming = !(_flutterPaused || _userPaused || (_sheet != null && _sheet.IsOpen) || (_coach != null && _coach.IsOpen));
+        }
+
+        /// <summary>
+        /// Hasil tervalidasi sudah tiba: identifikasi dihentikan seperti tombol jeda. Gambar kamera tidak lagi
+        /// dikirim ke Flutter, kotak deteksi dihapus dan tidak muncul lagi, sehingga yang tampak hanya label AR.
+        /// Ketuk tombol tengah untuk memindai tanaman berikutnya.
+        /// </summary>
+        void StopAfterResult()
+        {
+            if (_userPaused) return;
+            _userPaused = true;
+            _hud.SetPaused(true, afterResult: true);
+            UpdateStreaming();
         }
 
         void ClearLabels()

@@ -111,7 +111,7 @@ namespace AgroLens.AR
         GameObject _pauseIcon, _playIcon;
         GameObject _countBadge;
         TextMeshProUGUI _countText;
-        bool _paused;
+        bool _paused, _pausedAfterResult;
 
         // notifikasi
         CanvasGroup _toastGroup;
@@ -137,7 +137,9 @@ namespace AgroLens.AR
         }
 
         string DefaultHint => Loc.T("Arahkan kamera ke daun padi", "Point the camera at rice leaves");
-        string PausedHint => Loc.T("Analisis dijeda · ketuk tombol tengah", "Analysis paused · tap the center button");
+        string PausedHint => _pausedAfterResult
+            ? Loc.T("Identifikasi selesai · ketuk tombol tengah untuk scan lagi", "Identification done · tap the center button to scan again")
+            : Loc.T("Analisis dijeda · ketuk tombol tengah", "Analysis paused · tap the center button");
 
         void Relabel()
         {
@@ -233,7 +235,7 @@ namespace AgroLens.AR
             _demoChip.SetActive(demo);
 
             _debugPanel = Ui.Panel(Root, "Debug", new Color(0, 0, 0, 0.75f), 8).gameObject;
-            ((RectTransform)_debugPanel.transform).Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -132), new Vector2(358, 58));
+            ((RectTransform)_debugPanel.transform).Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -132), new Vector2(358, 74));
             _debugText = Ui.Text(_debugPanel.transform, "Text", "", 8.5f, Theme.Lime, FontStyles.Normal, TextAlignmentOptions.TopLeft);
             _debugText.rectTransform.Fill(8, 4, 8, 4);
             _debugText.enableWordWrapping = true;
@@ -633,10 +635,14 @@ namespace AgroLens.AR
             _countText.text = n.ToString();
         }
 
-        /// <summary>Analisis dijeda pengguna (tombol tengah): ikon putar, bidik meredup, panel analisis disembunyikan.</summary>
-        public void SetPaused(bool paused)
+        /// <summary>
+        /// Analisis dijeda (tombol tengah, atau otomatis setelah hasil tervalidasi bila [afterResult]): ikon putar,
+        /// kotak deteksi dihapus, bidik meredup, panel analisis disembunyikan.
+        /// </summary>
+        public void SetPaused(bool paused, bool afterResult = false)
         {
             _paused = paused;
+            _pausedAfterResult = paused && afterResult;
             _pauseIcon.SetActive(!paused);
             _playIcon.SetActive(paused);
             _shutterCore.color = paused ? Color.white : Theme.Lime;
