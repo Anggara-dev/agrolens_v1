@@ -1,11 +1,11 @@
-// HUD layar Scan AR: bilah atas, data sensor IoT, bidik pindai beranimasi, kotak deteksi, panel analisis
-// (cincin progres + tahapan), kartu hasil, notifikasi singkat, dan dok bawah (Bersihkan · tombol pindai · Panduan).
+// HUD layar Scan AR: bilah atas, bidik pindai beranimasi, kotak deteksi, panel analisis (cincin progres dan
+// keterangan tahap), kartu hasil, notifikasi singkat, dan dok bawah (Bersihkan · tombol pindai · Panduan).
 // Titik fitur ARCore digambar sebagai titik berkilau (PointSparkles); kotak deteksi bergerak halus dan "mengunci"
 // saat pertama muncul.
 // Semua dibangun lewat kode, tanpa file gambar.
 //
 // Ringan di HP: elemen yang beranimasi tiap frame (bidik, panel analisis, tombol pindai, titik status) dan
-// kartu hasil yang bergeser berada di kanvas anak masing-masing, jadi kanvas utama (teks sensor, bilah atas)
+// kartu hasil yang bergeser berada di kanvas anak masing-masing, jadi kanvas utama (bilah atas)
 // tidak dibangun ulang tiap frame. Kanvas yang tidak tampak dimatikan dan animasinya dilewati.
 using System;
 using System.Collections.Generic;
@@ -41,9 +41,9 @@ namespace AgroLens.AR
 
         static readonly Vector3[] ReticleCorners = new Vector3[4];
 
-        // Batas area kamera untuk kotak deteksi (unit kanvas dari tepi area aman): di bawah bilah atas +
-        // strip sensor, di atas dok bawah. Kotak dan labelnya tidak keluar layar atau menimpa panel.
-        const float BoxTopInset = 136f, BoxBottomInset = 112f, BoxSideInset = 4f, TagHeight = 20f;
+        // Batas area kamera untuk kotak deteksi (unit kanvas dari tepi area aman): di bawah bilah atas, di atas dok
+        // bawah. Kotak dan labelnya tidak keluar layar atau menimpa panel.
+        const float BoxTopInset = 70f, BoxBottomInset = 112f, BoxSideInset = 4f, TagHeight = 20f;
         const float DockY = 18f, CardY = 112f;
 
         // bilah atas
@@ -58,9 +58,6 @@ namespace AgroLens.AR
 
         /// <summary>Status AR diketuk 5 kali berturut-turut: diagnostik dinyalakan/dimatikan.</summary>
         public event Action DebugToggled;
-        TextMeshProUGUI[] _sensorVals;
-        TextMeshProUGUI _iotText;
-        Image _iotDot;
         GameObject _demoChip;
 
         // bidik pindai
@@ -87,9 +84,8 @@ namespace AgroLens.AR
         // panel analisis
         CanvasGroup _panelGroup;
         Canvas _panelCanvas;
-        Image _ring;
+        Image _ring, _ringGlow;
         TextMeshProUGUI _ringPct, _panelTitle, _panelText;
-        StepView[] _steps;
         float _progress, _progressShown, _panelHoldUntil;
         int _pctShown = -1;
         string _stage = "idle", _titleStage;
@@ -118,15 +114,8 @@ namespace AgroLens.AR
         TextMeshProUGUI _toastText;
         float _toastUntil;
 
-        static readonly (string id, string en)[] StepNames =
-        {
-            ("Deteksi tanaman", "Detect plant"), ("Klasifikasi penyakit", "Classify disease"),
-            ("Validasi sensor IoT", "IoT sensor check"), ("Tempel label AR", "Place AR label"),
-        };
-
         // teks tetap yang ditulis ulang saat bahasa berganti (Loc.Changed)
         readonly List<(TextMeshProUGUI t, string id, string en)> _texts = new List<(TextMeshProUGUI, string, string)>();
-        SensorMsg _lastSensor;
         int _lastCount;
 
         TextMeshProUGUI Tr(TextMeshProUGUI t, string id, string en)
@@ -145,7 +134,6 @@ namespace AgroLens.AR
         {
             if (Canvas == null) return;
             foreach (var (t, id, en) in _texts) t.text = Loc.T(id, en);
-            SetSensor(_lastSensor);
             SetLabelCount(_lastCount);
             _titleStage = null;
             if (_paused) SetHint(PausedHint);
@@ -166,12 +154,6 @@ namespace AgroLens.AR
             public string label;
             public float born, tagWidth;
             public bool live, matched;
-        }
-
-        class StepView
-        {
-            public Image dot, halo;
-            public TextMeshProUGUI text;
         }
 
         // ------------------------------------------------------------------ pembuatan
@@ -196,7 +178,7 @@ namespace AgroLens.AR
             top.rectTransform.anchorMin = new Vector2(0, 1);
             top.rectTransform.anchorMax = new Vector2(1, 1);
             top.rectTransform.pivot = new Vector2(0.5f, 1);
-            top.rectTransform.sizeDelta = new Vector2(0, 230);
+            top.rectTransform.sizeDelta = new Vector2(0, 160); // hanya bilah atas: gambar kamera lebih lapang
             var bottom = Ui.Image(canvasRect, "BottomScrim", Sprites.VFade, new Color(0, 0, 0, 0.72f));
             bottom.rectTransform.anchorMin = Vector2.zero;
             bottom.rectTransform.anchorMax = new Vector2(1, 0);
@@ -221,21 +203,20 @@ namespace AgroLens.AR
 
             Root = Ui.Node("SafeArea", canvasRect).Fill();
             BuildTopBar();
-            BuildSensorStrip();
             BuildPanel();
             BuildResultCard();
             BuildToast();
             BuildDock();
 
             _demoChip = Ui.Panel(Root, "DemoChip", new Color(1f, 0.85f, 0.2f, 0.95f), 10).gameObject;
-            ((RectTransform)_demoChip.transform).Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -176), new Vector2(150, 22));
+            ((RectTransform)_demoChip.transform).Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -108), new Vector2(150, 22));
             var demoText = Tr(Ui.Text(_demoChip.transform, "Text", "", 10, Theme.Ink, FontStyles.Bold, TextAlignmentOptions.Center),
                 "MODE DEMO · tanpa Flutter", "DEMO MODE · no Flutter");
             demoText.rectTransform.Fill();
             _demoChip.SetActive(demo);
 
             _debugPanel = Ui.Panel(Root, "Debug", new Color(0, 0, 0, 0.75f), 8).gameObject;
-            ((RectTransform)_debugPanel.transform).Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -132), new Vector2(358, 74));
+            ((RectTransform)_debugPanel.transform).Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -64), new Vector2(358, 74));
             _debugText = Ui.Text(_debugPanel.transform, "Text", "", 8.5f, Theme.Lime, FontStyles.Normal, TextAlignmentOptions.TopLeft);
             _debugText.rectTransform.Fill(8, 4, 8, 4);
             _debugText.enableWordWrapping = true;
@@ -243,7 +224,6 @@ namespace AgroLens.AR
             _debugPanel.SetActive(false);
 
             SetTracking(false, Loc.T("Menyiapkan AR…", "Preparing AR…"));
-            SetSensor(null);
             SetLabelCount(0);
             SetPaused(false);
             Loc.Changed -= Relabel;
@@ -300,41 +280,6 @@ namespace AgroLens.AR
             });
         }
 
-        void BuildSensorStrip()
-        {
-            var strip = Ui.Panel(Root, "SensorStrip", Theme.Glass, 16);
-            strip.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -66), new Vector2(358, 62));
-
-            _iotDot = Ui.Image(strip.transform, "IotDot", Sprites.Circle, Theme.Lime);
-            _iotDot.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 0.5f), new Vector2(14, -15), new Vector2(7, 7));
-            _iotText = Ui.Text(strip.transform, "IotText", "SENSOR IoT", 9.5f, Theme.Muted, FontStyles.Bold, TextAlignmentOptions.Left);
-            _iotText.characterSpacing = 6;
-            _iotText.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 0.5f), new Vector2(26, -15), new Vector2(300, 14));
-
-            (string id, string en)[] names = { ("Suhu", "Temp"), ("Udara", "Air"), ("Tanah", "Soil"), ("pH", "pH") };
-            _sensorVals = new TextMeshProUGUI[4];
-            for (var i = 0; i < 4; i++)
-            {
-                var cell = Ui.Node("Cell" + i, strip.transform);
-                cell.anchorMin = new Vector2(i / 4f, 0);
-                cell.anchorMax = new Vector2((i + 1) / 4f, 0);
-                cell.pivot = new Vector2(0.5f, 0);
-                cell.sizeDelta = new Vector2(0, 40);
-                cell.anchoredPosition = new Vector2(0, 4);
-                var v = Ui.Text(cell, "Value", "–", 16, Color.white, FontStyles.Bold, TextAlignmentOptions.Left);
-                v.rectTransform.Fill(14, 0, 2, 16);
-                v.enableWordWrapping = false;
-                var n = Tr(Ui.Text(cell, "Name", "", 10, Theme.Muted, FontStyles.Normal, TextAlignmentOptions.Left), names[i].id, names[i].en);
-                n.rectTransform.Fill(14, 22, 2, 2);
-                _sensorVals[i] = v;
-                if (i > 0)
-                {
-                    var sep = Ui.Image(cell, "Sep", null, Theme.GlassLine);
-                    sep.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 0), new Vector2(1, 26));
-                }
-            }
-        }
-
         void BuildReticle(RectTransform parent)
         {
             _reticle = Ui.Node("Reticle", parent).Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 30), new Vector2(240, 240));
@@ -381,11 +326,14 @@ namespace AgroLens.AR
         void BuildPanel()
         {
             var panel = Ui.Panel(Root, "AnalysisPanel", Theme.Glass, 22);
-            panel.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, CardY), new Vector2(358, 112));
+            panel.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, CardY), new Vector2(358, 78));
             _panelCanvas = Ui.SubCanvas(panel.gameObject);
             _panelGroup = panel.gameObject.AddComponent<CanvasGroup>();
             _panelGroup.blocksRaycasts = false;
 
+            // pendar lembut di belakang cincin progres, berdenyut selama analisis berjalan
+            _ringGlow = Ui.Image(panel.transform, "RingGlow", Sprites.Glow, new Color(Theme.Lime.r, Theme.Lime.g, Theme.Lime.b, 0.35f));
+            _ringGlow.rectTransform.Place(new Vector2(0, 1), new Vector2(0.5f, 0.5f), new Vector2(42, -38), new Vector2(96, 96));
             var track = Ui.Image(panel.transform, "RingTrack", Sprites.Ring, new Color(1, 1, 1, 0.14f));
             track.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(16, -12), new Vector2(52, 52));
             _ring = Ui.Image(track.transform, "Ring", Sprites.Ring, Theme.Lime);
@@ -403,29 +351,6 @@ namespace AgroLens.AR
             _panelTitle.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(82, -16), new Vector2(260, 16));
             _panelText = Ui.Text(panel.transform, "Text", "", 15, Color.white, FontStyles.Bold, TextAlignmentOptions.Left);
             _panelText.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(82, -33), new Vector2(262, 38));
-
-            _steps = new StepView[StepNames.Length];
-            for (var i = 0; i < StepNames.Length; i++)
-            {
-                var cell = Ui.Node("Step" + i, panel.transform);
-                cell.anchorMin = new Vector2(i / 4f, 0);
-                cell.anchorMax = new Vector2((i + 1) / 4f, 0);
-                cell.pivot = new Vector2(0.5f, 0);
-                cell.sizeDelta = new Vector2(0, 36);
-                cell.anchoredPosition = new Vector2(0, 6);
-                var halo = Ui.Image(cell, "Halo", Sprites.Circle, new Color(Theme.Lime.r, Theme.Lime.g, Theme.Lime.b, 0.3f));
-                halo.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -7), new Vector2(18, 18));
-                var dot = Ui.Image(cell, "Dot", Sprites.Circle, Color.white);
-                dot.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -7), new Vector2(9, 9));
-                var t = Tr(Ui.Text(cell, "Text", "", 9.5f, Theme.Muted, FontStyles.Normal, TextAlignmentOptions.Top), StepNames[i].id, StepNames[i].en);
-                t.rectTransform.Fill(2, 16, 2, 0);
-                _steps[i] = new StepView { dot = dot, halo = halo, text = t };
-                if (i < StepNames.Length - 1)
-                {
-                    var link = Ui.Image(cell, "Link", null, new Color(1, 1, 1, 0.18f));
-                    link.rectTransform.Place(new Vector2(1, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -7), new Vector2(46, 1.5f));
-                }
-            }
         }
 
         /// <summary>Kartu hasil di bawah layar: muncul setelah label ditempel, berisi ringkasan dan tombol detail.</summary>
@@ -507,7 +432,7 @@ namespace AgroLens.AR
         void BuildToast()
         {
             var toast = Ui.Panel(Root, "Toast", new Color(0.08f, 0.12f, 0.09f, 0.9f), 16);
-            toast.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -138), new Vector2(300, 32));
+            toast.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -70), new Vector2(300, 32));
             _toastGroup = toast.gameObject.AddComponent<CanvasGroup>();
             _toastGroup.blocksRaycasts = false;
             var accent = Ui.Image(toast.transform, "Accent", Sprites.Circle, Theme.Lime);
@@ -611,21 +536,6 @@ namespace AgroLens.AR
         {
             _trackDot.color = ok ? Theme.Lime : Theme.Hex("#FFB74D");
             _trackText.text = text;
-        }
-
-        public void SetSensor(SensorMsg s)
-        {
-            _lastSensor = s;
-            string F(float v, string unit, int d = 1) => SensorMsg.Has(v) ? Theme.Num(v, d) + unit : "–";
-            _sensorVals[0].text = s == null ? "–" : F(s.temp, "°C");
-            _sensorVals[1].text = s == null ? "–" : F(s.hum, "%", 0);
-            _sensorVals[2].text = s == null ? "–" : F(s.soil, "%", 0);
-            _sensorVals[3].text = s == null ? "–" : F(s.ph, "");
-            var live = s != null && s.live;
-            _iotDot.color = s == null ? new Color(1, 1, 1, 0.35f) : live ? Theme.Lime : Theme.Hex("#FFB74D");
-            _iotText.text = s == null ? Loc.T("SENSOR IoT · MENUNGGU DATA", "IoT SENSOR · WAITING FOR DATA") :
-                live ? Loc.T("SENSOR IoT · LIVE", "IoT SENSOR · LIVE") :
-                Loc.T("SENSOR IoT · DATA TERAKHIR", "IoT SENSOR · LAST DATA") + (string.IsNullOrEmpty(s.time) ? "" : " " + s.time);
         }
 
         public void SetLabelCount(int n)
@@ -1030,18 +940,9 @@ namespace AgroLens.AR
                 _titleStage = _stage;
                 _panelTitle.text = _stage == "placed" ? Loc.T("HASIL TERVALIDASI", "VALIDATED RESULT") : Loc.T("MENGANALISIS", "ANALYZING");
             }
-            var active = _stage switch { "detect" => 0, "classify" => 1, "validate" => 2, "placed" => 4, _ => -1 };
-            for (var i = 0; i < _steps.Length; i++)
-            {
-                var s = _steps[i];
-                var done = i < active;
-                var isActive = i == active;
-                s.dot.color = done ? Theme.Lime : isActive ? Color.white : new Color(1, 1, 1, 0.3f);
-                s.text.color = done || isActive ? Color.white : new Color(1, 1, 1, 0.5f);
-                var pulse = isActive ? 1f + 0.5f * Mathf.PingPong(now * 2f, 1f) : (done ? 1f : 0f);
-                s.halo.rectTransform.localScale = Vector3.one * pulse;
-                s.halo.color = new Color(Theme.Lime.r, Theme.Lime.g, Theme.Lime.b, isActive ? 0.45f * (2f - pulse) : done ? 0.25f : 0f);
-            }
+            var pulse = _stage == "placed" ? 0f : 0.5f + 0.5f * Mathf.Sin(now * 4f);
+            _ringGlow.rectTransform.localScale = Vector3.one * (0.85f + 0.2f * pulse);
+            _ringGlow.color = new Color(Theme.Lime.r, Theme.Lime.g, Theme.Lime.b, _stage == "placed" ? 0.3f : 0.18f + 0.3f * pulse);
         }
 
         /// <summary>Untuk pratinjau: atur keadaan panel langsung tanpa animasi.</summary>

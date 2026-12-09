@@ -9,10 +9,12 @@
 //    Bidang datar (tanah, meja) hanya dipakai bila HP menghadap ke bawah, karena garis pandang yang melewati
 //    daun akan menembus ke tanah di belakangnya dan label menjadi terlalu jauh. Bila semuanya belum ada,
 //    ditunggu sebentar (titik fitur bertambah saat HP bergerak pelan) sebelum memakai perkiraan jarak.
-// 3. Label diikat ke ARAnchor (pada bidang bila kena bidang), sehingga ARCore terus mengoreksi posisinya.
-// 4. Label yang ditempel dengan perkiraan (atau dengan sedikit titik) diperhalus selama 8 detik: begitu titik
-//    fitur di kotak tanaman cukup, label bergeser pelan ke kedalaman yang benar.
-// 5. Hasil baru yang jatuh di dekat label lama memperbarui label itu, bukan membuat label kembar.
+// 3. Label diikat ke ARAnchor dunia (tidak ke bidang, yang terus diperbarui ARCore), sehingga tetap di titik itu.
+// 4. Label TERKUNCI di bagian yang terdeteksi penyakit. Kedalamannya hanya boleh diperhalus sebentar setelah
+//    ditempel dan selama HP masih di posisi saat foto diambil: pergeseran sepanjang garis pandang itu tidak
+//    tampak di layar. Begitu HP bergeser, atau setelah [refineWindow] detik, label dikunci dan tidak bergerak lagi.
+// 5. Hasil baru yang jatuh di dekat label lama hanya memperbarui isi label itu (tidak memindahkannya) dan tidak
+//    membuat label kembar.
 // 6. Saat pelacakan hilang, label disembunyikan (posisinya tidak dapat dipercaya) dan muncul lagi
 //    di tempatnya setelah pelacakan pulih.
 using System.Collections;
@@ -35,7 +37,10 @@ namespace AgroLens.AR
         [Tooltip("Label baru dalam jarak ini memperbarui label lama (meter)")] public float mergeRadius = 0.25f;
         [Tooltip("Label baru dalam jarak layar ini (porsi lebar layar) memperbarui label lama")] public float mergeScreen = 0.2f;
         [Tooltip("Sama, untuk label dengan hasil (kelas) yang sama: satu label per tanaman")] public float mergeScreenSameLabel = 0.4f;
-        [Tooltip("Batas tunggu titik fitur / bidang sebelum memakai perkiraan jarak (detik)")] public float placeTimeout = 1.5f;
+        [Tooltip("Batas tunggu titik fitur / bidang sebelum memakai perkiraan jarak (detik)")] public float placeTimeout = 2.5f;
+        [Tooltip("Kedalaman label boleh diperhalus paling lama selama ini setelah ditempel, lalu dikunci (detik)")] public float refineWindow = 3f;
+        [Tooltip("Label dikunci begitu kamera bergeser lebih dari ini dari posisi saat foto diambil (meter)")] public float lockMove = 0.03f;
+        [Tooltip("Sama, untuk putaran kamera (derajat)")] public float lockTurn = 4f;
         public int maxLabels = 6;
         public int normalFps = 30, ecoFps = 24;
         [Tooltip("Jalankan contoh hasil bila tidak berada di dalam aplikasi Flutter")] public bool demoWhenStandalone = true;
@@ -84,6 +89,7 @@ namespace AgroLens.AR
             public ResultMsg result;
             public Pose cam;
             public float since;
+            public bool hinted;
         }
 
         bool Demo => _bridge == null || !_bridge.Embedded;
@@ -151,7 +157,6 @@ namespace AgroLens.AR
 
             if (_bridge != null)
             {
-                _bridge.SensorReceived += _hud.SetSensor;
                 _bridge.FrameResultReceived += OnFrameResult;
                 _bridge.ResultReceived += OnResult;
                 _bridge.CommandReceived += OnCommand;
@@ -178,7 +183,6 @@ namespace AgroLens.AR
             _bridge.FrameResultReceived -= OnFrameResult;
             _bridge.ResultReceived -= OnResult;
             _bridge.CommandReceived -= OnCommand;
-            if (_hud != null) _bridge.SensorReceived -= _hud.SetSensor;
         }
 
         void Update()
@@ -267,8 +271,18 @@ namespace AgroLens.AR
             for (var i = _pending.Count - 1; i >= 0; i--)
             {
                 var p = _pending[i];
-                var timedOut = Time.unscaledTime - p.since > placeTimeout;
-                if (!Resolve(p, timedOut, out var pos, out var method, out var plane)) continue;
+                var waited = Time.unscaledTime - p.since;
+                var timedOut = waited > placeTimeout;
+                if (!Resolve(p, timedOut, out var pos, out var method, out var plane))
+                {
+                    // titik fitur bertambah bila HP digeser pelan (paralaks); tanpa itu label memakai perkiraan jarak
+                    if (!p.hinted && waited > 0.6f)
+                    {
+                        p.hinted = true;
+                        _hud.Toast(Loc.T("Mengunci posisi label · geser HP pelan ke kiri-kanan", "Locking the label · move the phone slowly left and right"), placeTimeout);
+                    }
+                    continue;
+                }
                 _pending.RemoveAt(i);
                 Place(p.result, p.cam, pos, method, plane);
             }
@@ -371,32 +385,19 @@ namespace AgroLens.AR
             var box = BoxRect(r, screen);
             if (label != null)
             {
+                // Label sudah menempel di bagian yang terdeteksi: hanya isinya yang diperbarui, posisinya tetap.
                 label.Apply(r);
                 label.Pulse();
-                // hasil baru dengan kedalaman titik fitur: label yang tadinya hanya perkiraan dipindah ke sana
-                if (method == "point" && label.Method != "point")
-                {
-                    label.MoveTo(pos);
-                    label.SetPlacement(cam, ray, box, method, _resolvedPoints);
-                }
                 info = Loc.T("Label diperbarui", "Label updated");
             }
             else
             {
+                // Anchor dunia, tidak ditempel ke bidang: bidang ARCore terus diperbarui dan digabung, dan anchor yang
+                // menempel padanya ikut melompat atau hilang. Anchor dunia tetap di titik tempat label muncul.
                 ARAnchor anchor = null;
-                // AttachAnchor memakai ruang trackable; label sendiri tetap di [pos] (ruang kamera) sebagai anak anchor
-                if (!Demo && plane != null && anchors != null) anchor = anchors.AttachAnchor(plane, new Pose(ToTrackables(pos), Quaternion.identity));
-                GameObject anchorGo;
-                if (anchor != null)
-                {
-                    anchorGo = anchor.gameObject;
-                }
-                else
-                {
-                    anchorGo = new GameObject("Anchor " + (r.id ?? _labels.Count.ToString()));
-                    anchorGo.transform.SetPositionAndRotation(pos, Quaternion.identity);
-                    if (!Demo && Tracking) anchor = anchorGo.AddComponent<ARAnchor>();
-                }
+                var anchorGo = new GameObject("Anchor " + (r.id ?? _labels.Count.ToString()));
+                anchorGo.transform.SetPositionAndRotation(pos, Quaternion.identity);
+                if (!Demo && Tracking) anchor = anchorGo.AddComponent<ARAnchor>();
                 label = PlantLabel.Create(anchorGo.transform, pos, r, arCamera, OpenDetail);
                 label.SetPlacement(cam, ray, box, method, method == "point" ? _resolvedPoints : 0);
                 label.Anchor = anchor;
@@ -580,25 +581,37 @@ namespace AgroLens.AR
         }
 
         /// <summary>
-        /// Label yang ditempel dengan perkiraan jarak / bidang / sedikit titik diperhalus selama 8 detik pertama:
-        /// bila titik fitur di kotak tanaman (dilihat dari posisi kamera saat foto diambil) sudah cukup, label
-        /// bergeser pelan ke kedalaman itu.
+        /// Label yang ditempel dengan perkiraan jarak / bidang / sedikit titik boleh diperhalus sebentar: bila titik
+        /// fitur di kotak tanaman (dilihat dari posisi kamera saat foto diambil) sudah cukup, label pindah ke
+        /// kedalaman itu sepanjang garis pandang yang sama. Selama HP masih di posisi saat foto diambil, pergeseran
+        /// itu tidak tampak di layar (label tetap di bercak). Begitu HP bergeser atau [refineWindow] lewat, label
+        /// dikunci: posisinya tidak diubah lagi, hanya ARCore (anchor) yang menjaganya tetap di tempat.
         /// </summary>
         void RefineLabels()
         {
             if (Demo || !Tracking) return;
             var now = Time.unscaledTime;
+            var camT = arCamera.transform;
+            foreach (var l in _labels)
+            {
+                if (l == null || l.Locked) continue;
+                var from = l.PlacedFrom;
+                if (now - l.PlacedAt > refineWindow ||
+                    Vector3.Distance(camT.position, from.position) > lockMove ||
+                    Quaternion.Angle(camT.rotation, from.rotation) > lockTurn)
+                    l.Lock();
+            }
             if (now < _refineAt) return;
             _refineAt = now + 0.25f;
             foreach (var l in _labels)
             {
-                if (l == null || !l.gameObject.activeInHierarchy || now - l.PlacedAt > 8f) continue;
+                if (l == null || l.Locked || !l.gameObject.activeInHierarchy) continue;
                 if (!DepthFromPoints(l.PlacedFrom, l.PlacedBox, 5, out var z, out var count)) continue;
                 if (l.Method == "point" && count < l.DepthPoints * 1.5f + 3) continue; // bukti baru belum lebih kuat
                 var pos = AtDepth(l.PlacedFrom, l.PlacedRay, z);
                 l.Method = "point";
                 l.DepthPoints = count;
-                l.MoveTo(pos);
+                l.SetDepthPosition(pos);
                 _lastDepth = Mathf.Clamp(z, 0.15f, 3f);
                 _dbgPlace = $"halus·{count}·{z:0.00}m";
             }
@@ -920,7 +933,6 @@ namespace AgroLens.AR
         IEnumerator DemoLoop()
         {
             yield return new WaitForSecondsRealtime(0.8f);
-            _hud.SetSensor(DemoData.Sensor());
             var results = DemoData.Results();
             var round = 0;
             while (true)

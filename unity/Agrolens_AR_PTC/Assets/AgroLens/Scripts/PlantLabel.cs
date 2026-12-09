@@ -1,7 +1,7 @@
 // Label 3D yang menempel pada Anchor ARCore di titik tanaman: kartu (keyakinan, nama penyakit, status, saran
 // utama, hasil validasi sensor), tiang, dan cincin berdenyut di permukaan. Kartu selalu menghadap kamera,
 // ukurannya menyesuaikan jarak agar tetap terbaca, dan dapat diketuk untuk membuka detail. Saat ditempel atau
-// diperbarui muncul gelombang cincin; bila kedalamannya diperhalus (ScanController.RefineLabels) label bergeser pelan.
+// diperbarui muncul gelombang cincin. Posisi label dikunci di bagian yang terdeteksi penyakit (ScanController.RefineLabels).
 using System;
 using TMPro;
 using UnityEngine;
@@ -35,8 +35,14 @@ namespace AgroLens.AR
         /// <summary>Jumlah titik fitur yang menentukan kedalaman label (0 = perkiraan / bidang).</summary>
         public int DepthPoints { get; set; }
 
-        Vector3 _targetLocal;
-        bool _moving;
+        /// <summary>
+        /// Posisi label dikunci di bagian yang terdeteksi: [SetDepthPosition] tidak berlaku lagi, dan hanya anchor
+        /// ARCore yang menjaga label tetap di tempatnya.
+        /// </summary>
+        public bool Locked { get; private set; }
+
+        public void Lock() => Locked = true;
+
         Image _burst;
         float _burstAt;
 
@@ -89,7 +95,6 @@ namespace AgroLens.AR
             l._onTap = onTap;
             l.Build();
             l.Apply(r);
-            l._targetLocal = go.transform.localPosition;
             return l;
         }
 
@@ -275,12 +280,16 @@ namespace AgroLens.AR
             DepthPoints = points;
         }
 
-        /// <summary>Geser label pelan ke posisi dunia baru (tetap terikat pada anchor-nya).</summary>
-        public void MoveTo(Vector3 world)
+        /// <summary>
+        /// Pindahkan label ke kedalaman yang lebih tepat pada garis pandang saat foto diambil (tetap terikat pada
+        /// anchor-nya). Langsung, tanpa animasi geser: hanya dipanggil selama HP masih di posisi saat foto diambil,
+        /// sehingga perpindahannya tidak tampak di layar. Tidak berlaku setelah label dikunci.
+        /// </summary>
+        public void SetDepthPosition(Vector3 world)
         {
+            if (Locked) return;
             var p = transform.parent;
-            _targetLocal = p != null ? p.InverseTransformPoint(world) : world;
-            _moving = true;
+            transform.localPosition = p != null ? p.InverseTransformPoint(world) : world;
         }
 
         /// <summary>Gelombang cincin: label baru saja ditempel atau diperbarui.</summary>
@@ -312,16 +321,6 @@ namespace AgroLens.AR
             var cam = _cam != null ? _cam : Camera.main;
             if (cam == null) return;
             var camPos = cam.transform.position;
-            if (_moving && Application.isPlaying)
-            {
-                var lp = transform.localPosition;
-                transform.localPosition = Vector3.Lerp(lp, _targetLocal, 1f - Mathf.Exp(-5f * Time.unscaledDeltaTime));
-                if ((transform.localPosition - _targetLocal).sqrMagnitude < 1e-6f)
-                {
-                    transform.localPosition = _targetLocal;
-                    _moving = false;
-                }
-            }
             Distance = Vector3.Distance(camPos, transform.position);
 
             // hadap kamera (putaran datar penuh, kemiringan dibatasi ±25°)

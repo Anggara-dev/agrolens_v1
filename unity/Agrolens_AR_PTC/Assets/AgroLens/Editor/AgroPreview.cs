@@ -54,7 +54,6 @@ namespace AgroLens.AR.EditorTools
             hud.Canvas.worldCamera = cam;
             hud.Canvas.planeDistance = 0.2f;
             hud.SetBackdrop(ScanController.LoadDemoBackdrop(), cam);
-            hud.SetSensor(DemoData.Sensor());
             hud.SetTracking(true, "AR siap");
             var results = DemoData.Results();
             Canvas.ForceUpdateCanvases();
