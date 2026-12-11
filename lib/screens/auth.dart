@@ -87,7 +87,8 @@ Widget authTitle(String t, String s) => Column(children: [
       const SizedBox(height: 14),
     ]);
 
-class AuthField extends StatelessWidget {
+/// Kolom isian halaman akun. Bila [obscure] (kata sandi), kolom diberi ikon mata untuk menampilkan/menyembunyikan isi.
+class AuthField extends StatefulWidget {
   final String label, hint;
   final IconData icon;
   final TextEditingController ctrl;
@@ -97,15 +98,34 @@ class AuthField extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   const AuthField(this.label, this.hint, this.icon, this.ctrl, {super.key, this.obscure = false, this.type, this.suffix, this.onChanged});
   @override
-  Widget build(BuildContext context) => Padding(
+  State<AuthField> createState() => _AuthFieldState();
+}
+
+class _AuthFieldState extends State<AuthField> {
+  bool _hidden = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget;
+    final hide = w.obscure && _hidden;
+    final eye = w.obscure
+        ? IconButton(
+            tooltip: _hidden ? tr('Tampilkan kata sandi', 'Show password') : tr('Sembunyikan kata sandi', 'Hide password'),
+            icon: Icon(_hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined, color: const Color(0xFF16361F)),
+            onPressed: () => setState(() => _hidden = !_hidden),
+          )
+        : null;
+    return Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF16361F)))),
+          Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(w.label, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF16361F)))),
           TextField(
-            controller: ctrl, obscureText: obscure, keyboardType: type, onChanged: onChanged,
+            controller: w.ctrl, obscureText: hide, keyboardType: w.type, onChanged: w.onChanged,
+            // kata sandi: tanpa saran keyboard/koreksi otomatis, juga saat sedang ditampilkan
+            enableSuggestions: !w.obscure, autocorrect: !w.obscure,
             decoration: InputDecoration(
-              hintText: hint, hintStyle: const TextStyle(color: Colors.black38),
-              prefixIcon: Icon(icon, color: const Color(0xFF16361F)), suffixIcon: suffix,
+              hintText: w.hint, hintStyle: const TextStyle(color: Colors.black38),
+              prefixIcon: Icon(w.icon, color: const Color(0xFF16361F)), suffixIcon: w.suffix ?? eye,
               filled: true, fillColor: Colors.white, contentPadding: const EdgeInsets.symmetric(vertical: 15),
               enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: const BorderSide(color: Color(0xFFDDE8C8))),
               focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: const BorderSide(color: kGreen, width: 1.5)),
@@ -113,6 +133,7 @@ class AuthField extends StatelessWidget {
           ),
         ]),
       );
+  }
 }
 
 class DarkButton extends StatelessWidget {
@@ -580,7 +601,7 @@ class NewPasswordPage extends StatefulWidget {
 
 class _NewPasswordPageState extends State<NewPasswordPage> {
   final p = TextEditingController(), p2 = TextEditingController();
-  bool s1 = true, s2 = true, busy = false;
+  bool busy = false;
   String? err;
   @override
   void dispose() {
@@ -632,8 +653,8 @@ class _NewPasswordPageState extends State<NewPasswordPage> {
           Container(width: 100, height: 100, decoration: const BoxDecoration(color: Color(0xFF1E4D2B), shape: BoxShape.circle), child: const Icon(Icons.restart_alt, color: Colors.white, size: 50)),
           const SizedBox(height: 18),
           authTitle(tr('Kata Sandi Baru', 'New Password'), tr('Silakan masukkan kata sandi baru Anda untuk mengamankan akun.', 'Please enter your new password to secure your account.')),
-          AuthField(tr('Kata Sandi Baru', 'New Password'), tr('Min. 8 karakter', 'Min. 8 characters'), Icons.lock_outline, p, obscure: s1, onChanged: (_) => setState(() {}), suffix: IconButton(icon: Icon(s1 ? Icons.visibility_outlined : Icons.visibility_off_outlined), onPressed: () => setState(() => s1 = !s1))),
-          AuthField(tr('Konfirmasi Kata Sandi Baru', 'Confirm New Password'), tr('Ulangi kata sandi', 'Repeat the password'), Icons.lock_outline, p2, obscure: s2, suffix: IconButton(icon: Icon(s2 ? Icons.visibility_outlined : Icons.visibility_off_outlined), onPressed: () => setState(() => s2 = !s2))),
+          AuthField(tr('Kata Sandi Baru', 'New Password'), tr('Min. 8 karakter', 'Min. 8 characters'), Icons.lock_outline, p, obscure: true, onChanged: (_) => setState(() {})),
+          AuthField(tr('Konfirmasi Kata Sandi Baru', 'Confirm New Password'), tr('Ulangi kata sandi', 'Repeat the password'), Icons.lock_outline, p2, obscure: true),
           Align(alignment: Alignment.centerLeft, child: Wrap(spacing: 10, runSpacing: 8, children: [_rule(tr('8+ Karakter', '8+ Characters'), lenOk), _rule(tr('Angka & Simbol', 'Numbers & Symbols'), symOk)])),
           const SizedBox(height: 14),
           errText(err),
