@@ -223,6 +223,95 @@ Tidak ada hasil benar yang berubah. Tungro yang tidak dikenali kini tampil "belu
 
 Uji unit ada di `test/ml/plant_health_test.dart`, grup *pengaman salah baca*.
 
+## 10. Uji Scan AR di HP lewat layar laptop (10 Des 2026)
+
+**Cara uji.** Build uji `AGRO_SCAN_LOG` (lihat `docs/UNITY_SCAN_AR.md`) dipasang di Infinix X6833B. Kamera HP diarahkan ke layar laptop yang menampilkan foto padi dari luar dataset (IRRI, Bugwood, Groth, JIRCAS, dan foto daun sehat), diganti satu per satu. Setiap frame yang dianalisis dicatat bersama JPEG-nya, lalu 107 frame dihitung ulang di laptop dengan LiteRT. Hasilnya identik dengan aplikasi; sampel golden juga identik dengan Colab.
+
+**Hasil tervalidasi di HP sebelum perbaikan:**
+
+| Foto | Hasil | Benar? |
+|---|---|---|
+| Blas IRRI (2 foto) | K3/K2 dugaan Blas 65–84 % | ya |
+| Hawar Daun Bakteri IRRI, Bugwood | K1 indikasi Hawar 71–81 % | ya |
+| Bercak Coklat IRRI (2 kali) | K5 dugaan Hawar 99–100 % | **salah** |
+| Bercak Coklat Bugwood | tidak tervalidasi ±40 detik | – |
+| Bercak Coklat Groth | K2 dugaan Blas 73 % (YOLO, sama seperti di laptop) | salah |
+| Tungro daun, Tungro rumpun | K5 dugaan Hawar 99–100 % | **salah** |
+| Tungro lahan | tidak tervalidasi | – |
+| Daun sehat | K5 dugaan Hawar 96 % | **salah** (alarm palsu) |
+| Blas IRRI (ulang) | K3 dugaan Blas 51 %, K1 indikasi Blas 70 % | ya |
+
+**Masalah yang ditemukan dan perbaikannya:**
+
+1. **Gambar ke model terbalik 180°** (`FrameStreamer.cs`, `MirrorY` → `MirrorX`). Kotak dan label AR juga tertempel di titik cerminnya. Contoh di screenshot: penanda Blas jatuh di bercak lain di sisi berseberangan. Dengan frame yang ditegakkan, YOLO menemukan kotak Bercak Coklat pada 9 dari 13 frame Bercak Coklat IRRI. Sebelumnya hanya 2 frame, dan 7 frame tanpa kotak sama sekali.
+2. **Analisis hanya ±0,5 frame/detik** karena Unity tidak pernah mendengar balasan `frame_result`, sehingga setiap frame menunggu batas 2 detik (`FrameStreamer.ListenForResults`).
+3. **CNN terseret latar bukan tanaman** (bingkai layar, keyboard). Kini CNN melihat potongan area tanaman (`plantCropRect`). Pada 40 frame uji, hasil benar naik dari 10 menjadi 31, dan salah dengan yakin turun dari 16 menjadi 0. Pada frame Bercak Coklat IRRI, CNN potongan menjawab Bercak Coklat di 11 dari 13 frame; CNN seluruh frame menjawab Hawar di 13 dari 13.
+4. **HP panas (status 3) saat dicas.** Satu YOLO ±3 detik, padahal saat HP dingin ±0,3 detik. Untuk uji, jangan mengecas HP.
+
+**Diperiksa di HP dengan build perbaikan (10 Des 2026):**
+- Frame yang dikirim Unity sudah tegak.
+- Frame mengalir ±3,2 per detik, sesuai jeda 0,3 detik. Sebelumnya paling banyak ±0,5 per detik.
+- Uji ketahanan ±4 jam (20.000+ frame, kamera menghadap layar laptop yang gelap) berjalan tanpa crash. Frame gelap dilewati, dan frame tanpa tanaman (YouTube) tidak diberi label.
+
+Catatan: HP uji memakai batas waktu layar "tidak pernah". Karena itu Scan AR yang ditinggal terus menyalakan kamera, dan baterai turun 37 % → 8 % walau tersambung USB laptop.
+
+Uji ulang per penyakit dengan build ini belum dilakukan.
+
+**Hitung ulang 107 frame: orientasi asli (terbalik) vs tegak, CNN seluruh frame vs potongan** (jumlah frame per jawaban teratas):
+
+| Foto | n | CNN tegak, seluruh frame | CNN tegak, potongan | YOLO tegak |
+|---|---|---|---|---|
+| Blas IRRI | 38 | Hawar 23, Blas 15 | Hawar 19, Blas 17 | Blas 27 |
+| Hawar IRRI + Bugwood | 9 | Hawar 7, Sehat 2 | Hawar 8, Blas 1 | Hawar 7 |
+| Bercak Coklat IRRI | 13 | Hawar 12 | **Bercak Coklat 11** | **Bercak Coklat 9** |
+| Bercak Coklat Bugwood | 12 | Hawar 7, Sehat 5 | Bercak Coklat 9 | tanpa kotak 7 |
+| Tungro (daun, rumpun, lahan) | 26 | Hawar 17, Sehat 6 | Bercak Coklat 12, Hawar 10, Tungro 3 | tanpa kotak 25 |
+| Daun sehat | 5 | Hawar 5 | Hawar 4 | tanpa kotak 3 |
+
+**Kelemahan yang tersisa (model, bukan kode aplikasi).** Pada foto yang difoto ulang dari layar, CNN condong ke Hawar Daun Bakteri: daun sehat terbaca Hawar 0,93–0,99, dan daun Tungro Hawar 0,89–1,00. Ini terjadi walau frame sudah tegak dan dipotong, dan tanpa satu pun kotak YOLO. Kecondongan yang sama sudah terlihat sejak v5.2 (lihat bagian 9). Karena keyakinannya ≥ 0,95, PHM tetap memberi **K5 "dugaan Hawar"**.
+
+Aturan K5 tidak diubah:
+
+- Sampel golden 05 (HDB), 06 (Blas), 07 (Bercak Coklat), dan 09 (Tungro) adalah foto lapangan Paddy Doctor yang memang diharapkan K5 tanpa kotak YOLO.
+- Mewajibkan kotak YOLO untuk Hawar akan membuat golden 05 gagal.
+
+Penyebab yang paling mungkin adalah pergeseran domain dari layar: moiré, pantulan, dan warna layar. Sarannya untuk pemilik dataset:
+
+- tambahkan foto daun sehat dan Tungro dari kamera HP, termasuk frame dari aplikasi ini, ke data latih CNN;
+- ukur matriks kebingungan Sehat/Tungro ↔ Hawar pada foto kamera HP;
+- untuk uji aplikasi, pakai tanaman asli atau foto cetak, bukan layar.
+
+## 11. Pemeriksaan tingkat risiko per penyakit (10 Des 2026)
+
+**Yang diperiksa:** aturan risiko PHM v5.2 (bagian 8), kartu dan lembar detail Scan AR, log hasil dari HP, dan jawaban Ask AgroLens tentang risiko.
+
+**Hasil dari HP (sesi 1, 12 hasil tervalidasi).** Semuanya sesuai dengan tabel di bagian 8:
+
+| Hasil | Contoh | Risiko |
+|---|---|---|
+| Indikasi, keyakinan ≥ 70% | Blas 70% dan 82%, HDB 71% dan 81% | tinggi |
+| Dugaan dari YOLO | Blas 51–84% | sedang |
+| Dugaan dari CNN saja (K5) | HDB 96–100% | sedang |
+
+Label Scan AR selalu membawa risiko rendah, sedang, atau tinggi. Hasil "belum dapat dipastikan" tidak pernah divalidasi (`scan_validator.dart`), jadi label "Risiko belum dinilai" tidak muncul di AR.
+
+**Simulasi semua kombinasi** (4 penyakit × 7 jenis hasil × 3 keadaan sensor × 5 fase). Untuk setiap penyakit risikonya selalu rendah, sedang, atau tinggi; risiko tidak pernah turun saat bukti bertambah. Faktor lapangan yang bisa menaikkan risiko berbeda per penyakit:
+
+| Penyakit | Faktor yang menambah poin | Poin maksimal | Bisa naik satu tingkat? |
+|---|---|---|---|
+| Blas | BL-01 kelembapan dan suhu, BL-02 tanah mengering, BL-03 fase reproduktif, bercak banyak | 2 | Ya |
+| Hawar Daun Bakteri | HD-01 suhu dan kelembapan, HD-03 fase vegetatif/reproduktif | 2 | Ya, bila keduanya mendukung |
+| Bercak Cokelat | BC-01 kelembapan dan suhu, BC-02 tanah mengering, bercak banyak (BC-05 hanya "perlu diperhatikan") | 2 | Ya |
+| Tungro | TG-02 fase vegetatif (sensor tidak berkaitan) | 1 | Tidak |
+
+**Perbaikan:**
+- **Alasan risiko.** Satu poin pendukung tidak mengubah tingkat, tetapi tetap ditulis sebagai alasan. Akibatnya kalimat "Risiko sedang karena …, fase vegetatif rentan" terbaca seolah fase itu yang membuat risikonya sedang. Sekarang alasan ditutup dengan "1 faktor pendukung belum cukup untuk menaikkan tingkat risiko (perlu 2)" atau "sehingga risiko naik satu tingkat dari sedang".
+- **Ask AgroLens.** Jawaban pertanyaan risiko dulu menulis "Scan terakhir terindikasi …" juga untuk hasil dugaan, dan tidak menyebut tingkat risiko dari hasil scan. Sekarang hasil dugaan ditulis "menunjukkan dugaan …", lalu disusul "Tingkat risiko pada hasil scan itu: sedang." (`ScanFacts.risk`). Referensi Python `tools/nlp/nlp_reference.py` ikut diubah, dan vektor uji tetap sama.
+
+**Tidak diubah (keputusan tim).** Risiko Tungro hanya mengikuti keyakinan kamera, karena faktor lapangannya hanya fase vegetatif (1 poin). Hal ini sesuai Contoh C matriks relasi: tungro dugaan di fase vegetatif berisiko sedang. Bila tim ingin tungro di fase vegetatif berisiko tinggi, TG-02 dapat diberi 2 poin.
+
+**Uji:** `test/ml/plant_health_test.dart` (*alasan risiko menjelaskan apakah faktor pendukung menaikkan tingkat*) dan `test/nlp/nlp_test.dart` (*jawaban risiko menyebut tingkat risiko hasil scan*).
+
 ## Batasan data
 
 - Dataset belum memuat padi fase pemasakan/menguning; daun menguning menjelang panen bisa terbaca Tungro dengan keyakinan rendah.
