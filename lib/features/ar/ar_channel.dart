@@ -67,4 +67,26 @@ class ArChannel {
   }
 
   static Future<bool> cameraPermission() async => await _m.invokeMethod<bool>('cameraPermission') ?? false;
+
+  /// true bila izin kamera sudah diberikan. Tidak memunculkan dialog izin.
+  static Future<bool> cameraGranted() async {
+    try {
+      return await _m.invokeMethod<bool>('cameraGranted') ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  /// Membuka info aplikasi di Pengaturan Android, tempat izin yang ditolak permanen dapat diubah.
+  static Future<void> openAppSettings() async {
+    try {
+      await _m.invokeMethod<bool>('openAppSettings');
+    } on MissingPluginException {
+      // bukan Android
+    } on PlatformException {
+      // Pengaturan tidak dapat dibuka; pengguna tetap bisa membukanya sendiri
+    }
+  }
 }

@@ -42,7 +42,7 @@ Nomor kebutuhan mengacu pada SRS versi terbaru.
 |---|---|---|
 | **Landing Page** | Logo, tagline "Lihat Kondisinya, Pahami Masalahnya, Jaga Padinya.", dan ilustrasi sawah. Tombol **"Mulai Sekarang »"** mengarahkan pengguna ke Login. | FR-03, NFR-07 |
 | **Registrasi dan Login** | Daftar dengan nama lengkap, email, nomor telepon (opsional), kata sandi, dan konfirmasi kata sandi. Login dengan email atau akun Google, serta logout. Kata sandi dikelola Firebase Authentication (hash), tidak disimpan sebagai teks biasa. | FR-01, FR-02, FR-04, NFR-11 |
-| **Lupa Kata Sandi** | Pengguna memasukkan email terdaftar, lalu menerima **kode verifikasi 6 digit** lewat email (Cloud Functions). Kode diperiksa server, berlaku 10 menit, sekali pakai, maksimal 5 kali salah, dan dapat dikirim ulang setelah 60 detik. Setelah itu pengguna membuat kata sandi baru (minimal 8 karakter, kombinasi angka dan simbol). Bila fungsi server belum di-deploy, aplikasi menawarkan tautan pemulihan Firebase sebagai cadangan. Mode web memakai alur kode demo. | FR-05 – FR-08 |
+| **Lupa Kata Sandi** | Pengguna memasukkan email terdaftar, lalu menerima **kode verifikasi 6 digit** lewat email (Cloud Functions). Kode diperiksa server, berlaku 10 menit, sekali pakai, maksimal 5 kali salah, dapat dikirim ulang setelah 60 detik, dan paling banyak 5 kode per email dalam 24 jam. Setelah itu pengguna membuat kata sandi baru (minimal 8 karakter, kombinasi angka dan simbol). Bila fungsi server belum di-deploy, aplikasi menawarkan tautan pemulihan Firebase sebagai cadangan. Mode web memakai alur kode demo. | FR-05 – FR-08 |
 | **Home / Dashboard** | Sapaan, lokasi lahan, suhu dan waktu data terakhir, kartu **Ringkasan Kondisi Tanaman** (4 sensor: suhu udara, pH tanah, kelembapan tanah, kelembapan udara, masing-masing dengan bar dan status), kartu **Status Kesehatan Padi**, dan pintasan Ask AgroLens. Navigasi bawah: Utama, Monitor, Deteksi, Riwayat, Akun. | FR-09 – FR-12 |
 | **Monitoring Sensor IoT** | Indikator olahan (kesehatan tanaman, kadar air, kualitas tanah), progres menuju panen, grafik **Perubahan Kesehatan** (M/B/T), grafik **Kondisi Lingkungan** (tab Suhu, Lembap Udara, Lembap Tanah, pH), dan kartu gauge tiap sensor beserta rentang ideal. Menampilkan waktu pembacaan dan peringatan bila data tidak tersedia. | FR-13 – FR-18, NFR-09 |
 | **Scan Tanaman (real-time)** | Kamera belakang langsung aktif tanpa tombol ambil foto, preview, atau upload. Frame dianalisis otomatis di perangkat. Setelah tanaman terdeteksi, muncul penanda **MENGANALISIS** dan checklist tahapan. Hasil dinyatakan valid bila stabil sekitar 1,5 detik. | FR-19 – FR-24, NFR-04, NFR-06 |
@@ -219,14 +219,14 @@ agrolens_v1/
    ```bash
    flutter build apk --release
    ```
-   File APK ada di `build/app/outputs/flutter-apk/app-release.apk`.
+   File APK ada di `build/app/outputs/flutter-apk/app-release.apk`. Tanpa `android/key.properties`, APK ini ditandatangani kunci debug dan hanya cocok untuk uji di HP sendiri. Untuk APK yang dibagikan, lihat [`docs/rilis_android.md`](docs/rilis_android.md).
 
 ### Catatan penggunaan
 - **Akun (Android):** daftar akun baru dengan email dan kata sandi; akun tersimpan di Firebase Authentication. *Masuk dengan Google* tersedia setelah provider Google dan SHA-1 dikonfigurasi (lihat [`docs/firebase.md`](docs/firebase.md)).
 - **Akun demo (web/pratinjau):** `404notfound@gmail.com` / `agrolens123`.
 - **Izin:** saat pertama membuka **Scan**, aplikasi meminta izin kamera. Jika kamera atau model tidak tersedia (misalnya emulator tanpa kamera atau versi web), Scan otomatis berjalan dalam **mode simulasi**.
 - **Model AI** hanya berjalan di Android. Versi web hanya untuk pratinjau antarmuka.
-- **Data sensor:** untuk uji tanpa ESP32, buat node `devices/agrolens-01/latest` secara manual di Realtime Database (lihat [`docs/firebase.md`](docs/firebase.md)).
+- **Data sensor:** hanya akun yang dihubungkan ke alat di `userDevices/<UID>/agrolens-01` yang bisa membacanya. Untuk uji tanpa ESP32, buat node `devices/agrolens-01/latest` secara manual di Realtime Database (lihat [`docs/firebase.md`](docs/firebase.md)).
 - **Bahasa:** lihat [Bahasa aplikasi](#bahasa-aplikasi).
 - **Pengujian dan analisis kode:**
   ```bash

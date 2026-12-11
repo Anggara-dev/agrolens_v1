@@ -72,7 +72,7 @@ class UnityScanPage extends StatefulWidget {
   State<UnityScanPage> createState() => _UnityScanPageState();
 }
 
-class _UnityScanPageState extends State<UnityScanPage> {
+class _UnityScanPageState extends State<UnityScanPage> with WidgetsBindingObserver {
   // CPU biasa (GPU dipakai Unity/ARCore untuk kamera dan tampilan), CNN tiap 3 frame, paling banyak
   // [_maxThreads] thread: inti CPU lain dibiarkan untuk Unity dan ARCore agar tampilan tidak tersendat.
   static const _maxThreads = 2;
@@ -91,9 +91,10 @@ class _UnityScanPageState extends State<UnityScanPage> {
   int _lastAnalyzedMs = 0; // waktu frame terakhir dikirim ke model (untuk HeatMode.slow)
   int _submitSeq = 0; // nomor frame Unity yang sedang dianalisis (untuk posisi kamera saat label ditempel)
 
-  // Simpan ke Riwayat: hasil yang sama tidak disimpan lagi dalam [_resaveMs].
+  // Simpan ke Riwayat: hasil yang sama tidak disimpan lagi dalam [_resaveMs]. Statis agar tetap berlaku saat
+  // Scan AR ditutup lalu dibuka lagi (dulu hilang bersama halaman, sehingga hasil yang sama bisa tersimpan dua kali).
   static const _resaveMs = 60000;
-  final Map<String, int> _saved = {}; // kelas -> waktu simpan (ms)
+  static final Map<String, int> _saved = {}; // kelas -> waktu simpan (ms)
   int _nextId = 1;
   final Map<String, ScanResult> _results = {}; // id label -> hasil (untuk Tanya AgroLens)
   ScanResult? _lastResult;
@@ -116,6 +117,7 @@ class _UnityScanPageState extends State<UnityScanPage> {
       }));
     }
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+    WidgetsBinding.instance.addObserver(this);
     _ml.onValidated = _onValidated;
     sensorNotifier.addListener(_sendSensor);
     sensorTime.addListener(_sendSensor);
@@ -142,8 +144,23 @@ class _UnityScanPageState extends State<UnityScanPage> {
     }
   }
 
+  /// Kembali dari Play Store (memasang ARCore) atau dari Pengaturan (izin kamera): periksa ulang tanpa
+  /// pengguna harus menekan tombol lagi. Pemeriksaan izin tidak memunculkan dialog.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !mounted || _leaving) return;
+    if (_phase == _Phase.needsInstall) {
+      unawaited(_check());
+    } else if (_phase == _Phase.noPermission) {
+      unawaited(ArChannel.cameraGranted().then((ok) {
+        if (ok && mounted && _phase == _Phase.noPermission) unawaited(_ensurePermission());
+      }));
+    }
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _readyTimer?.cancel();
     _deviceTimer?.cancel();
     sensorNotifier.removeListener(_sendSensor);
@@ -190,6 +207,7 @@ class _UnityScanPageState extends State<UnityScanPage> {
       return;
     }
     setState(() => _phase = _Phase.running);
+    _readyTimer?.cancel(); // bisa dipanggil dua kali (tombol izin + kembali dari dialog/Pengaturan)
     _readyTimer = Timer(const Duration(seconds: 12), () {
       if (mounted && !_unityReady) setState(() => _slow = true);
     });
@@ -493,8 +511,14 @@ class _UnityScanPageState extends State<UnityScanPage> {
       _Phase.noPermission => (
           Icons.no_photography,
           tr('Izin kamera diperlukan', 'Camera permission required'),
-          tr('Mode AR membutuhkan kamera untuk menampilkan label pada tanaman.', 'AR mode needs the camera to show labels on plants.'),
-          FilledButton(onPressed: _ensurePermission, child: Text(tr('Izinkan kamera', 'Allow camera'))),
+          tr('Mode AR membutuhkan kamera untuk menampilkan label pada tanaman. Bila izin pernah ditolak dengan "Jangan tanya lagi", '
+                  'aktifkan kamera lewat Pengaturan aplikasi.',
+              'AR mode needs the camera to show labels on plants. If the permission was denied with "Don\'t ask again", '
+                  'enable the camera in the app settings.'),
+          Column(mainAxisSize: MainAxisSize.min, children: [
+            FilledButton(onPressed: _ensurePermission, child: Text(tr('Izinkan kamera', 'Allow camera'))),
+            TextButton(onPressed: ArChannel.openAppSettings, child: Text(tr('Buka Pengaturan', 'Open Settings'))),
+          ]),
         ),
       _ => (
           Icons.view_in_ar,

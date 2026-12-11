@@ -1,3 +1,14 @@
+import java.io.FileInputStream
+import java.util.Properties
+
+// Kunci rilis dari android/key.properties (tidak di-commit, lihat android/.gitignore dan docs/rilis_android.md).
+// Bila file itu belum ada, APK rilis tetap ditandatangani kunci debug seperti sebelumnya.
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
+}
+
 plugins {
     id("com.android.application")
     // START: FlutterFire Configuration
@@ -34,11 +45,27 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (keystorePropertiesFile.exists()) {
+            create("release") {
+                keyAlias = keystoreProperties["keyAlias"] as String
+                keyPassword = keystoreProperties["keyPassword"] as String
+                storeFile = file(keystoreProperties["storeFile"] as String)
+                storePassword = keystoreProperties["storePassword"] as String
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Kunci rilis bila android/key.properties ada; kunci debug hanya untuk uji di HP sendiri
+            // (APK berkunci debug tidak layak dibagikan atau diunggah ke Play Store).
+            signingConfig = if (keystorePropertiesFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                logger.warn("AgroLens: android/key.properties tidak ada, APK rilis ditandatangani kunci DEBUG.")
+                signingConfigs.getByName("debug")
+            }
             // AgroLens: R8 dimatikan. R8 membuang class Kotlin/Java yang dipanggil plugin lewat JNI
             // (shared_preferences 2.5.x, tflite_flutter) sehingga aplikasi crash saat dibuka (NoSuchMethodError).
             isMinifyEnabled = false

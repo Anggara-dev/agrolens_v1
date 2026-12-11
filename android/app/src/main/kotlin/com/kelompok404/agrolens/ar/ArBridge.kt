@@ -4,8 +4,11 @@ import android.Manifest
 import android.app.Activity
 import android.app.ActivityManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import com.google.ar.core.ArCoreApk
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
@@ -62,6 +65,20 @@ class ArBridge(private val activity: Activity, messenger: BinaryMessenger) : Met
                 result.success(s == ArCoreApk.InstallStatus.INSTALLED)
             } catch (e: Exception) {
                 result.error("install", e.message, null)
+            }
+            // Cek izin kamera tanpa memunculkan dialog (dipakai saat kembali dari Pengaturan).
+            "cameraGranted" -> result.success(
+                activity.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+            )
+            // Halaman info aplikasi di Pengaturan Android. Izin kamera yang ditolak permanen ("Jangan tanya lagi")
+            // tidak bisa diminta ulang lewat dialog, hanya bisa diubah di sana.
+            "openAppSettings" -> try {
+                activity.startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", activity.packageName, null))
+                )
+                result.success(true)
+            } catch (e: Exception) {
+                result.success(false)
             }
             "cameraPermission" -> {
                 if (activity.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
