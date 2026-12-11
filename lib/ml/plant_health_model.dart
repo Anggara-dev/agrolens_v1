@@ -605,6 +605,14 @@ PlantHealthResult evaluatePlantHealth(
     }
     riskScore += support > 2 ? 2 : support;
     risk = riskScore >= 4 ? 'tinggi' : (riskScore >= 2 ? 'sedang' : 'rendah');
+    // Satu poin pendukung tidak mengubah tingkat. Tanpa keterangan ini, "Risiko sedang karena ..., fase vegetatif
+    // rentan" terbaca seolah fase itu yang membuat risikonya sedang (terutama tungro, yang hanya punya faktor fase).
+    if (base != 'tinggi' && support == 1) {
+      reasons.add(tr('1 faktor pendukung belum cukup untuk menaikkan tingkat risiko (perlu 2)',
+          '1 supporting factor is not enough to raise the risk level (2 are needed)'));
+    } else if (base != 'tinggi' && support >= 2) {
+      reasons.add(tr('sehingga risiko naik satu tingkat dari ${riskName(base)}', 'so the risk is raised one level from ${riskName(base)}'));
+    }
   }
 
   // ================= 8. alasan diagnosis (rantai bukti)

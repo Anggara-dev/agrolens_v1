@@ -444,7 +444,13 @@ class NlpResponder {
     final sd = _scanDisease(c);
     if (sd != null) {
       final lv = s.level != null ? ' (keyakinan ${s.level})' : '';
-      out.add('Scan terakhir terindikasi ${_lower(sd)}$lv. ${_d(sd)['penyebaran']}');
+      // status 'waspada' = istilah PHM "dugaan": belum dikonfirmasi kedua model, jadi bukan "terindikasi"
+      final what = s.status == 'waspada' ? 'menunjukkan dugaan' : 'terindikasi';
+      out.add('Scan terakhir $what ${_lower(sd)}$lv. ${_d(sd)['penyebaran']}');
+      // tingkat risiko yang sama dengan kartu hasil scan (PHM v5: keyakinan + faktor lingkungan dan fase)
+      if (const {'rendah', 'sedang', 'tinggi'}.contains(s.risk)) {
+        out.add('Tingkat risiko pada hasil scan itu: ${s.risk}.');
+      }
     } else if (s.available && s.status == 'sehat') {
       out.add('Scan terakhir tidak menunjukkan gejala penyakit.');
     }

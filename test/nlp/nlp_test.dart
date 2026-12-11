@@ -171,6 +171,27 @@ void main() {
     expect(responder.generate(r, ctx(30)), contains('±30 hari setelah tanam'));
   });
 
+  test('jawaban risiko menyebut tingkat risiko hasil scan, dan dugaan tidak disebut terindikasi', () {
+    NlpContext ctx(String status, String? risk) => NlpContext(
+          scan: ScanFacts(available: true, status: status, label: 'Blight', title: 'Dugaan Hawar Daun Bakteri', level: 'tinggi', risk: risk),
+          sensor: SensorFacts(params: const [], fresh: false, time: null),
+          history: const [],
+          now: DateTime(2026, 1, 1, 9),
+          daysSincePlanting: 30,
+        );
+    final r = engine.analyze('ada risiko penyakit?', const []);
+    expect(r.intent, 'risiko');
+    final dugaan = responder.generate(r, ctx('waspada', 'sedang'));
+    expect(dugaan, contains('Scan terakhir menunjukkan dugaan hawar daun bakteri (keyakinan tinggi)'));
+    expect(dugaan, contains('Tingkat risiko pada hasil scan itu: sedang.'));
+    final indikasi = responder.generate(r, ctx('terindikasi', 'tinggi'));
+    expect(indikasi, contains('Scan terakhir terindikasi hawar daun bakteri'));
+    expect(indikasi, contains('Tingkat risiko pada hasil scan itu: tinggi.'));
+    // tanpa tingkat risiko (rekaman lama) atau belum dapat dinilai: kalimat risiko tidak ditambahkan
+    expect(responder.generate(r, ctx('terindikasi', null)), isNot(contains('Tingkat risiko pada hasil scan')));
+    expect(responder.generate(r, ctx('terindikasi', 'tidak_dapat_dinilai')), isNot(contains('Tingkat risiko pada hasil scan')));
+  });
+
   test('pertanyaan lanjutan memakai konteks percakapan', () {
     final r = engine.analyze('cara mengatasinya', ['apa itu tungro?']);
     expect(r.intent, 'penanganan');

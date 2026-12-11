@@ -62,7 +62,7 @@ class NlpChatService implements ChatService {
     if (ctx.label != null || ctx.phmStatus != null) {
       // hasil scan ML yang sedang dibuka (layar Scan)
       scan = ScanFacts(
-        available: true, status: ctx.phmStatus, label: ctx.label, title: ctx.headline, level: ctx.level,
+        available: true, status: ctx.phmStatus, label: ctx.label, title: ctx.headline, level: ctx.level, risk: ctx.risk,
         health: ctx.health, maturity: ctx.maturity, phase: ctx.phase, harvest: ctx.harvest, note: ctx.note,
         advice: ctx.advice, detections: ctx.detections.length, topConf: _maxConf(ctx.detections),
         time: rec?.time, model: activeModelVersion,
@@ -72,7 +72,7 @@ class NlpChatService implements ChatService {
       final r = ScanResult(rec.score, rec.maturity, rec.pest, rec.note, spot: rec.spot);
       scan = ScanFacts(
         available: true, status: _statusOf(rec), label: rec.label, title: rec.title, health: rec.score,
-        maturity: rec.maturity, phase: r.phase, harvest: r.harvest, note: rec.note, advice: rec.advice, level: rec.level,
+        maturity: rec.maturity, phase: r.phase, harvest: r.harvest, note: rec.note, advice: rec.advice, level: rec.level, risk: rec.risk,
         detections: rec.dets.length, topConf: _maxConf(rec.dets), time: rec.time, model: rec.model,
       );
     } else {

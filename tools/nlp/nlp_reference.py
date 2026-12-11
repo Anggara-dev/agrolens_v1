@@ -799,7 +799,12 @@ class Generator:
         sd = self.scan_disease(ctx)
         if sd:
             lv = f' (keyakinan {s["level"]})' if s['level'] else ''
-            out.append(f'Scan terakhir terindikasi {self.name(sd).lower()}{lv}. {self.kb["penyakit"][sd]["penyebaran"]}')
+            # status 'waspada' = istilah PHM "dugaan": belum dikonfirmasi kedua model, jadi bukan "terindikasi"
+            what = 'menunjukkan dugaan' if s['status'] == 'waspada' else 'terindikasi'
+            out.append(f'Scan terakhir {what} {self.name(sd).lower()}{lv}. {self.kb["penyakit"][sd]["penyebaran"]}')
+            # tingkat risiko yang sama dengan kartu hasil scan (PHM v5)
+            if s.get('risk') in ('rendah', 'sedang', 'tinggi'):
+                out.append(f'Tingkat risiko pada hasil scan itu: {s["risk"]}.')
         elif s['available'] and s['status'] == 'sehat':
             out.append('Scan terakhir tidak menunjukkan gejala penyakit.')
         if not ctx['sensor']['params']:

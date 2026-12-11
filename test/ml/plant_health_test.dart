@@ -336,6 +336,31 @@ void main() {
       expect(d.level, 'rendah');
       expect(d.risk, 'rendah');
     });
+    test('alasan risiko menjelaskan apakah faktor pendukung menaikkan tingkat (keempat penyakit)', () {
+      // tungro hanya punya faktor fase (vegetatif, TG-02): 1 poin, risiko tetap sedang (Contoh C)
+      final t = evaluatePlantHealth([], _cnn('Tungro', 0.9), null, _now, crop: _inpari32(20), plantCoverage: 0.6);
+      expect((t.term, t.risk), ('dugaan', 'sedang'));
+      expect(t.riskReasons, contains('fase vegetatif rentan'));
+      expect(t.riskReasons.last, contains('belum cukup untuk menaikkan tingkat risiko'));
+      expect(riskWhyText(t), contains('belum cukup untuk menaikkan tingkat risiko (perlu 2)'));
+      // HDB: fase vegetatif + 1 faktor lingkungan = 2 poin, naik dari sedang ke tinggi
+      final b = evaluatePlantHealth([], _cnn('Blight', 0.97), _sensor(hist: _hist(rh85: 14, t: 28)), _now,
+          crop: _inpari32(20), plantCoverage: 0.6);
+      expect((b.term, b.risk), ('dugaan', 'tinggi'));
+      expect(b.riskReasons.last, 'sehingga risiko naik satu tingkat dari sedang');
+      // blas dan bercak cokelat: 2 faktor lingkungan, naik dari sedang ke tinggi
+      for (final d in ['Blast', 'Brown Spot']) {
+        final r = evaluatePlantHealth([], _cnn(d, 0.97), _sensor(hist: _hist(rh90: 12, rh85: 14, t: 27, soilMin: 55)), _now,
+            crop: _inpari32(80), plantCoverage: 0.6);
+        expect((r.term, r.risk), ('dugaan', 'tinggi'), reason: d);
+        expect(r.riskReasons.last, 'sehingga risiko naik satu tingkat dari sedang', reason: d);
+      }
+      // dasar sudah tinggi: tidak ada keterangan naik/tidak naik
+      final k = evaluatePlantHealth([_box('Blast', 0.92)], _cnn('Blast', 0.8), _sensor(hist: _hist()), _now, crop: _inpari32(100));
+      expect(k.risk, 'tinggi');
+      expect(k.riskReasons.join(' '), isNot(contains('naik satu tingkat')));
+      expect(k.riskReasons.join(' '), isNot(contains('belum cukup')));
+    });
     test('risiko tidak pernah di bawah dasar keyakinan dan tidak lebih dari satu tingkat di atasnya', () {
       const rank = {'rendah': 0, 'sedang': 1, 'tinggi': 2};
       final sensors = <SensorReading?>[null, _sensor(hist: _hist()), _sensor(hist: _hist(soilMin: 55, rh90: 12, t: 30))];

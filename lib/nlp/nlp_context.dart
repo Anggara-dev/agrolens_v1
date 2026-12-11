@@ -7,6 +7,7 @@ class ScanFacts {
   final String? label; // Blast | Blight | Brown Spot | Tungro | Healthy
   final String title;
   final String? level; // tinggi | sedang | rendah (null bila dibaca dari Riwayat)
+  final String? risk; // tingkat risiko PHM v5: rendah | sedang | tinggi | tidak_dapat_dinilai (null = tidak ada)
   final int health, maturity;
   final String phase, harvest;
   final String note;
@@ -17,7 +18,7 @@ class ScanFacts {
   final String model;
 
   const ScanFacts({
-    required this.available, this.status, this.label, this.title = '', this.level, this.health = 0,
+    required this.available, this.status, this.label, this.title = '', this.level, this.risk, this.health = 0,
     this.maturity = 0, this.phase = '', this.harvest = '', this.note = '', this.advice, this.detections = 0,
     this.topConf, this.time, this.model = '',
   });
