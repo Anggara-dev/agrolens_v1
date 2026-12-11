@@ -234,7 +234,7 @@ class AppState extends ChangeNotifier {
   /// Data dianggap terkini bila dibaca kurang dari [offlineAfter] lalu (NFR-09).
   bool get sensorFresh {
     final t = sensorTime.value;
-    return iotOnline && t != null && DateTime.now().difference(t) < offlineAfter;
+    return iotOnline && t != null && serverNow().difference(t) < offlineAfter;
   }
   ScanRecord? get latest => records.isEmpty ? null : records.first;
   int get unreadNotif => notifs.where((n) => !n.read).length;
@@ -756,7 +756,7 @@ class AppState extends ChangeNotifier {
         continue;
       }
       final v = d.of(s.key);
-      final out = !s.ok(v);
+      final out = sensorOutOfRange(s, v, wasOut: _active.contains(s.key));
       final txt = '${s.label} ${sv(s.key, v)}';
       if (out && _active.add(s.key) && notif['Sensor di luar batas ideal']!) {
         notify(tr('$txt, ${v < s.lo ? "di bawah" : "di atas"}', '$txt, ${v < s.lo ? "below" : "above"}'), tr('batas ideal ${s.ideal}', 'the ideal range ${s.ideal}'), 'warn',
@@ -893,8 +893,9 @@ final List<StreamSubscription> _sensorSubs = [];
 String _sensorErrorText(Object e) {
   final code = e is FirebaseException ? e.code : '';
   if (code == 'permission-denied' || e.toString().contains('permission')) {
-    return tr('Akses data alat ditolak Firebase. Publish ulang database.rules.json di Console → Realtime Database → Rules, lalu tekan Coba lagi.',
-        'Firebase denied access to device data. Re-publish database.rules.json in Console → Realtime Database → Rules, then tap Try again.');
+    // Sejak aturan userDevices, data alat hanya bisa dibaca akun yang dihubungkan ke alat itu (docs/firebase.md).
+    return tr('Akun ini belum terhubung ke alat $deviceId. Minta pengelola menambahkan userDevices/<UID akun>/$deviceId = true di Firebase Console, lalu tekan Coba lagi.',
+        'This account is not linked to device $deviceId yet. Ask the administrator to add userDevices/<account UID>/$deviceId = true in the Firebase Console, then tap Try again.');
   }
   return tr('Data alat gagal dibaca: $e', 'Failed to read device data: $e');
 }
@@ -936,6 +937,12 @@ void startSensors() {
       final (d, t) = r;
       app.sensorError = null;
       if (app.activeDevices == 0) return; // semua sensor dinonaktifkan pengguna
+      if (!sensorTimeValid(t, serverNow())) {
+        app.sensorError = tr('Waktu data alat lebih maju dari jam HP. Periksa jam alat IoT (NTP) dan jam HP; data ini tidak dipakai.',
+            'The device data time is ahead of the phone clock. Check the IoT device clock (NTP) and the phone clock; this data is not used.');
+        app.refresh();
+        return;
+      }
       if (sensorTime.value != null && !t.isAfter(sensorTime.value!)) return; // bukan data baru
       sensorNotifier.value = d;
       sensorTime.value = t;

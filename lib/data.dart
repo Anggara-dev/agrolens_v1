@@ -59,6 +59,23 @@ const sensorSpecs = [
 ];
 Spec specOf(String key) => sensorSpecs.firstWhere((s) => s.key == key);
 
+/// Notifikasi "di luar batas ideal": apakah sensor dianggap di luar batas setelah nilai [v].
+/// Masuk ke "di luar batas" begitu keluar dari rentang ideal, tetapi baru dianggap kembali normal setelah masuk
+/// [lo + m, hi − m] dengan m = 5 % lebar rentang (mis. kelembapan udara 61,5–88,5 %). Tanpa margin ini, nilai
+/// yang naik-turun tepat di batas (89,9 ↔ 90,1 %) memicu notifikasi "di atas batas" dan "kembali" berulang kali.
+bool sensorOutOfRange(Spec s, double v, {required bool wasOut}) {
+  if (!wasOut) return !s.ok(v);
+  final m = (s.hi - s.lo) * 0.05;
+  return v < s.lo + m || v > s.hi - m;
+}
+
+/// Selisih jam alat IoT yang masih diterima (sama dengan PlantHealthConfig.clockSkew).
+const Duration kSensorClockSkew = Duration(minutes: 5);
+
+/// false bila waktu data sensor lebih maju dari [now] lebih dari [kSensorClockSkew] (jam alat salah). Data seperti
+/// itu tidak dipakai: bila diterima, data asli berikutnya dianggap "bukan data baru" sampai waktu itu terlewati.
+bool sensorTimeValid(DateTime t, DateTime now) => !t.isAfter(now.add(kSensorClockSkew));
+
 /// Indikator olahan Monitoring (FR-12).
 int waterIndex(SensorData d) => specOf('soil').score(d.soil);
 int soilQualityIndex(SensorData d) => ((specOf('ph').score(d.ph) * 2 + specOf('soil').score(d.soil)) / 3).round();

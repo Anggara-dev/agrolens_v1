@@ -26,6 +26,14 @@ const deviceId = 'agrolens-01';
 /// Perangkat dianggap terputus bila tidak mengirim data selama ini (FR-42, NFR-09).
 const offlineAfter = Duration(seconds: 60);
 
+/// Selisih jam HP terhadap jam server Firebase (ms), dari `.info/serverTimeOffset`.
+int serverTimeOffsetMs = 0;
+
+/// Perkiraan jam server Firebase. ESP32 menulis `ts` dengan jam server (`ServerValue.timestamp`), jadi umur data
+/// dihitung terhadap jam ini, bukan jam HP mentah. Dulu HP yang jamnya maju lebih dari ±40 detik selalu melihat
+/// alat "Offline" walaupun data masuk tiap 20 detik.
+DateTime serverNow() => DateTime.now().add(Duration(milliseconds: serverTimeOffsetMs));
+
 FirebaseAuth get fbAuth => FirebaseAuth.instance;
 DatabaseReference get fbDb => FirebaseDatabase.instance.ref();
 
@@ -34,7 +42,7 @@ dynamic plain(Object? v) => v == null ? null : jsonDecode(jsonEncode(v));
 
 /// ts dari ESP32 boleh detik (NTP) atau milidetik (ServerValue.timestamp); kosong = waktu terima.
 DateTime parseTs(Object? ts) {
-  if (ts is! num || ts <= 0) return DateTime.now();
+  if (ts is! num || ts <= 0) return serverNow();
   return DateTime.fromMillisecondsSinceEpoch((ts < 1e12 ? ts * 1000 : ts).toInt());
 }
 
@@ -63,7 +71,7 @@ class FirebaseSensorService extends SensorService {
     final subs = <StreamSubscription>[];
     Timer? timer;
     void emit() {
-      final fresh = last != null && DateTime.now().difference(last!) < offlineAfter;
+      final fresh = last != null && serverNow().difference(last!) < offlineAfter;
       c.add(flag != false && fresh);
     }
 
@@ -78,6 +86,13 @@ class FirebaseSensorService extends SensorService {
           final r = parseReading(e.snapshot.value);
           if (r != null) seen(r.$2);
         }, onError: (_) => c.add(false)));
+        subs.add(FirebaseDatabase.instance.ref('.info/serverTimeOffset').onValue.listen((e) {
+          final v = e.snapshot.value;
+          if (v is num) {
+            serverTimeOffsetMs = v.toInt();
+            emit();
+          }
+        }, onError: (_) {}));
         subs.add(_dev.child('status').onValue.listen((e) {
           final m = plain(e.snapshot.value);
           if (m is! Map) return;
