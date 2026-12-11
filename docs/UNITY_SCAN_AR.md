@@ -76,8 +76,15 @@ Agar label tetap di tanaman yang terdeteksi saat HP digeser atau pengguna berpin
 4. Bila semuanya belum ada, Unity menunggu hingga 2,5 detik (titik fitur bertambah saat HP digerakkan pelan; setelah 0,6 detik muncul toast "Mengunci posisi label · geser HP pelan ke kiri-kanan"). Setelah itu baru dipakai perkiraan dari titik fitur di seluruh layar atau jarak label terakhir.
 5. Label diikat ke `ARAnchor` dunia di titik tempat label muncul. Anchor tidak ditempel ke bidang, karena bidang ARCore terus diperbarui dan digabung sehingga anchor yang menempel padanya bisa melompat atau hilang.
 6. **Label dikunci di bagian yang terdeteksi:** label yang ditempel dengan perkiraan, bidang, atau sedikit titik hanya boleh dihitung ulang kedalamannya selama HP masih di posisi saat foto diambil (geser ≤ 3 cm dan putar ≤ 4°) dan paling lama 3 detik. Perpindahan itu sepanjang garis pandang yang sama, sehingga tidak tampak di layar. Begitu HP bergeser atau 3 detik lewat, label dikunci: posisinya tidak diubah lagi oleh aplikasi.
-7. Hasil baru yang jatuh di dekat label lama (≤ 25 cm, atau berimpit di layar pada kedalaman serupa) hanya memperbarui isi label itu (posisinya tetap), tidak membuat label kembar. Untuk hasil dengan kelas yang sama jangkauannya lebih lebar (40 % lebar layar): satu label per tanaman.
+7. Hasil baru yang jatuh di dekat label lama (≤ 25 cm, atau berimpit di layar pada kedalaman serupa) hanya memperbarui isi label itu, tidak membuat label kembar. Untuk hasil dengan kelas yang sama jangkauannya lebih lebar (40 % lebar layar): satu label per tanaman. **Bila label lama itu tampak lebih dari 12 % lebar layar dari bagian yang baru terdeteksi** (dilihat dari posisi kamera saat foto diambil), label dipindah ke bagian itu dengan anchor baru (toast "Label dipindah ke bagian yang terdeteksi"). Sebelum 11 Des 2026 label lama selalu dipertahankan di tempatnya, sehingga hasil scan yang benar tampil di titik yang salah.
 8. Saat pelacakan ARCore hilang (status "Gerakkan HP perlahan"), label disembunyikan dan muncul lagi di tempatnya setelah pelacakan pulih.
+9. **Kunci lokasi label** (`UpdateStability`). Label terikat ke anchor dunia, jadi posisinya di layar hanya benar selama pose kamera dan anchor dari ARCore benar. Uji di HP (11 Des 2026): saat pelacakan lemah, ARCore mengoreksi pose secara mendadak dan label tampak bergeser atau melayang cepat. Sekarang label disembunyikan sebentar, lalu muncul lagi di tempatnya setelah pose tenang, bila:
+   - pose kamera melompat dalam satu frame (> 10 cm atau > 25°, atau > 2,5 m/s / 400°/s saat frame lambat): tidak mungkin dari gerakan tangan, jadi itu koreksi pelacakan (label disembunyikan 0,6 detik);
+   - kecepatan kamera menurut ARCore > 1,2 m/s (label disembunyikan selama gerakan, ditambah 0,3 detik);
+   - anchor label digeser ARCore > 3 cm dalam satu frame (label itu disembunyikan 0,5 detik);
+   - status anchor bukan *Tracking*. Dulu label tetap tampil saat anchor *Limited*, padahal posenya tidak diperbarui.
+
+   Diagnostik (status AR diketuk 5 kali) menampilkan baris `kunci lokasi: lompat kamera n · anchor n · terlalu cepat n · label dipindah n`. Angka lompatan yang terus naik saat HP dipegang diam berarti pelacakan ARCore di HP itu lemah (lihat tabel di bawah).
 
 ### Kenapa label kadang terlalu jauh atau terlalu dekat
 
@@ -131,9 +138,9 @@ Paket yang dipakai adalah [`flutter_embed_unity`](https://pub.dev/packages/flutt
 
 **Alur di aplikasi**
 1. Tombol **Deteksi** (halaman Scan) memanggil `ArChannel.hasUnity()`. Bila tampilan Unity ikut di APK, yang dibuka [`UnityScanPage`](../lib/features/ar/unity_scan_page.dart); bila tidak, halaman Scan menampilkan pesan bahwa tampilan Scan AR belum ikut di aplikasi.
-2. `UnityScanPage` memeriksa ARCore dan izin kamera, lalu menampilkan `EmbedUnity`.
+2. `UnityScanPage` memeriksa ARCore dan izin kamera, lalu menampilkan `EmbedUnity`. Bila izin kamera pernah ditolak dengan "Jangan tanya lagi", tombol **Buka Pengaturan** membuka info aplikasi di Pengaturan Android. Saat pengguna kembali dari Play Store (memasang ARCore) atau dari Pengaturan, halaman memeriksa ulang sendiri tanpa perlu menekan tombol lagi.
 3. Pesan `frame` dari Unity didekode (JPEG → RGB) dan dianalisis `ScanSession` (YOLO26n + MobileNetV3 + Plant Health Model, CPU 1 thread), lalu dibalas `frame_result`.
-4. Saat hasil stabil ±1,5 detik: diagnosis PHM v5 (hasil tanpa kotak YOLO, yaitu "tampak sehat" K4 dan "dugaan" dari klasifikasi seluruh gambar K5, ditempel di tengah layar) (`scanResultOf`, `describeHealth`, `phmCheckJson`), simpan ke Riwayat dengan tanda Scan AR, HP bergetar singkat, lalu kirim `validated` (termasuk `term` dan `risk` PHM v5) ke Unity untuk ditempel sebagai label dan ditampilkan di kartu hasil.
+4. Saat hasil stabil ±1,5 detik: diagnosis PHM v5 (hasil tanpa kotak YOLO, yaitu "tampak sehat" K4 dan "dugaan" dari klasifikasi seluruh gambar K5, ditempel di tengah layar) (`scanResultOf`, `describeHealth`, `phmCheckJson`), simpan ke Riwayat dengan tanda Scan AR (hasil yang sama tidak disimpan lagi dalam 60 detik, juga bila Scan AR ditutup lalu dibuka lagi), HP bergetar singkat, lalu kirim `validated` (termasuk `term` dan `risk` PHM v5) ke Unity untuk ditempel sebagai label dan ditampilkan di kartu hasil.
 5. Bacaan sensor baru dikirim sebagai `sensor`. Tombol **Tanya AgroLens** di Unity membuka Ask AgroLens, dan tombol kembali menutup halaman (Unity dijeda dulu agar kamera ARCore dilepas).
 
 Format pesan di sisi Flutter ada di [`lib/features/ar/unity_protocol.dart`](../lib/features/ar/unity_protocol.dart) dan diuji di `test/unity_protocol_test.dart`.

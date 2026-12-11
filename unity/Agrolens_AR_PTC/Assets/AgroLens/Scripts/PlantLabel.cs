@@ -43,6 +43,21 @@ namespace AgroLens.AR
 
         public void Lock() => Locked = true;
 
+        // Kunci lokasi (ScanController.UpdateStability): posisi anchor frame sebelumnya, dan sampai kapan label
+        // disembunyikan karena ARCore baru saja menggeser anchor-nya secara mendadak.
+        public Vector3 LastAnchorPos { get; set; }
+        public bool HasAnchorPos { get; set; }
+        public float HoldUntil { get; set; }
+
+        /// <summary>Pindahkan label (beserta anchor barunya) ke titik lain, mis. hasil scan baru menunjuk bagian lain.</summary>
+        public void MoveTo(Transform newAnchor, Vector3 world)
+        {
+            transform.SetParent(newAnchor, true);
+            transform.SetPositionAndRotation(world, Quaternion.identity);
+            HasAnchorPos = false;
+            Locked = false;
+        }
+
         Image _burst;
         float _burstAt;
 

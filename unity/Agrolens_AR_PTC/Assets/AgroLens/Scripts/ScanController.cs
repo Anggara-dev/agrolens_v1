@@ -13,10 +13,12 @@
 // 4. Label TERKUNCI di bagian yang terdeteksi penyakit. Kedalamannya hanya boleh diperhalus sebentar setelah
 //    ditempel dan selama HP masih di posisi saat foto diambil: pergeseran sepanjang garis pandang itu tidak
 //    tampak di layar. Begitu HP bergeser, atau setelah [refineWindow] detik, label dikunci dan tidak bergerak lagi.
-// 5. Hasil baru yang jatuh di dekat label lama hanya memperbarui isi label itu (tidak memindahkannya) dan tidak
-//    membuat label kembar.
+// 5. Hasil baru yang jatuh di dekat label lama memperbarui isi label itu dan tidak membuat label kembar. Bila label
+//    lama ternyata tampak jauh dari bagian yang baru terdeteksi, label dipindah ke bagian itu (anchor baru).
 // 6. Saat pelacakan hilang, label disembunyikan (posisinya tidak dapat dipercaya) dan muncul lagi
 //    di tempatnya setelah pelacakan pulih.
+// 7. Kunci lokasi: saat ARCore mengoreksi pose kamera/anchor secara mendadak atau kamera bergerak terlalu cepat,
+//    label disembunyikan sebentar (tidak tampak "terbang"), lalu muncul lagi di tempatnya (UpdateStability).
 using System.Collections;
 using System.Collections.Generic;
 using Unity.XR.CoreUtils;
@@ -41,6 +43,12 @@ namespace AgroLens.AR
         [Tooltip("Kedalaman label boleh diperhalus paling lama selama ini setelah ditempel, lalu dikunci (detik)")] public float refineWindow = 3f;
         [Tooltip("Label dikunci begitu kamera bergeser lebih dari ini dari posisi saat foto diambil (meter)")] public float lockMove = 0.03f;
         [Tooltip("Sama, untuk putaran kamera (derajat)")] public float lockTurn = 4f;
+        [Header("Kunci lokasi label")]
+        [Tooltip("Kamera dianggap melompat (pelacakan ARCore dikoreksi) bila bergeser lebih dari ini dalam satu frame (meter)")] public float cameraJump = 0.10f;
+        [Tooltip("Sama, untuk putaran kamera dalam satu frame (derajat)")] public float cameraJumpTurn = 25f;
+        [Tooltip("Anchor dianggap melompat bila ARCore menggesernya lebih dari ini dalam satu frame (meter)")] public float anchorJump = 0.03f;
+        [Tooltip("Label disembunyikan selama kecepatan kamera menurut ARCore melebihi ini (m/s)")] public float maxLabelSpeed = 1.2f;
+        [Tooltip("Hasil baru sejauh ini (porsi lebar layar) dari label lama yang digabung: label dipindah ke hasil baru")] public float relocateScreen = 0.12f;
         public int maxLabels = 6;
         public int normalFps = 30, ecoFps = 24;
         [Tooltip("Jalankan contoh hasil bila tidak berada di dalam aplikasi Flutter")] public bool demoWhenStandalone = true;
@@ -60,6 +68,14 @@ namespace AgroLens.AR
         Coroutine _demo;
         string _lastTracking;
         float _lastDepth;
+
+        // kunci lokasi: label disembunyikan sampai [_unstableUntil] bila pose kamera ARCore melompat atau bergerak
+        // terlalu cepat (posisi label di layar tidak dapat dipercaya), lalu muncul lagi di tempatnya
+        float _unstableUntil;
+        Vector3 _prevCamPos;
+        Quaternion _prevCamRot;
+        bool _hasPrevCam;
+        int _dbgCamJumps, _dbgAnchorJumps, _dbgFast, _dbgMoved;
 
         // titik fitur ARCore beberapa detik terakhir (posisi dunia), dikunci dengan id titik dari ARCore
         struct CloudPoint
@@ -191,6 +207,7 @@ namespace AgroLens.AR
             UpdateCloud();
             TryPlacePending();
             RefineLabels();
+            UpdateStability();
             UpdateLabelVisibility();
             LayoutLabels();
             UpdateSparkles();
@@ -383,7 +400,30 @@ namespace AgroLens.AR
             var screen = ImageToScreen(r.u, r.v);
             var ray = RayFrom(cam, screen);
             var box = BoxRect(r, screen);
-            if (label != null)
+            // Jarak di layar (dilihat dari posisi kamera saat foto diambil) antara label lama dan bagian yang baru
+            // terdeteksi. Label lama ditemukan lewat kelas yang sama dalam 40 % lebar layar, jadi bisa saja tidak tepat
+            // di bagian itu (mis. kedalamannya dulu hanya perkiraan dan HP sudah bergeser).
+            var off = label == null ? 0f
+                : Project(cam, label.transform.position, out var oldScreen, out _) ? Vector2.Distance(oldScreen, screen)
+                : float.MaxValue; // label lama di belakang kamera saat foto diambil: jelas bukan bagian ini
+            if (label != null && off > relocateScreen * Screen.width)
+            {
+                // Kunci lokasi dipindah ke bagian yang baru terdeteksi: dulu label lama dipertahankan di tempatnya, sehingga
+                // hasil yang benar tampil di titik yang salah.
+                var oldAnchor = label.transform.parent;
+                var (anchorGo, anchor) = NewAnchor(pos, r);
+                label.MoveTo(anchorGo.transform, pos);
+                label.Anchor = anchor;
+                label.SetPlacement(cam, ray, box, method, method == "point" ? _resolvedPoints : 0);
+                if (oldAnchor != null) Destroy(oldAnchor.gameObject);
+                label.Apply(r);
+                label.Pulse();
+                _dbgMoved++;
+                var d = Vector3.Distance(cam.position, pos);
+                info = $"{Loc.T("Label dipindah ke bagian yang terdeteksi", "Label moved to the detected spot")} ({MethodText(method)}, ±{Theme.Num(d, 2)} m)";
+                _bridge?.Send(new OutMsg { type = "placed", id = r.id, method = method, distance = d });
+            }
+            else if (label != null)
             {
                 // Label sudah menempel di bagian yang terdeteksi: hanya isinya yang diperbarui, posisinya tetap.
                 label.Apply(r);
@@ -392,12 +432,7 @@ namespace AgroLens.AR
             }
             else
             {
-                // Anchor dunia, tidak ditempel ke bidang: bidang ARCore terus diperbarui dan digabung, dan anchor yang
-                // menempel padanya ikut melompat atau hilang. Anchor dunia tetap di titik tempat label muncul.
-                ARAnchor anchor = null;
-                var anchorGo = new GameObject("Anchor " + (r.id ?? _labels.Count.ToString()));
-                anchorGo.transform.SetPositionAndRotation(pos, Quaternion.identity);
-                if (!Demo && Tracking) anchor = anchorGo.AddComponent<ARAnchor>();
+                var (anchorGo, anchor) = NewAnchor(pos, r);
                 label = PlantLabel.Create(anchorGo.transform, pos, r, arCamera, OpenDetail);
                 label.SetPlacement(cam, ray, box, method, method == "point" ? _resolvedPoints : 0);
                 label.Anchor = anchor;
@@ -419,6 +454,19 @@ namespace AgroLens.AR
             _hud.ShowResult(r);
             _hud.Toast(info + (r.saved ? Loc.T(" · tersimpan ke Riwayat", " · saved to History") : ""));
             _hud.SetLabelCount(_labels.Count);
+        }
+
+        /// <summary>
+        /// Anchor dunia (kunci lokasi) di titik label. Tidak ditempel ke bidang: bidang ARCore terus diperbarui dan
+        /// digabung, dan anchor yang menempel padanya ikut melompat atau hilang. Anchor dunia tetap di titik itu.
+        /// </summary>
+        (GameObject, ARAnchor) NewAnchor(Vector3 pos, ResultMsg r)
+        {
+            var go = new GameObject("Anchor " + (r.id ?? _labels.Count.ToString()));
+            go.transform.SetPositionAndRotation(pos, Quaternion.identity);
+            ARAnchor anchor = null;
+            if (!Demo && Tracking) anchor = go.AddComponent<ARAnchor>();
+            return (go, anchor);
         }
 
         /// <summary>Label lama untuk tanaman yang sama: id sama, dekat di ruang 3D, atau berimpit di layar pada kedalaman serupa.</summary>
@@ -693,7 +741,9 @@ namespace AgroLens.AR
                           (pause.Length > 0 ? $" · jeda {pause.Trim()}" : "") +
                           $"\nNaN {_dbgNaN}/{_dbgFramePts} · pose awan {(_dbgPoseOk ? "sah" : "TIDAK SAH")} · " +
                           (_dbgHasP0 ? $"titik sah {V(_dbgRaw)} di kamera {V(_dbgP0Cam)}" : "titik sah -") +
-                          $" · langkah {_dbgSteps}\n{MapText}");
+                          $" · langkah {_dbgSteps}\n{MapText}\n" +
+                          $"kunci lokasi: lompat kamera {_dbgCamJumps} · anchor {_dbgAnchorJumps} · terlalu cepat {_dbgFast} · label dipindah {_dbgMoved}" +
+                          (Time.unscaledTime < _unstableUntil ? " · label disembunyikan" : ""));
         }
 
         static string V(Vector3 v) => $"({v.x:0.00},{v.y:0.00},{v.z:0.00})";
@@ -833,15 +883,77 @@ namespace AgroLens.AR
             Send("clear");
         }
 
-        /// <summary>Label hanya tampil selama posisinya dapat dipercaya (pelacakan ARCore dan anchor aktif).</summary>
+        /// <summary>
+        /// Kunci lokasi label. Label terikat ke anchor dunia, jadi posisinya di layar hanya benar selama pose kamera dan
+        /// anchor dari ARCore benar. Uji di HP: saat pelacakan ARCore lemah (sedikit titik fitur, VIO lambat), ARCore
+        /// mengoreksi pose kamera atau anchor secara mendadak, dan label tampak bergeser atau melayang cepat di layar.
+        /// Sekarang label disembunyikan sebentar bila:
+        /// - pose kamera melompat dalam satu frame (lebih dari [cameraJump] atau [cameraJumpTurn], tidak mungkin dari
+        ///   gerakan tangan), atau kecepatan kamera menurut ARCore melebihi [maxLabelSpeed];
+        /// - anchor label digeser ARCore lebih dari [anchorJump] dalam satu frame.
+        /// Label muncul lagi di tempatnya setelah pose kembali tenang, tidak pernah terlihat "terbang".
+        /// </summary>
+        void UpdateStability()
+        {
+            if (Demo) return;
+            var now = Time.unscaledTime;
+            if (!Tracking)
+            {
+                _hasPrevCam = false;
+                foreach (var l in _labels)
+                    if (l != null) l.HasAnchorPos = false;
+                return;
+            }
+            var camT = arCamera.transform;
+            if (_hasPrevCam)
+            {
+                // ambang ikut lama frame: saat frame melambat, gerakan wajar per frame juga lebih besar
+                var dt = Mathf.Clamp(Time.unscaledDeltaTime, 1f / 60f, 0.25f);
+                var moved = Vector3.Distance(camT.position, _prevCamPos);
+                var turned = Quaternion.Angle(camT.rotation, _prevCamRot);
+                if (moved > Mathf.Max(cameraJump, 2.5f * dt) || turned > Mathf.Max(cameraJumpTurn, 400f * dt))
+                {
+                    _unstableUntil = now + 0.6f;
+                    _dbgCamJumps++;
+                }
+            }
+            _prevCamPos = camT.position;
+            _prevCamRot = camT.rotation;
+            _hasPrevCam = true;
+            if (streamer != null && streamer.LinearSpeed > maxLabelSpeed)
+            {
+                if (now >= _unstableUntil) _dbgFast++;
+                _unstableUntil = Mathf.Max(_unstableUntil, now + 0.3f);
+            }
+            foreach (var l in _labels)
+            {
+                if (l == null || l.transform.parent == null) continue;
+                var p = l.transform.parent.position;
+                if (l.HasAnchorPos && Vector3.Distance(p, l.LastAnchorPos) > anchorJump)
+                {
+                    l.HoldUntil = now + 0.5f;
+                    _dbgAnchorJumps++;
+                }
+                l.LastAnchorPos = p;
+                l.HasAnchorPos = true;
+            }
+        }
+
+        /// <summary>
+        /// Label hanya tampil selama posisinya dapat dipercaya: pelacakan ARCore berjalan, anchor-nya benar-benar
+        /// terlacak (Tracking; dulu juga saat Limited, ketika pose anchor tidak diperbarui), dan kunci lokasi tenang.
+        /// </summary>
         void UpdateLabelVisibility()
         {
             _labels.RemoveAll(l => l == null);
             var tracking = Demo || Tracking;
+            var now = Time.unscaledTime;
+            var steady = Demo || now >= _unstableUntil;
             foreach (var l in _labels)
             {
                 var a = l.Anchor;
-                var show = tracking && (a == null || a.trackingState != TrackingState.None);
+                var anchorOk = a == null || a.trackingState == TrackingState.Tracking;
+                var show = tracking && steady && anchorOk && now >= l.HoldUntil;
                 if (l.gameObject.activeSelf != show) l.gameObject.SetActive(show);
             }
         }
