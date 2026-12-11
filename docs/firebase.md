@@ -15,6 +15,9 @@ devices/
     status:   { online, lastSeen }            ← ditulis ESP32 (opsional)
 deviceAccounts/
   <uid akun ESP32>: "agrolens-01"             ← diisi manual di Console
+userDevices/
+  <uid pengguna>/
+    agrolens-01: true                         ← diisi manual di Console: akun yang boleh membaca alat ini
 users/
   <uid>/
     profile:  { name, email, phone }
@@ -43,14 +46,24 @@ Perangkat dianggap **terputus** jika tidak ada data baru selama 60 detik. Karena
 
 Aturan ada di [`database.rules.json`](../database.rules.json):
 - Pengguna hanya bisa membaca dan menulis data miliknya (`users/<uid>`).
-- Data perangkat bisa dibaca semua pengguna yang sudah masuk, tetapi hanya bisa ditulis oleh akun ESP32 yang terdaftar di `deviceAccounts`.
+- Data perangkat hanya bisa dibaca akun yang dihubungkan ke alat itu di `userDevices` (dan akun ESP32-nya sendiri), dan hanya bisa ditulis oleh akun ESP32 yang terdaftar di `deviceAccounts`. Sebelumnya semua akun yang masuk bisa membaca data alat mana pun. `userDevices` tidak bisa ditulis aplikasi, jadi pengguna tidak bisa menghubungkan dirinya sendiri ke alat orang lain.
 - Nilai sensor divalidasi (misalnya pH 0–14, kelembapan 0–100).
 - Data lahan divalidasi (nama 1–80 karakter, luas 0–10.000 ha, lokasi ≤ 120, deskripsi ≤ 300).
+- Riwayat, notifikasi, dan percakapan dibatasi ukurannya agar satu akun tidak bisa mengisi database dengan teks raksasa: judul riwayat dan notifikasi ≤ 200 karakter, catatan dan saran riwayat ≤ 4.000, isi notifikasi ≤ 2.000, judul percakapan ≤ 1.000 (kolom chat membatasi pertanyaan 1.000 karakter), satu pesan chat ≤ 8.000, paling banyak 1.000 pesan per percakapan. Node lain di bawah `users/<uid>` selain `profile`, `records`, `notifs`, `threads`, `lands`, dan `activeLand` ditolak.
 - `passwordResets` tidak bisa dibaca maupun ditulis aplikasi; hanya Cloud Functions (Admin SDK) yang mengaksesnya.
 
 Ada dua cara menerapkannya:
 - **Console:** Realtime Database → tab **Rules** → tempel isi file → **Publish**.
 - **CLI:** jalankan `firebase deploy --only database` dari folder proyek.
+
+### Menghubungkan akun pengguna ke alat (wajib sebelum aturan `userDevices` di-publish)
+
+Tanpa langkah ini, akun yang belum dihubungkan tidak bisa lagi membaca data sensor, dan aplikasi menampilkan "Akun ini belum terhubung ke alat agrolens-01".
+
+1. Buka **Authentication → Users**, lalu salin **User UID** setiap akun yang boleh melihat alat (akun Anda dan anggota tim).
+2. Buka **Realtime Database → Data**. Tambahkan node `userDevices` → child `<UID>` → child `agrolens-01` dengan nilai `true` (boolean, bukan teks).
+3. Ulangi untuk setiap akun, lalu publish `database.rules.json`.
+4. Akun baru yang mendaftar kemudian juga perlu ditambahkan dengan cara yang sama.
 
 ## Menyiapkan akun ESP32
 
@@ -84,7 +97,7 @@ Kode memakai `google_sign_in` 7 + `FirebaseAuth.signInWithCredential`. Client ID
    ```bash
    keytool -list -v -keystore "%USERPROFILE%\.android\debug.keystore" -alias androiddebugkey -storepass android -keypass android
    ```
-   Build rilis (APK atau Play Store) memakai keystore lain, jadi SHA-1 keystore rilis juga harus ditambahkan.
+   Build rilis (APK atau Play Store) memakai keystore lain, jadi SHA-1 keystore rilis juga harus ditambahkan. Cara membuat keystore rilis ada di [`rilis_android.md`](rilis_android.md).
 3. Unduh ulang `google-services.json` atau jalankan ulang `flutterfire configure`. File baru harus berisi `oauth_client` dengan `client_type: 3`; kalau tidak ada, login Google gagal dengan pesan "belum dikonfigurasi".
 
 ## Belum dikonfigurasi

@@ -58,12 +58,68 @@
         },
         "activeLand": {
           ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "records": {
+          "$recId": {
+            ".validate": "$recId.length <= 20 && newData.hasChildren(['t', 'title', 'status'])",
+            "title": {
+              ".validate": "newData.isString() && newData.val().length <= 200"
+            },
+            "status": {
+              ".validate": "newData.isString() && newData.val().length <= 40"
+            },
+            "note": {
+              ".validate": "newData.isString() && newData.val().length <= 4000"
+            },
+            "advice": {
+              ".validate": "newData.isString() && newData.val().length <= 4000"
+            },
+            "label": {
+              ".validate": "newData.isString() && newData.val().length <= 200"
+            }
+          }
+        },
+        "notifs": {
+          "$notifId": {
+            ".validate": "$notifId.length <= 20 && newData.hasChildren(['title', 't'])",
+            "title": {
+              ".validate": "newData.isString() && newData.val().length <= 200"
+            },
+            "sub": {
+              ".validate": "newData.isString() && newData.val().length <= 2000"
+            }
+          }
+        },
+        "threads": {
+          "$threadId": {
+            ".validate": "$threadId.length <= 20 && newData.hasChildren(['title', 't'])",
+            "title": {
+              ".validate": "newData.isString() && newData.val().length <= 1000"
+            },
+            "m": {
+              "$i": {
+                ".validate": "$i.length <= 3",
+                "x": {
+                  ".validate": "newData.isString() && newData.val().length <= 8000"
+                }
+              }
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
         }
+      }
+    },
+    "userDevices": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": false
       }
     },
     "devices": {
       "$deviceId": {
-        ".read": "auth != null",
+        ".read": "auth != null && (root.child('userDevices').child(auth.uid).child($deviceId).val() === true || root.child('deviceAccounts').child(auth.uid).val() === $deviceId)",
         ".write": "auth != null && root.child('deviceAccounts').child(auth.uid).val() === $deviceId",
         "latest": {
           ".validate": "newData.hasChildren(['temp', 'ph', 'soil'])",

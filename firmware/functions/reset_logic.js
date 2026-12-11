@@ -7,6 +7,10 @@ const CODE_TTL_MS = 10 * 60 * 1000; // kode berlaku 10 menit
 const RESEND_COOLDOWN_MS = 60 * 1000; // jeda kirim ulang 60 detik
 const MAX_ATTEMPTS = 5; // kode salah maksimal 5x, setelah itu harus minta kode baru
 const TOKEN_TTL_MS = 10 * 60 * 1000; // waktu membuat kata sandi baru setelah kode benar
+// Batas kode per email dalam 24 jam. Tanpa batas ini, kode baru tiap 60 detik x 5 tebakan = ±7.200 tebakan per
+// hari untuk kode 6 digit, dan kotak masuk korban dibanjiri email kode.
+const MAX_CODES_PER_DAY = 5;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
@@ -48,18 +52,34 @@ function passwordPolicyError(pw) {
 
 /**
  * Membuat kode baru. [prev] = catatan lama (boleh null).
- * Hasil: {error:'cooldown', retryAfter} atau {code, record}.
+ * Hasil: {error:'cooldown'|'daily_limit', retryAfter} atau {code, record}.
+ * Jendela 24 jam (windowStart, sentCount) dibawa ke catatan baru, jadi tidak ter-reset oleh kode baru.
  */
 function issueCode(prev, now) {
   if (prev && typeof prev.lastSentAt === 'number' && now - prev.lastSentAt < RESEND_COOLDOWN_MS) {
     return { error: 'cooldown', retryAfter: Math.ceil((RESEND_COOLDOWN_MS - (now - prev.lastSentAt)) / 1000) };
   }
+  const inWindow = prev && typeof prev.windowStart === 'number' && now - prev.windowStart < DAY_MS;
+  const windowStart = inWindow ? prev.windowStart : now;
+  const sent = inWindow ? (prev.sentCount || 0) : 0;
+  if (sent >= MAX_CODES_PER_DAY) {
+    return { error: 'daily_limit', retryAfter: Math.ceil((windowStart + DAY_MS - now) / 1000) };
+  }
   const code = genCode();
   const salt = crypto.randomBytes(16).toString('hex');
   return {
     code,
-    record: { codeHash: hashSecret(code, salt), salt, expiresAt: now + CODE_TTL_MS, attempts: 0, lastSentAt: now, used: false },
+    record: {
+      codeHash: hashSecret(code, salt), salt, expiresAt: now + CODE_TTL_MS, attempts: 0, lastSentAt: now, used: false,
+      windowStart, sentCount: sent + 1,
+    },
   };
+}
+
+/** Catatan setelah email kode gagal terkirim: kode dibuang dan boleh langsung kirim ulang, hitungan harian tetap. */
+function sendFailed(rec) {
+  if (!rec) return null;
+  return { windowStart: rec.windowStart, sentCount: rec.sentCount, lastSentAt: 0 };
 }
 
 /**
@@ -88,12 +108,23 @@ function checkToken(rec, token, now) {
   return { ok: true };
 }
 
+/**
+ * Memakai token (sekali pakai). Hasil: {ok:true, record} dengan token dihapus dari catatan, atau {ok:false, error}.
+ * Hitungan harian dipertahankan agar mengganti kata sandi tidak membuka kuota kode baru.
+ */
+function consumeToken(rec, token, now) {
+  const tok = checkToken(rec, token, now);
+  if (!tok.ok) return tok;
+  return { ok: true, record: { windowStart: rec.windowStart, sentCount: rec.sentCount, lastSentAt: rec.lastSentAt } };
+}
+
 /** Pesan Bahasa Indonesia untuk setiap kode error (FR-08). */
 const MESSAGES = {
   invalid_email: 'Format email tidak valid.',
   not_found: 'Email belum terdaftar.',
   google_account: 'Akun ini terdaftar dengan Google. Silakan masuk memakai tombol "Masuk dengan Google".',
   cooldown: 'Kode baru dapat dikirim ulang setelah jeda waktu berakhir.',
+  daily_limit: 'Batas permintaan kode hari ini sudah tercapai. Coba lagi besok.',
   no_request: 'Belum ada permintaan kode untuk email ini. Kirim kode verifikasi terlebih dahulu.',
   used: 'Kode ini sudah digunakan. Minta kode baru.',
   expired: 'Kode sudah kedaluwarsa. Minta kode baru.',
@@ -109,6 +140,7 @@ const MESSAGES = {
 };
 
 module.exports = {
-  CODE_TTL_MS, RESEND_COOLDOWN_MS, MAX_ATTEMPTS, TOKEN_TTL_MS, MESSAGES,
-  normEmail, isEmail, emailKey, genCode, hashSecret, passwordPolicyError, issueCode, checkCode, checkToken,
+  CODE_TTL_MS, RESEND_COOLDOWN_MS, MAX_ATTEMPTS, TOKEN_TTL_MS, MAX_CODES_PER_DAY, DAY_MS, MESSAGES,
+  normEmail, isEmail, emailKey, genCode, hashSecret, passwordPolicyError, issueCode, sendFailed, checkCode, checkToken,
+  consumeToken,
 };

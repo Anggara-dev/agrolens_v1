@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import '../l10n.dart';
 import '../data.dart';
 import '../state.dart';
@@ -111,7 +112,9 @@ class _ChatPageState extends State<ChatPage> {
   Widget _input() => Padding(
         padding: const EdgeInsets.all(12),
         child: Row(children: [
-          Expanded(child: TextField(controller: ctrl, onSubmitted: send, decoration: InputDecoration(hintText: tr('Tulis pertanyaan...', 'Write a question...'), filled: true, fillColor: Colors.white, contentPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18), border: OutlineInputBorder(borderRadius: BorderRadius.circular(32), borderSide: BorderSide.none)))),
+          // Batas 1000 karakter: pertanyaan pertama menjadi judul percakapan, dan database.rules.json menolak judul
+          // yang lebih panjang (percakapan itu tidak akan tersinkron).
+          Expanded(child: TextField(controller: ctrl, onSubmitted: send, inputFormatters: [LengthLimitingTextInputFormatter(1000)], decoration: InputDecoration(hintText: tr('Tulis pertanyaan...', 'Write a question...'), filled: true, fillColor: Colors.white, contentPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18), border: OutlineInputBorder(borderRadius: BorderRadius.circular(32), borderSide: BorderSide.none)))),
           const SizedBox(width: 10),
           CircleAvatar(radius: 30, backgroundColor: const Color(0xFF2E5E48), child: IconButton(onPressed: () => send(ctrl.text), icon: const Icon(Icons.send, color: Colors.white))),
         ]),

@@ -89,3 +89,55 @@ test('semua kode error punya pesan Bahasa Indonesia', () => {
     assert.ok(L.MESSAGES[k] && L.MESSAGES[k].length > 5, k);
   }
 });
+
+test('batas harian: paling banyak 5 kode per email dalam 24 jam, jendela tidak ter-reset oleh kode baru', () => {
+  let rec = null;
+  for (let i = 0; i < L.MAX_CODES_PER_DAY; i++) {
+    const out = L.issueCode(rec, T0 + i * 61_000);
+    assert.ok(out.code, `kode ke-${i + 1}`);
+    assert.equal(out.record.sentCount, i + 1);
+    assert.equal(out.record.windowStart, T0);
+    rec = out.record;
+  }
+  const sixth = L.issueCode(rec, T0 + 10 * 61_000);
+  assert.equal(sixth.error, 'daily_limit');
+  assert.equal(sixth.retryAfter, Math.ceil((L.DAY_MS - 10 * 61_000) / 1000));
+  // setelah 24 jam jendela baru dimulai
+  const next = L.issueCode(rec, T0 + L.DAY_MS);
+  assert.ok(next.code);
+  assert.deepEqual([next.record.windowStart, next.record.sentCount], [T0 + L.DAY_MS, 1]);
+});
+
+test('kode salah 5x lalu minta kode baru tetap dihitung dalam batas harian', () => {
+  const first = L.issueCode(null, T0);
+  const wrongCode = '000000' === first.code ? '111111' : '000000';
+  let rec = first.record;
+  for (let i = 0; i < L.MAX_ATTEMPTS; i++) rec = L.checkCode(rec, wrongCode, T0).record;
+  const again = L.issueCode(rec, T0 + 61_000);
+  assert.equal(again.record.sentCount, 2);
+  assert.equal(again.record.windowStart, T0);
+});
+
+test('email gagal terkirim: kode dibuang, boleh kirim ulang segera, hitungan harian tetap', () => {
+  const out = L.issueCode(null, T0);
+  const rec = L.sendFailed(out.record);
+  assert.equal(L.checkCode(rec, out.code, T0).error, 'no_request');
+  const retry = L.issueCode(rec, T0 + 1000);
+  assert.ok(retry.code);
+  assert.equal(retry.record.sentCount, 2);
+});
+
+test('token hanya bisa dipakai sekali; jeda dan batas harian tetap berlaku sesudahnya', () => {
+  const { code, record } = L.issueCode(null, T0);
+  const v = L.checkCode(record, code, T0);
+  const used = L.consumeToken(v.record, v.token, T0 + 1000);
+  assert.equal(used.ok, true);
+  assert.equal(L.consumeToken(used.record, v.token, T0 + 2000).error, 'invalid_token');
+  assert.equal(L.issueCode(used.record, T0 + 2000).error, 'cooldown');
+  assert.equal(L.issueCode(used.record, T0 + 61_000).record.sentCount, 2);
+  assert.equal(L.consumeToken(v.record, 'ab'.repeat(32), T0).error, 'invalid_token');
+});
+
+test('setiap kode error punya pesan', () => {
+  for (const e of ['daily_limit', 'cooldown', 'too_many', 'invalid_token']) assert.ok(L.MESSAGES[e], e);
+});

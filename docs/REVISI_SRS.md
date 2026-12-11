@@ -8,7 +8,7 @@ Revisi ini menindaklanjuti dokumen *Evaluasi Kesesuaian AgroLens terhadap SRS* (
 
 | Area | Sebelum | Sesudah | SRS |
 |---|---|---|---|
-| Lupa kata sandi (Android) | Tautan pemulihan Firebase | Kode verifikasi 6 digit lewat email. Kode diperiksa server, berlaku 10 menit, sekali pakai, maksimal 5 kali salah, kirim ulang setelah 60 detik. Lalu kata sandi baru minimal 8 karakter dengan angka dan simbol. | FR-05, FR-06, FR-07, FR-08, NFR-11 |
+| Lupa kata sandi (Android) | Tautan pemulihan Firebase | Kode verifikasi 6 digit lewat email. Kode diperiksa server, berlaku 10 menit, sekali pakai, maksimal 5 kali salah, kirim ulang setelah 60 detik, paling banyak 5 kode per email dalam 24 jam. Lalu kata sandi baru minimal 8 karakter dengan angka dan simbol. | FR-05, FR-06, FR-07, FR-08, NFR-11 |
 | Data lahan | "Wajo, Sulawesi Selatan", "2 ha", dan tanggal tanam ditulis langsung di kode | Entitas **Lahan**: nama, luas, lokasi, deskripsi, tanggal tanam. Disimpan lokal dan di cloud, dipakai di Utama dan Monitor. | ERD Lahan, §4.6 no. 4 |
 | Riwayat | Skor keyakinan tidak disimpan. Versi model berupa konstanta manual. | **Skor_Keyakinan** dan level disimpan dan tampil di detail Riwayat. Versi model dibaca dari `model_info.json`. Hasil mode cadangan dicatat sebagai "Analisis warna (cadangan, tanpa model AI)". | FR-46, NFR-17, ERD Pemeriksaan |
 | Sinkron cloud | Setiap perubahan menulis ulang seluruh riwayat, notifikasi, dan chat, sehingga data perangkat lain bisa tertimpa | Hanya item yang berubah yang dikirim; item yang dihapus dikirim sebagai `null`. | NFR-15 |
@@ -71,7 +71,7 @@ Pada revisi v1.3.0, bagian-bagian berikut dibiarkan seperti semula sesuai arahan
 
 | Pengujian | Hasil | Keterangan |
 |---|---|---|
-| Logika server pemulihan kata sandi (`cd firmware/functions && npm test`) | **10/10 lulus** | Dijalankan saat revisi (Node 22). Mencakup kode 6 digit tersimpan sebagai hash, jeda kirim ulang 60 detik, sekali pakai, 5 kali salah, kedaluwarsa, token, syarat sandi, dan pesan Bahasa Indonesia. |
+| Logika server pemulihan kata sandi (`cd firmware/functions && npm test`) | **15/15 lulus** | Dijalankan ulang 11 Des 2026 (Node 24). Mencakup kode 6 digit tersimpan sebagai hash, jeda kirim ulang 60 detik, batas 5 kode per 24 jam, sekali pakai, 5 kali salah, kedaluwarsa, token sekali pakai, syarat sandi, dan pesan Bahasa Indonesia. Hitungan percobaan dan token diperbarui lewat transaksi database, jadi permintaan bersamaan tidak bisa melewati batas. |
 | Sintaks seluruh file Dart (64 file `lib/` dan `test/`) | **Lulus** | Kurung, string, dan interpolasi seimbang di semua file. |
 | Seluruh unit dan widget test Dart (`flutter test`) | **473 test lulus** | Dijalankan ulang pada November 2026 (Flutter 3.47.4), sudah termasuk test validasi sensor, kemungkinan penyakit lain, dan lembar detail. Saat revisi v1.3.0 dibuat, Flutter SDK belum tersedia sehingga test baru dijalankan kemudian. |
 | Uji Model (golden) dan Benchmark di HP | 10/10 (sebelum revisi) | Revisi tidak mengubah `lib/ml/` maupun model. Jalankan ulang Uji Model untuk konfirmasi. |

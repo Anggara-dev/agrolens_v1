@@ -59,6 +59,7 @@ String? _enMessage(bool ok, String? error) {
     'not_found' => 'Email is not registered.',
     'google_account' => 'This account is registered with Google. Please sign in with the "Sign in with Google" button.',
     'cooldown' => 'A new code can be sent after the waiting period ends.',
+    'daily_limit' => "Today's code request limit has been reached. Try again tomorrow.",
     'no_request' => 'No code has been requested for this email. Send a verification code first.',
     'used' => 'This code has already been used. Request a new code.',
     'expired' => 'The code has expired. Request a new code.',

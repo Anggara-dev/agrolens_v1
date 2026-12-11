@@ -8,7 +8,8 @@
 //
 // Kode disimpan sebagai hash di Realtime Database `passwordResets/<sha256(email)>` (tidak bisa dibaca
 // aplikasi; lihat database.rules.json). Kode berlaku 10 menit, sekali pakai, maks. 5 kali salah,
-// kirim ulang setelah 60 detik.
+// kirim ulang setelah 60 detik, paling banyak 5 kode per email dalam 24 jam. Catatan dibaca dan ditulis lewat
+// transaksi agar permintaan yang datang bersamaan tidak bisa melewati batas-batas itu.
 'use strict';
 const { onRequest } = require('firebase-functions/v2/https');
 const { defineSecret } = require('firebase-functions/params');
@@ -65,36 +66,53 @@ exports.passwordReset = onRequest(
           throw e;
         }
         if (!user.providerData.some((p) => p.providerId === 'password')) return fail(res, 409, 'google_account');
-        const prev = (await ref.get()).val();
-        const out = L.issueCode(prev, now);
+        // Transaksi: permintaan yang datang bersamaan tidak bisa melewati jeda 60 detik atau batas harian.
+        // `out` berasal dari pemanggilan terakhir, yaitu yang benar-benar tersimpan.
+        let out;
+        const tx = await ref.transaction((cur) => {
+          out = L.issueCode(cur, now);
+          return out.error ? cur : out.record;
+        });
+        if (!tx.committed) return fail(res, 500, 'server');
         if (out.error) return fail(res, 429, out.error, { retryAfter: out.retryAfter });
-        await ref.set(out.record);
         try {
           await sendCodeEmail(email, out.code);
         } catch (e) {
           console.error('Gagal mengirim email kode', e);
-          await ref.remove();
+          await ref.set(L.sendFailed(out.record)); // kode dibuang, hitungan harian tetap
           return fail(res, 502, 'send_failed');
         }
         return reply(res, 200, { ok: true, message: 'Kode verifikasi dikirim ke email Anda.', retryAfter: Math.round(L.RESEND_COOLDOWN_MS / 1000), expiresIn: Math.round(L.CODE_TTL_MS / 1000) });
       }
       if (action === 'verify') {
-        const rec = (await ref.get()).val();
-        const out = L.checkCode(rec, String(body.code || ''), now);
-        if (out.record) await ref.set(out.record);
+        // Transaksi: hitungan percobaan dan tanda "sudah dipakai" diperbarui secara atomik. Dulu catatan dibaca lalu
+        // ditulis terpisah, sehingga banyak permintaan sekaligus semuanya melihat attempts = 0 dan bisa menebak kode
+        // jauh lebih dari 5 kali.
+        const code = String(body.code || '');
+        let out;
+        const tx = await ref.transaction((cur) => {
+          out = L.checkCode(cur, code, now);
+          return out.record || cur;
+        });
+        if (!tx.committed) return fail(res, 500, 'server');
         if (!out.ok) return fail(res, 400, out.error, out.remaining === undefined ? {} : { remaining: out.remaining });
         return reply(res, 200, { ok: true, token: out.token, message: 'Kode terverifikasi.' });
       }
       if (action === 'reset') {
-        const rec = (await ref.get()).val();
-        const tok = L.checkToken(rec, body.token, now);
-        if (!tok.ok) return fail(res, 400, tok.error);
+        // Syarat kata sandi diperiksa dulu agar token tidak terpakai oleh kata sandi yang ditolak.
         const policy = L.passwordPolicyError(body.password);
         if (policy) return fail(res, 400, 'weak_password', { message: policy });
+        // Token dipakai secara atomik: dari dua permintaan bersamaan hanya satu yang lolos.
+        let tok;
+        const tx = await ref.transaction((cur) => {
+          tok = L.consumeToken(cur, body.token, now);
+          return tok.ok ? tok.record : cur;
+        });
+        if (!tx.committed) return fail(res, 500, 'server');
+        if (!tok.ok) return fail(res, 400, tok.error);
         const user = await admin.auth().getUserByEmail(email);
         await admin.auth().updateUser(user.uid, { password: String(body.password) });
         await admin.auth().revokeRefreshTokens(user.uid); // sesi lama di perangkat lain ikut keluar
-        await ref.remove(); // token sekali pakai
         return reply(res, 200, { ok: true, message: 'Kata sandi berhasil diubah. Silakan masuk.' });
       }
       return fail(res, 400, 'bad_request');

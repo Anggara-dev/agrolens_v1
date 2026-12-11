@@ -464,7 +464,8 @@ class _VerifyPageState extends State<VerifyPage> {
     setState(() {
       busy = false;
       code = '';
-      secs = r.retryAfter ?? (r.ok ? widget.cooldown : 0);
+      // batas harian: cukup pesan, bukan hitung mundur ±24 jam pada tombol kirim ulang
+      secs = r.error == 'daily_limit' ? 0 : (r.retryAfter ?? (r.ok ? widget.cooldown : 0));
       err = r.ok ? null : r.message;
     });
     if (r.ok) _snack(context, tr('Kode baru dikirim ke ${widget.email}.', 'A new code was sent to ${widget.email}.'));
