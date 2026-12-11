@@ -54,6 +54,9 @@ class ArBridge(private val activity: Activity, messenger: BinaryMessenger) : Met
                     )
                 )
             }
+            // Folder file aplikasi di penyimpanan bersama (Android/data/<paket>/files), untuk log uji Scan AR
+            // (AGRO_SCAN_LOG). Dapat dibaca lewat adb tanpa root.
+            "debugDir" -> result.success(activity.getExternalFilesDir(null)?.absolutePath)
             "requestInstall" -> try {
                 val s = ArCoreApk.getInstance().requestInstall(activity, true)
                 result.success(s == ArCoreApk.InstallStatus.INSTALLED)

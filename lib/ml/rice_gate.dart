@@ -112,6 +112,66 @@ List<Detection> riceDetections(List<Detection> dets, Uint8List? grid,
   ];
 }
 
+/// Potongan frame untuk CNN: kotak pembungkus sel berwarna tanaman (0..1, x1, y1, x2, y2), atau null bila
+/// seluruh frame dipakai.
+///
+/// CNN dilatih dengan foto yang hampir seluruhnya berisi tanaman. Saat kamera juga menangkap latar lain
+/// (bingkai dan keyboard laptop, meja, tangan), CNN membaca latar itu ikut sebagai bukti dan mudah salah
+/// dengan sangat yakin. Uji Scan AR 10 Des 2026 (40 frame kamera HP dari foto penyakit di layar laptop):
+/// seluruh frame 10/40 benar dan 16 salah dengan keyakinan >= 95 %; potongan ini 31/40 benar dan 0 salah
+/// dengan keyakinan >= 95 %. Frame yang hampir penuh tanaman tidak dipotong (luas potongan >= [maxArea]),
+/// sehingga 10 sampel golden dan foto uji lapangan memberi hasil yang sama persis seperti sebelumnya.
+///
+/// Aturan: posisi sel tanaman diurutkan per sumbu, [trim] bagian di kedua ujung dibuang (sel liar), lalu
+/// setiap sisi minimal [minSide] frame dan rasio piksel dijaga antara 3:4 dan 4:3 (seperti foto dataset)
+/// dengan memperbesar sisi yang pendek di sekitar pusatnya. Kembaran Python: crop_rect() pada skrip uji.
+({double x1, double y1, double x2, double y2})? plantCropRect(Uint8List? grid, int frameW, int frameH,
+    {int g = kPlantGrid, double trim = 0.02, double minCoverage = 0.04, double maxArea = 0.80, double minSide = 0.30}) {
+  if (grid == null || grid.length != g * g || frameW <= 0 || frameH <= 0) return null;
+  final xs = <int>[], ys = <int>[];
+  for (var j = 0; j < g; j++) {
+    for (var i = 0; i < g; i++) {
+      if (grid[j * g + i] != 0) {
+        xs.add(i);
+        ys.add(j);
+      }
+    }
+  }
+  final n = xs.length;
+  if (n < minCoverage * g * g) return null;
+  xs.sort();
+  ys.sort();
+  final k = (trim * n).floor();
+  var x1 = xs[k] / g, x2 = (xs[n - 1 - k] + 1) / g;
+  var y1 = ys[k] / g, y2 = (ys[n - 1 - k] + 1) / g;
+  (double, double) grow(double a1, double a2, double need) {
+    if (a2 - a1 >= need) return (a1, a2);
+    final c = (a1 + a2) / 2;
+    a1 = c - need / 2;
+    a2 = c + need / 2;
+    if (a1 < 0) {
+      a2 -= a1;
+      a1 = 0;
+    }
+    if (a2 > 1) {
+      a1 -= a2 - 1;
+      a2 = 1;
+    }
+    return (a1 < 0 ? 0 : a1, a2 > 1 ? 1 : a2);
+  }
+
+  (x1, x2) = grow(x1, x2, minSide);
+  (y1, y2) = grow(y1, y2, minSide);
+  final wpx = (x2 - x1) * frameW, hpx = (y2 - y1) * frameH;
+  if (wpx < hpx * 0.75) {
+    (x1, x2) = grow(x1, x2, hpx * 0.75 / frameW);
+  } else if (hpx < wpx * 0.75) {
+    (y1, y2) = grow(y1, y2, wpx * 0.75 / frameH);
+  }
+  if ((x2 - x1) * (y2 - y1) >= maxArea) return null;
+  return (x1: x1, y1: y1, x2: x2, y2: y2);
+}
+
 /// Porsi sel berwarna tanaman di seluruh frame (0..1); null bila grid tidak tersedia.
 /// PHM v5: tanpa kotak YOLO, hasil "tampak sehat"/dugaan dari CNN hanya berlaku bila porsi ini
 /// >= PlantHealthConfig.minPlantCoverage (0,15, rancangan).

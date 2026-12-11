@@ -107,6 +107,21 @@ _Grid _makeGrid(int w, int h, int rotation, int outW, int outH) {
   }
 }
 
+/// Salinan bagian gambar [x1,y1]-[x2,y2] (0..1). Batas piksel: kiri/atas dibulatkan ke bawah, kanan/bawah
+/// ke atas, minimal 1 piksel (sama dengan potongan pada skrip uji Python).
+RgbImage cropRgb(RgbImage src, double x1, double y1, double x2, double y2) {
+  final w = src.width, h = src.height;
+  final c0 = _clampInt((x1 * w).floor(), 0, w - 1), r0 = _clampInt((y1 * h).floor(), 0, h - 1);
+  final c1 = _clampInt((x2 * w).ceil(), c0 + 1, w), r1 = _clampInt((y2 * h).ceil(), r0 + 1, h);
+  final cw = c1 - c0, ch = r1 - r0;
+  final out = Uint8List(cw * ch * 3);
+  for (var y = 0; y < ch; y++) {
+    final s = ((r0 + y) * w + c0) * 3;
+    out.setRange(y * cw * 3, (y + 1) * cw * 3, src.data, s);
+  }
+  return RgbImage(cw, ch, out);
+}
+
 /// Resize (+rotasi) RGB. Hasil: Float64List panjang outW*outH*3, nilai 0..255, urutan baris (HWC).
 /// v3: offset piksel dipisah per kolom & per baris (dihitung sekali), hasil identik dengan v2.
 Float64List areaResizeRgb(RgbImage src, int outW, int outH, {int rotation = 0}) {

@@ -47,6 +47,17 @@ class ArChannel {
     }
   }
 
+  /// Folder file aplikasi yang dapat dibaca adb (`Android/data/<paket>/files`); null bila tidak tersedia.
+  static Future<String?> debugDir() async {
+    try {
+      return await _m.invokeMethod<String>('debugDir');
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
   static Future<bool> requestInstall() async {
     try {
       return await _m.invokeMethod<bool>('requestInstall') ?? false;

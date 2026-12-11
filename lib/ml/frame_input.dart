@@ -80,6 +80,9 @@ class InferenceOutput {
   /// Grid 52x52 warna tanaman dari gambar input YOLO (rice_gate.dart); null = tidak dihitung.
   final Uint8List? plantGrid;
 
+  /// Bagian frame (0..1: x1, y1, x2, y2) yang diklasifikasi CNN (rice_gate.dart plantCropRect); null = seluruh frame.
+  final List<double>? cnnCrop;
+
   const InferenceOutput({
     required this.yoloRaw,
     required this.cnnProbs,
@@ -89,6 +92,7 @@ class InferenceOutput {
     this.yoloChecksum,
     this.cnnChecksum,
     this.plantGrid,
+    this.cnnCrop,
   });
 
   double get totalMs => preprocessMs + yoloMs + cnnMs;

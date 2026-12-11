@@ -28,9 +28,43 @@ import '../scan_live/app_bridge.dart';
 import '../scan_live/detection_painter.dart';
 import '../scan_live/scan_session.dart';
 import 'ar_channel.dart';
+import 'scan_debug_log.dart';
 import 'unity_protocol.dart';
 
 enum _Phase { checking, needsInstall, unsupported, noPermission, running }
+
+/// Log diagnostik per frame ke logcat (tag flutter, awalan "AgroScan"), untuk uji di HP:
+/// `flutter build apk --dart-define=AGRO_SCAN_LOG=true`. Mati pada build biasa. Build uji tidak menyimpan
+/// hasil ke Riwayat, agar pindaian uji (mis. gambar di layar laptop) tidak tercampur dengan data lahan.
+const bool kScanLog = bool.fromEnvironment('AGRO_SCAN_LOG');
+
+String _pct(double v) => '${(v * 100).round()}';
+
+/// Ringkasan satu frame yang dianalisis: kotak YOLO (setelah gerbang padi), CNN, keputusan PHM, validator.
+String scanLogLine(int seq, ScanSession ml, double progress) {
+  final h = ml.health;
+  final dets = ml.detections.take(4).map((d) => '${d.label} ${_pct(d.conf)}').join(', ');
+  final cnn = ml.cnnProbs;
+  final cnnTop = cnn == null
+      ? '-'
+      : ((cnn.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).take(2).map((e) => '${e.key} ${_pct(e.value)}').join(' / '));
+  final out = ml.lastOutput;
+  var raw = 0; // kotak mentah >= 0,25 sebelum perapian, gerbang padi, dan bagian layar
+  if (out != null) {
+    for (var i = 4; i < out.yoloRaw.length; i += 6) {
+      if (out.yoloRaw[i] >= 0.25) raw++;
+    }
+  }
+  final crop = out?.cnnCrop;
+  final ms = out == null
+      ? ''
+      : ' ${out.preprocessMs.round()}+${out.yoloMs.round()}+${out.cnnMs.round()}ms${out.cnnProbs == null ? ' cnn-lama' : ''}'
+          '${crop == null ? '' : ' potong ${crop.map((v) => v.toStringAsFixed(2)).join(',')}'}';
+  return 'AgroScan f$seq$ms raw $raw '
+      'yolo[${ml.detections.length}] $dets | cnn $cnnTop | cov ${ml.plantCoverage == null ? '-' : _pct(ml.plantCoverage!)} '
+      '| ${h?.caseId ?? '-'} ${h?.term ?? '-'} ${h?.label ?? '-'} ${h == null ? '' : _pct(h.score)} '
+      '| val ${_pct(progress)}';
+}
 
 class UnityScanPage extends StatefulWidget {
   const UnityScanPage({super.key});
@@ -63,10 +97,24 @@ class _UnityScanPageState extends State<UnityScanPage> {
   int _nextId = 1;
   final Map<String, ScanResult> _results = {}; // id label -> hasil (untuk Tanya AgroLens)
   ScanResult? _lastResult;
+  ScanDebugLog? _dbg; // hanya bila kScanLog
+
+  /// Catat ke logcat dan, bila tersedia, ke log.txt sesi uji.
+  void _log(String s) {
+    debugPrint(s);
+    _dbg?.line(s);
+  }
 
   @override
   void initState() {
     super.initState();
+    if (kScanLog) {
+      unawaited(ArChannel.debugDir().then(ScanDebugLog.open).then((l) {
+        if (!mounted) return l.close();
+        _dbg = l;
+        debugPrint('AgroScan log: ${l.path ?? 'hanya logcat'}');
+      }));
+    }
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
     _ml.onValidated = _onValidated;
     sensorNotifier.addListener(_sendSensor);
@@ -101,6 +149,7 @@ class _UnityScanPageState extends State<UnityScanPage> {
     sensorNotifier.removeListener(_sendSensor);
     sensorTime.removeListener(_sendSensor);
     appLang.removeListener(_sendLang);
+    _dbg?.close();
     _ml.dispose();
     SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     super.dispose();
@@ -244,6 +293,15 @@ class _UnityScanPageState extends State<UnityScanPage> {
     }
     if (!mounted) return;
     final progress = _ml.validator.progress(DateTime.now().millisecondsSinceEpoch);
+    if (kScanLog) {
+      if (issue != null) {
+        _log('AgroScan f${f.seq} dilewati: $issue (gerak ${f.motion?.toStringAsFixed(0) ?? '-'}°/s)');
+      } else if (_submitSeq == f.seq) {
+        final v = f.view;
+        _log('${scanLogLine(f.seq, _ml, progress)} | view ${v == null ? '-' : '${v.left.toStringAsFixed(2)},${v.top.toStringAsFixed(2)},${v.right.toStringAsFixed(2)},${v.bottom.toStringAsFixed(2)}'}');
+        _dbg?.frame(f.seq, f.jpg);
+      }
+    }
     if (issue != null) {
       // kotak lama tidak dikirim: posisinya sudah tidak sesuai dengan gambar saat HP bergerak
       _send(frameResultMsg(
@@ -269,6 +327,11 @@ class _UnityScanPageState extends State<UnityScanPage> {
   /// Hasil stabil ±1,5 detik: diagnosis PHM v5 (kamera + sensor + fase tanaman), simpan ke Riwayat,
   /// lalu kirim ke Unity sebagai label.
   void _onValidated(PlantHealthResult h, ValidationEvent ev, List<Detection> dets, FrameInput frame) {
+    if (kScanLog) {
+      _log('AgroScan VALID ${h.caseId} ${h.term} ${h.label ?? '-'} ${_pct(h.score)}% risk ${h.risk} '
+          'cnn ${h.cnnTop ?? '-'} ${_pct(h.cnnConf)} yolo ${_pct(h.yoloTop)} kotak ${dets.length} lain ${h.alsoDetected}'
+          '${_placing ? ' (diabaikan: label sebelumnya masih diproses)' : ''}');
+    }
     if (_placing) return;
     // PHM v5: "tampak sehat" (K4) dan "dugaan" dari klasifikasi seluruh gambar (K5) sah tanpa kotak YOLO;
     // labelnya ditempel di tengah layar. Uji sampel golden: YOLO v3 tidak membuat kotak pada 4 dari 5 foto
@@ -335,6 +398,10 @@ class _UnityScanPageState extends State<UnityScanPage> {
 
   /// Simpan hasil tervalidasi ke Riwayat (sumber 'ar').
   Future<bool> _saveToHistory(ScanResult r, PlantHealthResult h, ValidationEvent ev, ({Uint8List rgba, int width, int height})? p) async {
+    if (kScanLog) {
+      _log('AgroScan tidak disimpan ke Riwayat (build uji AGRO_SCAN_LOG)');
+      return false;
+    }
     final now = DateTime.now().millisecondsSinceEpoch;
     final key = h.label ?? '-';
     final prev = _saved[key];

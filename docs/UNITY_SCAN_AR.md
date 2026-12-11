@@ -94,9 +94,22 @@ Agar label tetap di tanaman yang terdeteksi saat HP digeser atau pengguna berpin
 
 Batasan yang tetap ada: gambar padi di layar laptop/HP adalah bidang datar mengilap, jadi label menempel di permukaan layar itu (bukan di "kedalaman" gambar). Pada tanaman sungguhan, daun bertekstur memberi banyak titik fitur. ARCore Depth API tidak dipakai karena menghitung peta kedalaman tiap frame (lebih berat dan tidak tersedia di semua HP).
 
+## Orientasi gambar dan kecepatan frame
+
+- **Gambar ke model harus tegak.** `FrameStreamer` mengambil gambar CPU ARCore dengan `XRCpuImage.Transformation.MirrorX` (urutan baris dibalik = baris bawah dulu, seperti tekstur Unity), lalu `Rotate` memutarnya searah jarum jam sesuai orientasi layar, dan `EncodeArrayToJPG` menyimpannya sebagai JPEG. Sebelum 10 Des 2026 dipakai `MirrorY`, yang membalik kiri-kanan tiap baris, bukan urutan baris. Akibatnya gambar yang dianalisis model **terbalik 180°**, dan kotak/label AR tertempel di titik cerminnya terhadap tengah gambar: bercak di kiri atas diberi label di kanan bawah. Hal ini terlihat di log uji (teks tab browser di frame terbaca terbalik) dan di screenshot (penanda Blas jatuh di bercak lain yang letaknya berseberangan). `CameraImageMap` sudah menganggap gambar tegak, jadi tidak perlu diubah.
+- **Langganan `frame_result`.** `FrameStreamer.OnEnable` bisa berjalan sebelum `AgroBridge.Awake`, saat `AgroBridge.Instance` masih null, sehingga balasan Flutter tidak pernah didengar. Setiap frame lalu menunggu batas 2 detik: analisis hanya ±0,5 frame/detik padahal satu analisis ±0,4 detik. Langganan kini diulang di `Start` dan saat frame diambil sampai berhasil (`ListenForResults`).
+
 ## Hanya objek padi
 
 Kotak YOLO baru dianggap objek padi bila sel berwarna tanaman (hijau sampai kuning-coklat) ada di sekitar kotak **dan** mengisi minimal 10 % isi kotak itu sendiri ([`lib/ml/rice_gate.dart`](../lib/ml/rice_gate.dart)). Aturan kedua menolak kotak di area gelap, bingkai layar, atau meja di sebelah tanaman. Aturan ini berlaku untuk semua frame dari Unity. HUD AR hanya menggambar kotak dengan keyakinan ≥ 45 % yang isinya minimal 25 % berwarna tanaman.
+
+**CNN hanya melihat area tanaman.** Untuk frame RGB dari Unity, MobileNetV3 tidak lagi diberi seluruh frame. Yang diberikan adalah potongan di sekitar sel berwarna tanaman (`plantCropRect` di `rice_gate.dart`, `cropRgb` di `frame_preprocess.dart`, dipanggil dari `scan_worker.dart`):
+
+- 2 % sel terluar di tiap sisi dibuang.
+- Setiap sisi minimal 0,30 frame, dan rasionya dijaga 3:4 sampai 4:3.
+- Bila tanaman kurang dari 4 % frame, atau potongannya ≥ 80 % frame, frame utuh yang dipakai.
+
+Latar yang bukan tanaman (bingkai layar, keyboard, meja) sebelumnya menyeret CNN ke Hawar: 16 dari 40 frame uji HP salah dengan yakin. Dengan potongan, 31 dari 40 benar dan tidak ada yang salah dengan yakin. Sampel golden dan uji checksum tetap memakai frame utuh, dan YOLO tetap melihat frame utuh. Batas potongan ditulis di log uji (`potong x1,y1,x2,y2`).
 
 ## Agar HP tidak panas, macet, atau tertutup paksa
 
@@ -152,6 +165,34 @@ flutter build apk --debug --target-platform android-arm64
 ```
 
 Tanpa `--target-platform`, armeabi-v7a dan arm64-v8a sama-sama dikompilasi.
+
+Bila Gradle gagal dengan *Unable to establish loopback connection* (Java gagal membuat soket di folder TEMP Windows), pindahkan TEMP ke folder biasa untuk sesi PowerShell itu:
+
+```powershell
+New-Item -ItemType Directory -Force D:\tmp_gradle; $env:TEMP = "D:\tmp_gradle"; $env:TMP = "D:\tmp_gradle"
+```
+
+**Build uji dengan log scan (`AGRO_SCAN_LOG`)**
+
+```powershell
+flutter build apk --release --target-platform android-arm64 --dart-define=AGRO_SCAN_LOG=true
+```
+
+Pada build ini, setiap frame yang dianalisis Scan AR dicatat ke `Android/data/com.kelompok404.agrolens/files/agroscan/<waktu>/log.txt` (juga ke logcat dengan awalan `AgroScan`), bersama frame JPEG-nya (`f<seq>.jpg`). Isi tiap baris:
+
+- waktu `pre+yolo+cnn` ms
+- kotak YOLO dan hasil CNN dua teratas
+- porsi tanaman, batas potongan CNN
+- kasus PHM dan kemajuan validasi
+- bagian gambar yang tampak di layar
+
+Hasil tervalidasi ditulis sebagai baris `AgroScan VALID` dan **tidak disimpan ke Riwayat**. Ambil log dan frame-nya dengan:
+
+```powershell
+adb pull /storage/emulated/0/Android/data/com.kelompok404.agrolens/files/agroscan .
+```
+
+Build biasa (tanpa `--dart-define`) tidak menulis log apa pun.
 
 **Penyesuaian yang dilakukan skrip ekspor** ([`AgroExport.cs`](../unity/Agrolens_AR_PTC/Assets/AgroLens/Editor/AgroExport.cs))
 - Pengaturan Player disamakan dengan aplikasi: minSdk 26, IL2CPP, ARMv7 + ARM64, OpenGL ES 3, dan ARCore *Optional* (manifest `com.google.ar.core = optional`, sama dengan aplikasi).

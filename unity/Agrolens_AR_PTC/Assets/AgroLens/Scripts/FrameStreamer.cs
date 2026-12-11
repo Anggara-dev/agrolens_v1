@@ -132,13 +132,32 @@ namespace AgroLens.AR
             if (cameraManager != null && _cam == null) _cam = cameraManager.GetComponent<Camera>();
             if (_cam == null) _cam = Camera.main;
             if (cameraManager != null) cameraManager.frameReceived += OnFrame;
-            if (AgroBridge.Instance != null) AgroBridge.Instance.FrameResultReceived += OnResult;
+            ListenForResults();
         }
+
+        void Start() => ListenForResults();
 
         void OnDisable()
         {
             if (cameraManager != null) cameraManager.frameReceived -= OnFrame;
-            if (AgroBridge.Instance != null) AgroBridge.Instance.FrameResultReceived -= OnResult;
+            if (_resultBridge != null) _resultBridge.FrameResultReceived -= OnResult;
+            _resultBridge = null;
+        }
+
+        // AgroBridge yang balasan frame_result-nya didengarkan. OnEnable objek ini bisa berjalan sebelum
+        // AgroBridge.Awake (urutan antar-objek scene tidak dijamin), saat AgroBridge.Instance masih null. Uji di HP
+        // 10 Des 2026: langganan tidak pernah terjadi, sehingga setiap frame menunggu batas 2 detik dan analisis
+        // hanya ±0,5 frame/detik walau satu analisis ±0,4 detik. Karena itu langganan diulang di Start dan saat
+        // frame diambil sampai berhasil.
+        AgroBridge _resultBridge;
+
+        void ListenForResults()
+        {
+            var b = AgroBridge.Instance;
+            if (b == null || b == _resultBridge) return;
+            if (_resultBridge != null) _resultBridge.FrameResultReceived -= OnResult;
+            _resultBridge = b;
+            b.FrameResultReceived += OnResult;
         }
 
         void OnResult(FrameResultMsg r)
@@ -159,6 +178,7 @@ namespace AgroLens.AR
             TrackMotion();
             var bridge = AgroBridge.Instance;
             if (!Streaming || bridge == null || !bridge.Embedded) return;
+            ListenForResults();
             if (_encoding || HasOutput) return; // frame sebelumnya masih disiapkan / belum terkirim
             var now = Time.unscaledTime;
             if (now - _lastSent < (Eco ? ecoInterval : interval)) return;
@@ -176,7 +196,11 @@ namespace AgroLens.AR
                     inputRect = new RectInt(0, 0, image.width, image.height),
                     outputDimensions = new Vector2Int(w, h),
                     outputFormat = TextureFormat.RGBA32,
-                    transformation = XRCpuImage.Transformation.MirrorY, // baris bawah dulu, sesuai tekstur Unity
+                    // MirrorX = urutan baris dibalik (baris bawah dulu, sesuai tekstur Unity yang diharapkan Rotate dan
+                    // EncodeArrayToJPG). Dulu dipakai MirrorY, padahal MirrorY membalik kiri-kanan tiap baris. Cermin
+                    // kiri-kanan + baris yang dianggap terbalik = putar 180°, sehingga di HP uji (10 Des 2026) gambar
+                    // ke model terbalik dan kotak/label AR tertempel di titik cerminnya terhadap tengah gambar.
+                    transformation = XRCpuImage.Transformation.MirrorX,
                 };
                 var size = image.GetConvertedDataSize(conv);
                 if (_raw == null || _raw.Length != size) _raw = new byte[size];

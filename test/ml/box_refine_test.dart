@@ -114,6 +114,54 @@ void main() {
     expect(riceDetections([gelap, daun, tepi], grid), [daun, tepi]);
   });
 
+  group('plantCropRect (potongan CNN ke area tanaman)', () {
+    Uint8List grid(bool Function(int i, int j) on) {
+      final g = Uint8List(kPlantGrid * kPlantGrid);
+      for (var j = 0; j < kPlantGrid; j++) {
+        for (var i = 0; i < kPlantGrid; i++) {
+          if (on(i, j)) g[j * kPlantGrid + i] = 1;
+        }
+      }
+      return g;
+    }
+
+    bool blob(int i, int j) => i >= 20 && i < 32 && j >= 20 && j < 32; // 144 sel (5,3 %) di tengah
+
+    test('tanpa grid, grid penuh, atau tanaman terlalu sedikit -> frame utuh (null)', () {
+      expect(plantCropRect(null, 480, 640), isNull);
+      expect(plantCropRect(Uint8List(10), 480, 640), isNull);
+      expect(plantCropRect(grid((i, j) => true), 480, 640), isNull); // luas >= 0,80
+      expect(plantCropRect(grid((i, j) => i < 10 && j < 10), 480, 640), isNull); // 100 sel < 4 %
+    });
+
+    test('gumpalan kecil di tengah -> diperbesar ke sisi minimal 0,30 di sekitar pusatnya', () {
+      final r = plantCropRect(grid(blob), 480, 640)!;
+      expect(r.x1, closeTo(0.35, 1e-9));
+      expect(r.x2, closeTo(0.65, 1e-9));
+      expect(r.y1, closeTo(0.35, 1e-9));
+      expect(r.y2, closeTo(0.65, 1e-9));
+    });
+
+    test('satu sel nyasar di pojok dibuang oleh trim 2 %', () {
+      final r = plantCropRect(grid((i, j) => blob(i, j) || (i == 51 && j == 51)), 480, 640)!;
+      expect(r.x2, closeTo(0.65, 1e-9));
+      expect(r.y2, closeTo(0.65, 1e-9));
+    });
+
+    test('pita mendatar -> tinggi ditambah sampai rasio piksel 4:3, tetap di tengah', () {
+      final r = plantCropRect(grid((i, j) => j >= 24 && j < 28), 480, 640)!;
+      expect((r.x2 - r.x1) * 480 / ((r.y2 - r.y1) * 640), closeTo(4 / 3, 1e-9));
+      expect((r.y1 + r.y2) / 2, closeTo(0.5, 1e-9));
+    });
+
+    test('gumpalan di pojok -> digeser masuk, tidak keluar dari 0..1', () {
+      final r = plantCropRect(grid((i, j) => i < 12 && j < 12), 480, 640)!;
+      expect((r.x1, r.y1), (0.0, 0.0));
+      expect(r.x2, closeTo(0.30, 1e-9));
+      expect(r.y2, closeTo(0.30, 1e-9));
+    });
+  });
+
   test('pemetaan kotak ke pratinjau saat rasio frame berbeda (4:3 frame, 3:2 pratinjau)', () {
     // frame potret 480x640 (0,75), pratinjau 480x720 (0,667): pratinjau = tengah lebar frame.
     const view = Size(300, 450);

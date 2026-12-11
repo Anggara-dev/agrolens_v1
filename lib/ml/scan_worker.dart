@@ -107,6 +107,7 @@ class ScanWorker {
           yoloChecksum: (m['yoloSum'] as Map?)?.cast<String, Object>(),
           cnnChecksum: (m['cnnSum'] as Map?)?.cast<String, Object>(),
           plantGrid: m['grid'] as Uint8List?,
+          cnnCrop: (m['cnnCrop'] as List?)?.cast<double>(),
         ));
       }
     }
@@ -117,7 +118,8 @@ class ScanWorker {
     final id = _nextId++;
     final c = Completer<InferenceOutput>();
     _pending[id] = c;
-    _toWorker.send({...frame.message, 'cmd': 'frame', 'id': id, 'checksum': debugChecksum, 'runCnn': runCnn});
+    // Uji golden (checksum) membandingkan tensor dengan Colab, jadi CNN memakai seluruh frame seperti referensi.
+    _toWorker.send({...frame.message, 'cmd': 'frame', 'id': id, 'checksum': debugChecksum, 'runCnn': runCnn, 'cnnCrop': !debugChecksum});
     return c.future;
   }
 
@@ -255,6 +257,8 @@ void _handleFrame(_WorkerState st, Map m, SendPort toMain) {
     final runCnn = m['runCnn'] != false;
     final Float64List yHwc;
     Float64List? cHwc;
+    List<double>? cnnCrop; // bagian frame (0..1) yang diklasifikasi CNN; null = seluruh frame
+    Uint8List? grid;
     if (m['kind'] == 'yuv') {
       final f = YuvFrame(
         width: m['w'] as int,
@@ -271,12 +275,18 @@ void _handleFrame(_WorkerState st, Map m, SendPort toMain) {
     } else {
       final img = RgbImage(m['w'] as int, m['h'] as int, m['rgb'] as Uint8List);
       yHwc = areaResizeRgb(img, st.yoloSize, st.yoloSize, rotation: rot);
-      if (runCnn) cHwc = areaResizeRgb(img, st.cnnSize, st.cnnSize, rotation: rot);
+      if (runCnn) {
+        // CNN hanya pada area tanaman bila frame juga memuat banyak latar lain (rice_gate.dart plantCropRect).
+        // Frame tegak (rot 0, mis. dari Unity): koordinat grid = koordinat frame.
+        final r = rot == 0 && m['cnnCrop'] != false ? plantCropRect(grid = plantGrid(yHwc, st.yoloSize), img.width, img.height) : null;
+        if (r != null) cnnCrop = [r.x1, r.y1, r.x2, r.y2];
+        cHwc = areaResizeRgb(r == null ? img : cropRgb(img, r.x1, r.y1, r.x2, r.y2), st.cnnSize, st.cnnSize, rotation: rot);
+      }
     }
     final yIn = st.yoloNhwc ? toYoloNhwc(yHwc) : toYoloNchw(yHwc, st.yoloSize);
     final cIn = cHwc == null ? null : toCnnNhwc(cHwc);
     // Grid warna tanaman dari gambar yang sama dengan input YOLO: dipakai gerbang "hanya objek padi".
-    final grid = plantGrid(yHwc, st.yoloSize);
+    grid ??= plantGrid(yHwc, st.yoloSize);
     final preMs = sw.elapsedMicroseconds / 1000.0;
 
     sw.reset();
@@ -298,6 +308,7 @@ void _handleFrame(_WorkerState st, Map m, SendPort toMain) {
       'yoloMs': yoloMs,
       'cnnMs': cnnMs,
       'grid': grid,
+      'cnnCrop': cnnCrop,
       'yoloSum': withSum ? tensorChecksum(yIn) : null,
       'cnnSum': (withSum && cIn != null) ? tensorChecksum(cIn) : null,
     });
