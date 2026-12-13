@@ -542,6 +542,47 @@
    }
   },
   {
+   "text": "apa aja penyakit yg bisa dideteksi",
+   "tokens": [
+    "apa",
+    "saja",
+    "penyakit",
+    "yang",
+    "bisa",
+    "dideteksi"
+   ],
+   "stems": [
+    "apa",
+    "saja",
+    "penyakit",
+    "yang",
+    "bisa",
+    "deteksi"
+   ],
+   "content_idx": [
+    0,
+    2,
+    4,
+    5
+   ],
+   "features": [
+    "apa",
+    "penyakit",
+    "bisa",
+    "deteksi",
+    "apa_penyakit",
+    "penyakit_bisa",
+    "bisa_deteksi"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
    "text": "apa itu penyakit kresek",
    "tokens": [
     "apa",
@@ -572,6 +613,45 @@
     "penyakit": [
      "Blight"
     ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "apa penyakit yg nyerang padiku",
+   "tokens": [
+    "apa",
+    "penyakit",
+    "yang",
+    "nyerang",
+    "padiku"
+   ],
+   "stems": [
+    "apa",
+    "penyakit",
+    "yang",
+    "serang",
+    "padi"
+   ],
+   "content_idx": [
+    0,
+    1,
+    3,
+    4
+   ],
+   "features": [
+    "apa",
+    "penyakit",
+    "serang",
+    "padi",
+    "apa_penyakit",
+    "penyakit_serang",
+    "serang_padi"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
     "parameter": [],
     "aspek": [],
     "jumlah": null
@@ -1866,6 +1946,42 @@
    }
   },
   {
+   "text": "ini jenis padi apa ya",
+   "tokens": [
+    "ini",
+    "jenis",
+    "padi",
+    "apa",
+    "ya"
+   ],
+   "stems": [
+    "ini",
+    "jenis",
+    "padi",
+    "apa",
+    "ya"
+   ],
+   "content_idx": [
+    1,
+    2,
+    3
+   ],
+   "features": [
+    "jenis",
+    "padi",
+    "apa",
+    "jenis_padi",
+    "padi_apa"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
    "text": "jam berapa sekarang",
    "tokens": [
     "jam",
@@ -2716,6 +2832,45 @@
    }
   },
   {
+   "text": "padiku kena penyakit apa ya",
+   "tokens": [
+    "padiku",
+    "kena",
+    "penyakit",
+    "apa",
+    "ya"
+   ],
+   "stems": [
+    "padi",
+    "kena",
+    "penyakit",
+    "apa",
+    "ya"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "features": [
+    "padi",
+    "kena",
+    "penyakit",
+    "apa",
+    "padi_kena",
+    "kena_penyakit",
+    "penyakit_apa"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
    "text": "padiku sehat gak",
    "tokens": [
     "padiku",
@@ -2738,6 +2893,38 @@
     "tidak",
     "padi_sehat",
     "sehat_tidak"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "padiku varietas apa",
+   "tokens": [
+    "padiku",
+    "varietas",
+    "apa"
+   ],
+   "stems": [
+    "padi",
+    "varietas",
+    "apa"
+   ],
+   "content_idx": [
+    0,
+    1,
+    2
+   ],
+   "features": [
+    "padi",
+    "varietas",
+    "apa",
+    "padi_varietas",
+    "varietas_apa"
    ],
    "coverage": 1.0,
    "entities": {
@@ -2836,6 +3023,45 @@
     "penyakit": [
      "Blight"
     ],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   }
+  },
+  {
+   "text": "penyakit padi ada brp jenis",
+   "tokens": [
+    "penyakit",
+    "padi",
+    "ada",
+    "berapa",
+    "jenis"
+   ],
+   "stems": [
+    "penyakit",
+    "padi",
+    "ada",
+    "berapa",
+    "jenis"
+   ],
+   "content_idx": [
+    0,
+    1,
+    3,
+    4
+   ],
+   "features": [
+    "penyakit",
+    "padi",
+    "berapa",
+    "jenis",
+    "penyakit_padi",
+    "padi_berapa",
+    "berapa_jenis"
+   ],
+   "coverage": 1.0,
+   "entities": {
+    "penyakit": [],
     "parameter": [],
     "aspek": [],
     "jumlah": null
@@ -4156,6 +4382,30 @@
  ],
  "heldout": [
   {
+   "text": "padiku kena penyakit apa ya",
+   "intent": "diagnosis"
+  },
+  {
+   "text": "apa penyakit yg nyerang padiku",
+   "intent": "diagnosis"
+  },
+  {
+   "text": "penyakit padi ada brp jenis",
+   "intent": "daftar_penyakit"
+  },
+  {
+   "text": "apa aja penyakit yg bisa dideteksi",
+   "intent": "daftar_penyakit"
+  },
+  {
+   "text": "padiku varietas apa",
+   "intent": "varietas"
+  },
+  {
+   "text": "ini jenis padi apa ya",
+   "intent": "varietas"
+  },
+  {
    "text": "hai min selamat siang",
    "intent": "sapaan"
   },
@@ -4221,7 +4471,7 @@
   },
   {
    "text": "tanamanku kena penyakit apa",
-   "intent": "kondisi_tanaman"
+   "intent": "diagnosis"
   },
   {
    "text": "skor kesehatannya berapa",
@@ -4568,12 +4818,12 @@
   {
    "intent": "info_penyakit",
    "source": "model",
-   "conf": 0.9944984693282116,
+   "conf": 0.9895041324176138,
    "coverage": 1.0,
    "ranking": [
     "info_penyakit",
     "penanganan",
-    "pencegahan"
+    "diagnosis"
    ],
    "entities": {
     "penyakit": [
@@ -4593,12 +4843,12 @@
   {
    "intent": "lingkungan",
    "source": "model",
-   "conf": 0.9987574819231404,
+   "conf": 0.9987085477267444,
    "coverage": 1.0,
    "ranking": [
     "lingkungan",
     "risiko",
-    "pemupukan"
+    "pengairan"
    ],
    "entities": {
     "penyakit": [],
@@ -4618,12 +4868,12 @@
   {
    "intent": "kondisi_tanaman",
    "source": "model",
-   "conf": 0.9999999825690457,
+   "conf": 0.9999998117636023,
    "coverage": 1.0,
    "ranking": [
     "kondisi_tanaman",
-    "info_penyakit",
-    "panen"
+    "diagnosis",
+    "info_penyakit"
    ],
    "entities": {
     "penyakit": [],
@@ -4639,7 +4889,7 @@
   {
    "intent": "risiko",
    "source": "model",
-   "conf": 0.9990496001820582,
+   "conf": 0.9990394737858075,
    "coverage": 1.0,
    "ranking": [
     "risiko",
@@ -4660,12 +4910,12 @@
   {
    "intent": "keyakinan",
    "source": "model",
-   "conf": 0.9825547316274496,
+   "conf": 0.9770984079681396,
    "coverage": 1.0,
    "ranking": [
     "keyakinan",
     "bantuan",
-    "penanganan"
+    "varietas"
    ],
    "entities": {
     "penyakit": [],
@@ -4681,7 +4931,7 @@
   {
    "intent": "pengairan",
    "source": "model",
-   "conf": 0.994913559747864,
+   "conf": 0.9955451805029432,
    "coverage": 1.0,
    "ranking": [
     "pengairan",
@@ -4702,7 +4952,7 @@
   {
    "intent": "bantuan",
    "source": "model",
-   "conf": 0.8439496109252137,
+   "conf": 0.8303239546878305,
    "coverage": 1.0,
    "ranking": [
     "bantuan",
@@ -4723,12 +4973,12 @@
   {
    "intent": null,
    "source": "tidak_dipahami",
-   "conf": 0.09813084112149531,
+   "conf": 0.08949416342412451,
    "coverage": 0.0,
    "ranking": [
     "penanganan",
-    "kondisi_tanaman",
-    "info_penyakit"
+    "info_penyakit",
+    "lingkungan"
    ],
    "entities": {
     "penyakit": [],
@@ -4744,12 +4994,12 @@
   {
    "intent": "keyakinan",
    "source": "model",
-   "conf": 0.9755868462421223,
+   "conf": 0.9704987058357072,
    "coverage": 1.0,
    "ranking": [
     "keyakinan",
     "kondisi_tanaman",
-    "riwayat"
+    "diagnosis"
    ],
    "entities": {
     "penyakit": [],
@@ -4763,14 +5013,35 @@
    "text": "akurat ga sih deteksinya"
   },
   {
+   "intent": "daftar_penyakit",
+   "source": "model",
+   "conf": 0.9999857596291098,
+   "coverage": 1.0,
+   "ranking": [
+    "daftar_penyakit",
+    "diagnosis",
+    "keyakinan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "apa aja penyakit yg bisa dideteksi"
+  },
+  {
    "intent": "info_penyakit",
    "source": "model",
-   "conf": 0.9897771286798641,
+   "conf": 0.5595133875514753,
    "coverage": 1.0,
    "ranking": [
     "info_penyakit",
-    "penanganan",
-    "risiko"
+    "diagnosis",
+    "daftar_penyakit"
    ],
    "entities": {
     "penyakit": [
@@ -4788,14 +5059,35 @@
    "text": "apa itu penyakit kresek"
   },
   {
+   "intent": "diagnosis",
+   "source": "model",
+   "conf": 0.9998625907958325,
+   "coverage": 1.0,
+   "ranking": [
+    "diagnosis",
+    "daftar_penyakit",
+    "pencegahan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "apa penyakit yg nyerang padiku"
+  },
+  {
    "intent": "bantuan",
    "source": "model",
-   "conf": 0.8893128152624498,
+   "conf": 0.8300536421364996,
    "coverage": 1.0,
    "ranking": [
     "bantuan",
     "info_penyakit",
-    "penanganan"
+    "diagnosis"
    ],
    "entities": {
     "penyakit": [],
@@ -4811,7 +5103,7 @@
   {
    "intent": "lingkungan",
    "source": "model",
-   "conf": 0.9998232047846289,
+   "conf": 0.9998285820076488,
    "coverage": 1.0,
    "ranking": [
     "lingkungan",
@@ -4836,7 +5128,7 @@
   {
    "intent": "sapaan",
    "source": "model",
-   "conf": 0.5341499410848405,
+   "conf": 0.48271138039897654,
    "coverage": 1.0,
    "ranking": [
     "sapaan",
@@ -4857,12 +5149,12 @@
   {
    "intent": "risiko",
    "source": "model",
-   "conf": 0.795612923618855,
+   "conf": 0.7871359508676351,
    "coverage": 1.0,
    "ranking": [
     "risiko",
     "pencegahan",
-    "kondisi_tanaman"
+    "diagnosis"
    ],
    "entities": {
     "penyakit": [],
@@ -4878,12 +5170,12 @@
   {
    "intent": null,
    "source": "tidak_dipahami",
-   "conf": 0.7737589585910087,
+   "conf": 0.72876806705569,
    "coverage": 0.3333333333333333,
    "ranking": [
     "panen",
     "lingkungan",
-    "riwayat"
+    "kondisi_tanaman"
    ],
    "entities": {
     "penyakit": [],
@@ -4899,7 +5191,7 @@
   {
    "intent": "panen",
    "source": "model",
-   "conf": 0.9999999286614445,
+   "conf": 0.9999999281004238,
    "coverage": 1.0,
    "ranking": [
     "panen",
@@ -4920,7 +5212,7 @@
   {
    "intent": "riwayat",
    "source": "model",
-   "conf": 0.9999661884437613,
+   "conf": 0.9999645870726731,
    "coverage": 1.0,
    "ranking": [
     "riwayat",
@@ -4945,12 +5237,12 @@
   {
    "intent": "info_penyakit",
    "source": "model",
-   "conf": 0.8500896865993985,
+   "conf": 0.7759945030506648,
    "coverage": 1.0,
    "ranking": [
     "info_penyakit",
     "penanganan",
-    "pencegahan"
+    "diagnosis"
    ],
    "entities": {
     "penyakit": [
@@ -4970,7 +5262,7 @@
   {
    "intent": null,
    "source": "tidak_dipahami",
-   "conf": 0.18867646342105684,
+   "conf": 0.18180605679208262,
    "coverage": 0.0,
    "ranking": [
     "pencegahan",
@@ -4991,7 +5283,7 @@
   {
    "intent": "risiko",
    "source": "model",
-   "conf": 0.9998785807685585,
+   "conf": 0.9998743534883624,
    "coverage": 1.0,
    "ranking": [
     "risiko",
@@ -5014,7 +5306,7 @@
   {
    "intent": "keyakinan",
    "source": "model",
-   "conf": 0.9999371496047595,
+   "conf": 0.9999193764463876,
    "coverage": 1.0,
    "ranking": [
     "keyakinan",
@@ -5035,12 +5327,12 @@
   {
    "intent": "info_penyakit",
    "source": "model",
-   "conf": 0.9999979643526163,
+   "conf": 0.9999962508644396,
    "coverage": 1.0,
    "ranking": [
     "info_penyakit",
     "penanganan",
-    "pencegahan"
+    "diagnosis"
    ],
    "entities": {
     "penyakit": [
@@ -5062,12 +5354,12 @@
   {
    "intent": "lingkungan",
    "source": "model",
-   "conf": 0.9990602503184801,
+   "conf": 0.9990232284143962,
    "coverage": 1.0,
    "ranking": [
     "lingkungan",
     "risiko",
-    "pemupukan"
+    "pengairan"
    ],
    "entities": {
     "penyakit": [],
@@ -5087,7 +5379,7 @@
   {
    "intent": null,
    "source": "tidak_dipahami",
-   "conf": 0.41574122633923694,
+   "conf": 0.40949308933335,
    "coverage": 0.0,
    "ranking": [
     "penanganan",
@@ -5108,7 +5400,7 @@
   {
    "intent": null,
    "source": "tidak_dipahami",
-   "conf": 0.41574122633923694,
+   "conf": 0.40949308933335,
    "coverage": 0.0,
    "ranking": [
     "penanganan",
@@ -5129,12 +5421,12 @@
   {
    "intent": "pencegahan",
    "source": "model",
-   "conf": 0.9999899092442182,
+   "conf": 0.9999016797375186,
    "coverage": 1.0,
    "ranking": [
     "pencegahan",
-    "penanganan",
-    "kondisi_tanaman"
+    "daftar_penyakit",
+    "diagnosis"
    ],
    "entities": {
     "penyakit": [],
@@ -5150,7 +5442,7 @@
   {
    "intent": "penanganan",
    "source": "model",
-   "conf": 0.9998934388936895,
+   "conf": 0.9998693295952815,
    "coverage": 1.0,
    "ranking": [
     "penanganan",
@@ -5175,7 +5467,7 @@
   {
    "intent": "penanganan",
    "source": "model",
-   "conf": 0.9999868117738652,
+   "conf": 0.9999838588881506,
    "coverage": 1.0,
    "ranking": [
     "penanganan",
@@ -5200,7 +5492,7 @@
   {
    "intent": "pencegahan",
    "source": "model",
-   "conf": 0.9999865243420965,
+   "conf": 0.9999872808427364,
    "coverage": 1.0,
    "ranking": [
     "pencegahan",
@@ -5225,7 +5517,7 @@
   {
    "intent": "bantuan",
    "source": "model",
-   "conf": 0.999899664099455,
+   "conf": 0.9998781320945072,
    "coverage": 1.0,
    "ranking": [
     "bantuan",
@@ -5246,12 +5538,12 @@
   {
    "intent": "info_penyakit",
    "source": "model",
-   "conf": 0.9999869057051303,
+   "conf": 0.9999829471685302,
    "coverage": 1.0,
    "ranking": [
     "info_penyakit",
     "penanganan",
-    "risiko"
+    "diagnosis"
    ],
    "entities": {
     "penyakit": [
@@ -5273,12 +5565,12 @@
   {
    "intent": "risiko",
    "source": "model",
-   "conf": 0.9999998596836864,
+   "conf": 0.9999998777051445,
    "coverage": 1.0,
    "ranking": [
     "risiko",
     "lingkungan",
-    "kondisi_tanaman"
+    "pencegahan"
    ],
    "entities": {
     "penyakit": [],
@@ -5294,12 +5586,12 @@
   {
    "intent": "lingkungan",
    "source": "model",
-   "conf": 0.9998681375378323,
+   "conf": 0.9998742509880102,
    "coverage": 1.0,
    "ranking": [
     "lingkungan",
     "bantuan",
-    "penanganan"
+    "pencegahan"
    ],
    "entities": {
     "penyakit": [],
@@ -5315,12 +5607,12 @@
   {
    "intent": null,
    "source": "tidak_dipahami",
-   "conf": 0.2393621231659017,
+   "conf": 0.16291465225660168,
    "coverage": 0.5,
    "ranking": [
     "info_penyakit",
-    "bantuan",
-    "penanganan"
+    "diagnosis",
+    "bantuan"
    ],
    "entities": {
     "penyakit": [],
@@ -5336,7 +5628,7 @@
   {
    "intent": "info_penyakit",
    "source": "model",
-   "conf": 0.995409381491615,
+   "conf": 0.9953489171514273,
    "coverage": 1.0,
    "ranking": [
     "info_penyakit",
@@ -5363,7 +5655,7 @@
   {
    "intent": "pengairan",
    "source": "model",
-   "conf": 0.9935060291954904,
+   "conf": 0.9919958201544873,
    "coverage": 1.0,
    "ranking": [
     "pengairan",
@@ -5384,12 +5676,12 @@
   {
    "intent": "pencegahan",
    "source": "model",
-   "conf": 0.999991837671058,
+   "conf": 0.9999427870414892,
    "coverage": 1.0,
    "ranking": [
     "pencegahan",
     "penanganan",
-    "info_penyakit"
+    "pemupukan"
    ],
    "entities": {
     "penyakit": [
@@ -5409,7 +5701,7 @@
   {
    "intent": "penanganan",
    "source": "model",
-   "conf": 0.9989406132846199,
+   "conf": 0.9986012176035369,
    "coverage": 1.0,
    "ranking": [
     "penanganan",
@@ -5430,7 +5722,7 @@
   {
    "intent": "penanganan",
    "source": "model",
-   "conf": 0.9989406132846199,
+   "conf": 0.9986012176035369,
    "coverage": 1.0,
    "ranking": [
     "penanganan",
@@ -5451,7 +5743,7 @@
   {
    "intent": "kondisi_tanaman",
    "source": "model",
-   "conf": 0.995985172188089,
+   "conf": 0.9956374586972695,
    "coverage": 1.0,
    "ranking": [
     "kondisi_tanaman",
@@ -5472,7 +5764,7 @@
   {
    "intent": "sapaan",
    "source": "model",
-   "conf": 0.9999996142258474,
+   "conf": 0.9999995523213702,
    "coverage": 1.0,
    "ranking": [
     "sapaan",
@@ -5493,7 +5785,7 @@
   {
    "intent": "sapaan",
    "source": "model",
-   "conf": 0.8941041922528689,
+   "conf": 0.8729582350444703,
    "coverage": 1.0,
    "ranking": [
     "sapaan",
@@ -5514,7 +5806,7 @@
   {
    "intent": "sapaan",
    "source": "model",
-   "conf": 0.8941041922528689,
+   "conf": 0.8729582350444703,
    "coverage": 1.0,
    "ranking": [
     "sapaan",
@@ -5535,7 +5827,7 @@
   {
    "intent": null,
    "source": "tidak_dipahami",
-   "conf": 0.6448706203622084,
+   "conf": 0.6033999276502174,
    "coverage": 0.3333333333333333,
    "ranking": [
     "lingkungan",
@@ -5556,7 +5848,7 @@
   {
    "intent": "pengairan",
    "source": "model",
-   "conf": 0.9999449669320641,
+   "conf": 0.9999478294380799,
    "coverage": 1.0,
    "ranking": [
     "pengairan",
@@ -5577,12 +5869,12 @@
   {
    "intent": "kondisi_tanaman",
    "source": "model",
-   "conf": 0.9933189544322809,
+   "conf": 0.9907900338188872,
    "coverage": 1.0,
    "ranking": [
     "kondisi_tanaman",
     "keyakinan",
-    "riwayat"
+    "diagnosis"
    ],
    "entities": {
     "penyakit": [],
@@ -5598,12 +5890,12 @@
   {
    "intent": null,
    "source": "tidak_dipahami",
-   "conf": 0.2565158480435399,
+   "conf": 0.17258478030615051,
    "coverage": 0.0,
    "ranking": [
     "info_penyakit",
-    "penanganan",
-    "bantuan"
+    "diagnosis",
+    "penanganan"
    ],
    "entities": {
     "penyakit": [],
@@ -5617,14 +5909,35 @@
    "text": "ibukota jepang apa"
   },
   {
+   "intent": "varietas",
+   "source": "model",
+   "conf": 0.9990790268009729,
+   "coverage": 1.0,
+   "ranking": [
+    "varietas",
+    "daftar_penyakit",
+    "pemupukan"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "ini jenis padi apa ya"
+  },
+  {
    "intent": null,
    "source": "tidak_dipahami",
-   "conf": 0.7085105574281773,
+   "conf": 0.6634024454770924,
    "coverage": 0.0,
    "ranking": [
     "lingkungan",
     "risiko",
-    "panen"
+    "kondisi_tanaman"
    ],
    "entities": {
     "penyakit": [],
@@ -5640,12 +5953,12 @@
   {
    "intent": "kondisi_tanaman",
    "source": "model",
-   "conf": 0.9987248456161283,
+   "conf": 0.9981871280228347,
    "coverage": 1.0,
    "ranking": [
     "kondisi_tanaman",
     "keyakinan",
-    "riwayat"
+    "diagnosis"
    ],
    "entities": {
     "penyakit": [],
@@ -5661,12 +5974,12 @@
   {
    "intent": "info_penyakit",
    "source": "model",
-   "conf": 0.9999966688684314,
+   "conf": 0.9999901863607178,
    "coverage": 1.0,
    "ranking": [
     "info_penyakit",
-    "terima_kasih",
-    "penanganan"
+    "diagnosis",
+    "terima_kasih"
    ],
    "entities": {
     "penyakit": [
@@ -5688,12 +6001,12 @@
   {
    "intent": "bantuan",
    "source": "model",
-   "conf": 0.9999471622714637,
+   "conf": 0.9998607642122116,
    "coverage": 1.0,
    "ranking": [
     "bantuan",
-    "keyakinan",
-    "info_penyakit"
+    "varietas",
+    "daftar_penyakit"
    ],
    "entities": {
     "penyakit": [],
@@ -5709,12 +6022,12 @@
   {
    "intent": "panen",
    "source": "model",
-   "conf": 0.9997625116107978,
+   "conf": 0.9996119219795783,
    "coverage": 1.0,
    "ranking": [
     "panen",
     "pengairan",
-    "bantuan"
+    "daftar_penyakit"
    ],
    "entities": {
     "penyakit": [],
@@ -5730,7 +6043,7 @@
   {
    "intent": "pemupukan",
    "source": "model",
-   "conf": 0.9997181880057333,
+   "conf": 0.9996709621582143,
    "coverage": 1.0,
    "ranking": [
     "pemupukan",
@@ -5751,7 +6064,7 @@
   {
    "intent": "pengairan",
    "source": "model",
-   "conf": 0.9999988077985935,
+   "conf": 0.999998805570375,
    "coverage": 1.0,
    "ranking": [
     "pengairan",
@@ -5772,7 +6085,7 @@
   {
    "intent": "lingkungan",
    "source": "model",
-   "conf": 0.9405651104278627,
+   "conf": 0.9424018591518096,
    "coverage": 1.0,
    "ranking": [
     "lingkungan",
@@ -5797,12 +6110,12 @@
   {
    "intent": "lingkungan",
    "source": "model",
-   "conf": 0.9881241802427041,
+   "conf": 0.968014290213352,
    "coverage": 1.0,
    "ranking": [
     "lingkungan",
-    "panen",
-    "kondisi_tanaman"
+    "kondisi_tanaman",
+    "panen"
    ],
    "entities": {
     "penyakit": [],
@@ -5822,12 +6135,12 @@
   {
    "intent": "kondisi_tanaman",
    "source": "model",
-   "conf": 0.9999999825690457,
+   "conf": 0.9999998117636023,
    "coverage": 1.0,
    "ranking": [
     "kondisi_tanaman",
-    "info_penyakit",
-    "panen"
+    "diagnosis",
+    "info_penyakit"
    ],
    "entities": {
     "penyakit": [],
@@ -5843,7 +6156,7 @@
   {
    "intent": "keyakinan",
    "source": "model",
-   "conf": 0.9999522781755296,
+   "conf": 0.9999467633574768,
    "coverage": 1.0,
    "ranking": [
     "keyakinan",
@@ -5864,7 +6177,7 @@
   {
    "intent": "keyakinan",
    "source": "model",
-   "conf": 0.9999470648888745,
+   "conf": 0.999938786206506,
    "coverage": 1.0,
    "ranking": [
     "keyakinan",
@@ -5885,7 +6198,7 @@
   {
    "intent": "lingkungan",
    "source": "model",
-   "conf": 0.9943983536854605,
+   "conf": 0.9944128813918847,
    "coverage": 1.0,
    "ranking": [
     "lingkungan",
@@ -5906,7 +6219,7 @@
   {
    "intent": "riwayat",
    "source": "model",
-   "conf": 0.9614141920715151,
+   "conf": 0.9539102503105964,
    "coverage": 1.0,
    "ranking": [
     "riwayat",
@@ -5927,7 +6240,7 @@
   {
    "intent": "panen",
    "source": "model",
-   "conf": 0.9937899212472803,
+   "conf": 0.9937967560530832,
    "coverage": 1.0,
    "ranking": [
     "panen",
@@ -5948,12 +6261,12 @@
   {
    "intent": null,
    "source": "tidak_dipahami",
-   "conf": 0.2565158480435399,
+   "conf": 0.17258478030615051,
    "coverage": 0.0,
    "ranking": [
     "info_penyakit",
-    "penanganan",
-    "bantuan"
+    "diagnosis",
+    "penanganan"
    ],
    "entities": {
     "penyakit": [],
@@ -5969,12 +6282,12 @@
   {
    "intent": null,
    "source": "tidak_dipahami",
-   "conf": 0.09813084112149531,
+   "conf": 0.08949416342412451,
    "coverage": 0.0,
    "ranking": [
     "penanganan",
-    "kondisi_tanaman",
-    "info_penyakit"
+    "info_penyakit",
+    "lingkungan"
    ],
    "entities": {
     "penyakit": [],
@@ -5990,7 +6303,7 @@
   {
    "intent": "terima_kasih",
    "source": "model",
-   "conf": 0.9999968051172669,
+   "conf": 0.9999962281923946,
    "coverage": 1.0,
    "ranking": [
     "terima_kasih",
@@ -6011,7 +6324,7 @@
   {
    "intent": "risiko",
    "source": "model",
-   "conf": 0.9999864791840262,
+   "conf": 0.9999860749818227,
    "coverage": 1.0,
    "ranking": [
     "risiko",
@@ -6032,12 +6345,12 @@
   {
    "intent": "penanganan",
    "source": "model",
-   "conf": 0.9983333610260423,
+   "conf": 0.9988315118020156,
    "coverage": 1.0,
    "ranking": [
     "penanganan",
     "info_penyakit",
-    "pencegahan"
+    "diagnosis"
    ],
    "entities": {
     "penyakit": [
@@ -6057,7 +6370,7 @@
   {
    "intent": "terima_kasih",
    "source": "model",
-   "conf": 0.99999999997808,
+   "conf": 0.999999999976878,
    "coverage": 1.0,
    "ranking": [
     "terima_kasih",
@@ -6078,7 +6391,7 @@
   {
    "intent": "lingkungan",
    "source": "model",
-   "conf": 0.6498066373227451,
+   "conf": 0.6534902889413509,
    "coverage": 1.0,
    "ranking": [
     "lingkungan",
@@ -6103,7 +6416,7 @@
   {
    "intent": "panen",
    "source": "model",
-   "conf": 0.982644228802509,
+   "conf": 0.9834136356437054,
    "coverage": 1.0,
    "ranking": [
     "panen",
@@ -6124,12 +6437,12 @@
   {
    "intent": "kondisi_tanaman",
    "source": "model",
-   "conf": 0.9996865852868286,
+   "conf": 0.9994494507247316,
    "coverage": 1.0,
    "ranking": [
     "kondisi_tanaman",
     "penanganan",
-    "info_penyakit"
+    "varietas"
    ],
    "entities": {
     "penyakit": [],
@@ -6143,9 +6456,30 @@
    "text": "padi saya kenapa ya kok bercak"
   },
   {
+   "intent": "diagnosis",
+   "source": "model",
+   "conf": 0.9999966777714301,
+   "coverage": 1.0,
+   "ranking": [
+    "diagnosis",
+    "daftar_penyakit",
+    "info_penyakit"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "padiku kena penyakit apa ya"
+  },
+  {
    "intent": "kondisi_tanaman",
    "source": "model",
-   "conf": 0.9984227814151415,
+   "conf": 0.9989698095756074,
    "coverage": 1.0,
    "ranking": [
     "kondisi_tanaman",
@@ -6164,9 +6498,30 @@
    "text": "padiku sehat gak"
   },
   {
+   "intent": "varietas",
+   "source": "model",
+   "conf": 0.9999877930767245,
+   "coverage": 1.0,
+   "ranking": [
+    "varietas",
+    "diagnosis",
+    "daftar_penyakit"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "padiku varietas apa"
+  },
+  {
    "intent": "sapaan",
    "source": "model",
-   "conf": 0.8103812842713367,
+   "conf": 0.7766924933968186,
    "coverage": 1.0,
    "ranking": [
     "sapaan",
@@ -6187,7 +6542,7 @@
   {
    "intent": "pengairan",
    "source": "model",
-   "conf": 0.9994959899286446,
+   "conf": 0.9994921332189491,
    "coverage": 1.0,
    "ranking": [
     "pengairan",
@@ -6208,12 +6563,12 @@
   {
    "intent": "info_penyakit",
    "source": "model",
-   "conf": 0.9953520348819814,
+   "conf": 0.9930304121722072,
    "coverage": 1.0,
    "ranking": [
     "info_penyakit",
     "penanganan",
-    "risiko"
+    "diagnosis"
    ],
    "entities": {
     "penyakit": [
@@ -6231,14 +6586,35 @@
    "text": "penyakit hawar itu apa sih"
   },
   {
+   "intent": "daftar_penyakit",
+   "source": "model",
+   "conf": 0.9999942996886584,
+   "coverage": 1.0,
+   "ranking": [
+    "daftar_penyakit",
+    "diagnosis",
+    "kondisi_tanaman"
+   ],
+   "entities": {
+    "penyakit": [],
+    "parameter": [],
+    "aspek": [],
+    "jumlah": null
+   },
+   "diseases": [],
+   "disease_source": null,
+   "params": [],
+   "text": "penyakit padi ada brp jenis"
+  },
+  {
    "intent": "info_penyakit",
    "source": "model",
-   "conf": 0.5772714413110114,
+   "conf": 0.46665327502996745,
    "coverage": 1.0,
    "ranking": [
     "info_penyakit",
     "penanganan",
-    "pencegahan"
+    "diagnosis"
    ],
    "entities": {
     "penyakit": [
@@ -6258,12 +6634,12 @@
   {
    "intent": "info_penyakit",
    "source": "model",
-   "conf": 0.9997701240792506,
+   "conf": 0.9896424801896885,
    "coverage": 1.0,
    "ranking": [
     "info_penyakit",
-    "kondisi_tanaman",
-    "risiko"
+    "diagnosis",
+    "daftar_penyakit"
    ],
    "entities": {
     "penyakit": [],
@@ -6281,7 +6657,7 @@
   {
    "intent": "penanganan",
    "source": "model",
-   "conf": 0.9942564453775216,
+   "conf": 0.9920220706150736,
    "coverage": 1.0,
    "ranking": [
     "penanganan",
@@ -6302,7 +6678,7 @@
   {
    "intent": "pengairan",
    "source": "model",
-   "conf": 0.999959403037288,
+   "conf": 0.9999603930426205,
    "coverage": 1.0,
    "ranking": [
     "pengairan",
@@ -6323,7 +6699,7 @@
   {
    "intent": "pemupukan",
    "source": "model",
-   "conf": 0.9987712379988514,
+   "conf": 0.9980031330706265,
    "coverage": 1.0,
    "ranking": [
     "pemupukan",
@@ -6344,11 +6720,11 @@
   {
    "intent": "pemupukan",
    "source": "model",
-   "conf": 0.9871566450958861,
+   "conf": 0.9478050432366074,
    "coverage": 0.8,
    "ranking": [
     "pemupukan",
-    "info_penyakit",
+    "diagnosis",
     "penanganan"
    ],
    "entities": {
@@ -6369,7 +6745,7 @@
   {
    "intent": "pemupukan",
    "source": "model",
-   "conf": 0.8679073398934347,
+   "conf": 0.8758599874453715,
    "coverage": 1.0,
    "ranking": [
     "pemupukan",
@@ -6390,12 +6766,12 @@
   {
    "intent": null,
    "source": "tidak_dipahami",
-   "conf": 0.09813084112149531,
+   "conf": 0.08949416342412451,
    "coverage": 0.0,
    "ranking": [
     "penanganan",
-    "kondisi_tanaman",
-    "info_penyakit"
+    "info_penyakit",
+    "lingkungan"
    ],
    "entities": {
     "penyakit": [],
@@ -6411,7 +6787,7 @@
   {
    "intent": "risiko",
    "source": "model",
-   "conf": 0.9996786155576018,
+   "conf": 0.9996773477941115,
    "coverage": 1.0,
    "ranking": [
     "risiko",
@@ -6436,7 +6812,7 @@
   {
    "intent": "riwayat",
    "source": "model",
-   "conf": 0.9999991182662394,
+   "conf": 0.9999990743403111,
    "coverage": 1.0,
    "ranking": [
     "riwayat",
@@ -6457,7 +6833,7 @@
   {
    "intent": "riwayat",
    "source": "model",
-   "conf": 0.9994172342356578,
+   "conf": 0.9993902196588572,
    "coverage": 1.0,
    "ranking": [
     "riwayat",
@@ -6478,7 +6854,7 @@
   {
    "intent": "pengairan",
    "source": "model",
-   "conf": 0.9999915530451536,
+   "conf": 0.9999916121175153,
    "coverage": 1.0,
    "ranking": [
     "pengairan",
@@ -6499,7 +6875,7 @@
   {
    "intent": "riwayat",
    "source": "model",
-   "conf": 0.7313553463053738,
+   "conf": 0.7291379288139532,
    "coverage": 1.0,
    "ranking": [
     "riwayat",
@@ -6520,7 +6896,7 @@
   {
    "intent": "terima_kasih",
    "source": "model",
-   "conf": 0.9702460826770436,
+   "conf": 0.967842849285089,
    "coverage": 1.0,
    "ranking": [
     "terima_kasih",
@@ -6541,7 +6917,7 @@
   {
    "intent": null,
    "source": "tidak_dipahami",
-   "conf": 0.4778789354161231,
+   "conf": 0.43126950951226695,
    "coverage": 0.0,
    "ranking": [
     "bantuan",
@@ -6560,13 +6936,13 @@
    "text": "siapa presiden indonesia"
   },
   {
-   "intent": "riwayat",
+   "intent": "kondisi_tanaman",
    "source": "model",
-   "conf": 0.6600227920626991,
+   "conf": 0.9952575504703844,
    "coverage": 1.0,
    "ranking": [
-    "riwayat",
     "kondisi_tanaman",
+    "riwayat",
     "lingkungan"
    ],
    "entities": {
@@ -6583,12 +6959,12 @@
   {
    "intent": "penanganan",
    "source": "model",
-   "conf": 0.625329184975461,
+   "conf": 0.7074940047360214,
    "coverage": 0.6666666666666666,
    "ranking": [
     "penanganan",
     "info_penyakit",
-    "pencegahan"
+    "diagnosis"
    ],
    "entities": {
     "penyakit": [
@@ -6608,7 +6984,7 @@
   {
    "intent": "lingkungan",
    "source": "model",
-   "conf": 0.9988847245974409,
+   "conf": 0.9990108986055137,
    "coverage": 1.0,
    "ranking": [
     "lingkungan",
@@ -6635,7 +7011,7 @@
   {
    "intent": "lingkungan",
    "source": "model",
-   "conf": 0.9989424510029715,
+   "conf": 0.9989179415684125,
    "coverage": 1.0,
    "ranking": [
     "lingkungan",
@@ -6660,7 +7036,7 @@
   {
    "intent": "pencegahan",
    "source": "model",
-   "conf": 0.9999936704783288,
+   "conf": 0.999994134807995,
    "coverage": 0.8,
    "ranking": [
     "pencegahan",
@@ -6685,7 +7061,7 @@
   {
    "intent": "riwayat",
    "source": "model",
-   "conf": 0.9999150947662544,
+   "conf": 0.9999083156446119,
    "coverage": 1.0,
    "ranking": [
     "riwayat",
@@ -6706,7 +7082,7 @@
   {
    "intent": "lingkungan",
    "source": "model",
-   "conf": 0.9675417603449084,
+   "conf": 0.9777636852830796,
    "coverage": 1.0,
    "ranking": [
     "lingkungan",
@@ -6731,7 +7107,7 @@
   {
    "intent": "pemupukan",
    "source": "model",
-   "conf": 0.9998281125027149,
+   "conf": 0.9997206243463151,
    "coverage": 1.0,
    "ranking": [
     "pemupukan",
@@ -6752,12 +7128,12 @@
   {
    "intent": "penanganan",
    "source": "model",
-   "conf": 0.9967848658125581,
+   "conf": 0.9014163944604596,
    "coverage": 1.0,
    "ranking": [
     "penanganan",
-    "info_penyakit",
-    "risiko"
+    "diagnosis",
+    "info_penyakit"
    ],
    "entities": {
     "penyakit": [
@@ -6775,12 +7151,12 @@
    "text": "tanaman yg kena tungro dicabut aja?"
   },
   {
-   "intent": "kondisi_tanaman",
+   "intent": "diagnosis",
    "source": "model",
-   "conf": 0.9981052039987797,
+   "conf": 0.9999963349592218,
    "coverage": 1.0,
    "ranking": [
-    "kondisi_tanaman",
+    "diagnosis",
     "penanganan",
     "info_penyakit"
    ],
@@ -6798,12 +7174,12 @@
   {
    "intent": "pencegahan",
    "source": "model",
-   "conf": 0.9999822139416809,
+   "conf": 0.9984191818767656,
    "coverage": 1.0,
    "ranking": [
     "pencegahan",
-    "kondisi_tanaman",
-    "penanganan"
+    "daftar_penyakit",
+    "diagnosis"
    ],
    "entities": {
     "penyakit": [],
@@ -6819,12 +7195,12 @@
   {
    "intent": null,
    "source": "tidak_dipahami",
-   "conf": 0.09813084112149531,
+   "conf": 0.08949416342412451,
    "coverage": 0.0,
    "ranking": [
     "penanganan",
-    "kondisi_tanaman",
-    "info_penyakit"
+    "info_penyakit",
+    "lingkungan"
    ],
    "entities": {
     "penyakit": [],
@@ -6840,7 +7216,7 @@
   {
    "intent": "terima_kasih",
    "source": "model",
-   "conf": 0.9999968051172669,
+   "conf": 0.9999962281923946,
    "coverage": 1.0,
    "ranking": [
     "terima_kasih",
@@ -6861,7 +7237,7 @@
   {
    "intent": "penanganan",
    "source": "model",
-   "conf": 0.9993580416529559,
+   "conf": 0.9992649718066001,
    "coverage": 1.0,
    "ranking": [
     "penanganan",
@@ -6882,7 +7258,7 @@
   {
    "intent": "info_penyakit",
    "source": "model",
-   "conf": 0.6387877856935593,
+   "conf": 0.6322878052205717,
    "coverage": 1.0,
    "ranking": [
     "info_penyakit",
@@ -6909,7 +7285,7 @@
   {
    "intent": "info_penyakit",
    "source": "model",
-   "conf": 0.6387877856935593,
+   "conf": 0.6322878052205717,
    "coverage": 1.0,
    "ranking": [
     "info_penyakit",
@@ -6936,7 +7312,7 @@
   {
    "intent": "riwayat",
    "source": "model",
-   "conf": 0.9999997122377604,
+   "conf": 0.9999993967362761,
    "coverage": 1.0,
    "ranking": [
     "riwayat",
@@ -6957,7 +7333,7 @@
   {
    "intent": "panen",
    "source": "model",
-   "conf": 0.9999874369991794,
+   "conf": 0.9999873095382372,
    "coverage": 1.0,
    "ranking": [
     "panen",
@@ -6978,7 +7354,7 @@
   {
    "intent": "panen",
    "source": "model",
-   "conf": 0.9999945999970701,
+   "conf": 0.9999925862851526,
    "coverage": 1.0,
    "ranking": [
     "panen",
@@ -6999,7 +7375,7 @@
   {
    "intent": "pemupukan",
    "source": "model",
-   "conf": 0.8290963517346422,
+   "conf": 0.7976642088913796,
    "coverage": 1.0,
    "ranking": [
     "pemupukan",
@@ -7020,12 +7396,12 @@
   {
    "intent": null,
    "source": "tidak_dipahami",
-   "conf": 0.09813084112149531,
+   "conf": 0.08949416342412451,
    "coverage": 0.0,
    "ranking": [
     "penanganan",
-    "kondisi_tanaman",
-    "info_penyakit"
+    "info_penyakit",
+    "lingkungan"
    ],
    "entities": {
     "penyakit": [],
@@ -7041,7 +7417,7 @@
   {
    "intent": "keyakinan",
    "source": "model",
-   "conf": 0.9999558757221682,
+   "conf": 0.9999489749223925,
    "coverage": 1.0,
    "ranking": [
     "keyakinan",
@@ -7149,7 +7525,7 @@
      "nlu": {
       "intent": "kondisi_tanaman",
       "source": "model",
-      "conf": 0.995985172188089,
+      "conf": 0.9956374586972695,
       "coverage": 1.0,
       "ranking": [
        "kondisi_tanaman",
@@ -7173,12 +7549,12 @@
      "nlu": {
       "intent": "info_penyakit",
       "source": "model",
-      "conf": 0.9944984693282116,
+      "conf": 0.9895041324176138,
       "coverage": 1.0,
       "ranking": [
        "info_penyakit",
        "penanganan",
-       "pencegahan"
+       "diagnosis"
       ],
       "entities": {
        "penyakit": [
@@ -7201,12 +7577,12 @@
      "nlu": {
       "intent": "info_penyakit",
       "source": "model",
-      "conf": 0.5772714413110114,
+      "conf": 0.46665327502996745,
       "coverage": 1.0,
       "ranking": [
        "info_penyakit",
        "penanganan",
-       "pencegahan"
+       "diagnosis"
       ],
       "entities": {
        "penyakit": [
@@ -7229,7 +7605,7 @@
      "nlu": {
       "intent": "penanganan",
       "source": "model",
-      "conf": 0.998450819499163,
+      "conf": 0.9981227511716563,
       "coverage": 1.0,
       "ranking": [
        "penanganan",
@@ -7255,12 +7631,12 @@
      "nlu": {
       "intent": "penanganan",
       "source": "model",
-      "conf": 0.9983333610260423,
+      "conf": 0.9988315118020156,
       "coverage": 1.0,
       "ranking": [
        "penanganan",
        "info_penyakit",
-       "pencegahan"
+       "diagnosis"
       ],
       "entities": {
        "penyakit": [
@@ -7283,12 +7659,12 @@
      "nlu": {
       "intent": "lingkungan",
       "source": "model",
-      "conf": 0.9990602503184801,
+      "conf": 0.9990232284143962,
       "coverage": 1.0,
       "ranking": [
        "lingkungan",
        "risiko",
-       "pemupukan"
+       "pengairan"
       ],
       "entities": {
        "penyakit": [],
@@ -7311,7 +7687,7 @@
      "nlu": {
       "intent": "lingkungan",
       "source": "model",
-      "conf": 0.8358562043074047,
+      "conf": 0.8290482756509625,
       "coverage": 1.0,
       "ranking": [
        "lingkungan",
@@ -7339,7 +7715,7 @@
      "nlu": {
       "intent": "pengairan",
       "source": "model",
-      "conf": 0.9998982418578642,
+      "conf": 0.9999085519317489,
       "coverage": 1.0,
       "ranking": [
        "pengairan",
@@ -7363,7 +7739,7 @@
      "nlu": {
       "intent": "risiko",
       "source": "model",
-      "conf": 0.9997530010300887,
+      "conf": 0.9997204604282608,
       "coverage": 1.0,
       "ranking": [
        "risiko",
@@ -7389,7 +7765,7 @@
      "nlu": {
       "intent": "pemupukan",
       "source": "model",
-      "conf": 0.9988304447493316,
+      "conf": 0.9996389730537326,
       "coverage": 1.0,
       "ranking": [
        "pemupukan",
@@ -7415,7 +7791,7 @@
      "nlu": {
       "intent": "panen",
       "source": "model",
-      "conf": 0.9937899212472803,
+      "conf": 0.9937967560530832,
       "coverage": 1.0,
       "ranking": [
        "panen",
@@ -7439,7 +7815,7 @@
      "nlu": {
       "intent": "keyakinan",
       "source": "model",
-      "conf": 0.9999350454606252,
+      "conf": 0.9998748392653214,
       "coverage": 1.0,
       "ranking": [
        "keyakinan",
@@ -7463,7 +7839,7 @@
      "nlu": {
       "intent": "riwayat",
       "source": "model",
-      "conf": 0.9999991182662394,
+      "conf": 0.9999990743403111,
       "coverage": 1.0,
       "ranking": [
        "riwayat",
@@ -7487,12 +7863,12 @@
      "nlu": {
       "intent": "riwayat",
       "source": "model",
-      "conf": 0.9999983610065237,
+      "conf": 0.9999963310053365,
       "coverage": 1.0,
       "ranking": [
        "riwayat",
-       "keyakinan",
-       "risiko"
+       "daftar_penyakit",
+       "keyakinan"
       ],
       "entities": {
        "penyakit": [
@@ -7515,7 +7891,7 @@
      "nlu": {
       "intent": "terima_kasih",
       "source": "model",
-      "conf": 0.9999968051172669,
+      "conf": 0.9999962281923946,
       "coverage": 1.0,
       "ranking": [
        "terima_kasih",
@@ -7539,7 +7915,7 @@
      "nlu": {
       "intent": null,
       "source": "tidak_dipahami",
-      "conf": 0.4778789354161231,
+      "conf": 0.43126950951226695,
       "coverage": 0.0,
       "ranking": [
        "bantuan",
@@ -7563,7 +7939,7 @@
      "nlu": {
       "intent": "sapaan",
       "source": "model",
-      "conf": 0.8941041922528689,
+      "conf": 0.8729582350444703,
       "coverage": 1.0,
       "ranking": [
        "sapaan",
@@ -7587,12 +7963,12 @@
      "nlu": {
       "intent": "info_penyakit",
       "source": "model",
-      "conf": 0.9998451945045241,
+      "conf": 0.9997430959652898,
       "coverage": 1.0,
       "ranking": [
        "info_penyakit",
        "penanganan",
-       "pencegahan"
+       "diagnosis"
       ],
       "entities": {
        "penyakit": [
@@ -7617,7 +7993,7 @@
      "nlu": {
       "intent": "info_penyakit",
       "source": "konteks",
-      "conf": 0.43233628625261394,
+      "conf": 0.43398289743430324,
       "coverage": 1.0,
       "ranking": [
        "info_penyakit",
@@ -7645,7 +8021,7 @@
      "nlu": {
       "intent": "risiko",
       "source": "model",
-      "conf": 0.7242515810146314,
+      "conf": 0.68278932594865,
       "coverage": 1.0,
       "ranking": [
        "risiko",
@@ -7673,7 +8049,7 @@
      "nlu": {
       "intent": "lingkungan",
       "source": "model",
-      "conf": 0.9997098075020736,
+      "conf": 0.9996724503642869,
       "coverage": 1.0,
       "ranking": [
        "lingkungan",
@@ -7697,12 +8073,12 @@
      "nlu": {
       "intent": "lingkungan",
       "source": "model",
-      "conf": 0.9987574819231404,
+      "conf": 0.9987085477267444,
       "coverage": 1.0,
       "ranking": [
        "lingkungan",
        "risiko",
-       "pemupukan"
+       "pengairan"
       ],
       "entities": {
        "penyakit": [],
@@ -7804,7 +8180,7 @@
      "nlu": {
       "intent": "kondisi_tanaman",
       "source": "model",
-      "conf": 0.998716886225801,
+      "conf": 0.9987328857398022,
       "coverage": 1.0,
       "ranking": [
        "kondisi_tanaman",
@@ -7828,7 +8204,7 @@
      "nlu": {
       "intent": "panen",
       "source": "model",
-      "conf": 0.9999600639704493,
+      "conf": 0.9999708157890587,
       "coverage": 1.0,
       "ranking": [
        "panen",
@@ -7852,7 +8228,7 @@
      "nlu": {
       "intent": "pengairan",
       "source": "model",
-      "conf": 0.9998982418578642,
+      "conf": 0.9999085519317489,
       "coverage": 1.0,
       "ranking": [
        "pengairan",
@@ -7876,7 +8252,7 @@
      "nlu": {
       "intent": "lingkungan",
       "source": "model",
-      "conf": 0.9997098075020736,
+      "conf": 0.9996724503642869,
       "coverage": 1.0,
       "ranking": [
        "lingkungan",
@@ -7900,7 +8276,7 @@
      "nlu": {
       "intent": "penanganan",
       "source": "model",
-      "conf": 0.998450819499163,
+      "conf": 0.9981227511716563,
       "coverage": 1.0,
       "ranking": [
        "penanganan",
@@ -7924,12 +8300,12 @@
      "nlu": {
       "intent": "pencegahan",
       "source": "model",
-      "conf": 0.9999899092442182,
+      "conf": 0.9999016797375186,
       "coverage": 1.0,
       "ranking": [
        "pencegahan",
-       "penanganan",
-       "kondisi_tanaman"
+       "daftar_penyakit",
+       "diagnosis"
       ],
       "entities": {
        "penyakit": [],
@@ -7948,7 +8324,7 @@
      "nlu": {
       "intent": "risiko",
       "source": "model",
-      "conf": 0.9997530010300887,
+      "conf": 0.9997204604282608,
       "coverage": 1.0,
       "ranking": [
        "risiko",
@@ -7972,7 +8348,7 @@
      "nlu": {
       "intent": "keyakinan",
       "source": "model",
-      "conf": 0.9999350454606252,
+      "conf": 0.9998748392653214,
       "coverage": 1.0,
       "ranking": [
        "keyakinan",
@@ -7996,7 +8372,7 @@
      "nlu": {
       "intent": "riwayat",
       "source": "model",
-      "conf": 0.9994172342356578,
+      "conf": 0.9993902196588572,
       "coverage": 1.0,
       "ranking": [
        "riwayat",
@@ -8020,7 +8396,7 @@
      "nlu": {
       "intent": "terima_kasih",
       "source": "model",
-      "conf": 0.9999968051172669,
+      "conf": 0.9999962281923946,
       "coverage": 1.0,
       "ranking": [
        "terima_kasih",
@@ -8044,12 +8420,12 @@
      "nlu": {
       "intent": "bantuan",
       "source": "model",
-      "conf": 0.9992998855247844,
+      "conf": 0.9989307666447877,
       "coverage": 1.0,
       "ranking": [
        "bantuan",
        "penanganan",
-       "keyakinan"
+       "daftar_penyakit"
       ],
       "entities": {
        "penyakit": [],
@@ -8068,12 +8444,12 @@
      "nlu": {
       "intent": null,
       "source": "tidak_dipahami",
-      "conf": 0.09813084112149531,
+      "conf": 0.08949416342412451,
       "coverage": 0.0,
       "ranking": [
        "penanganan",
-       "kondisi_tanaman",
-       "info_penyakit"
+       "info_penyakit",
+       "lingkungan"
       ],
       "entities": {
        "penyakit": [],
@@ -8125,7 +8501,7 @@
      "nlu": {
       "intent": "kondisi_tanaman",
       "source": "model",
-      "conf": 0.995985172188089,
+      "conf": 0.9956374586972695,
       "coverage": 1.0,
       "ranking": [
        "kondisi_tanaman",
@@ -8149,7 +8525,7 @@
      "nlu": {
       "intent": "panen",
       "source": "model",
-      "conf": 0.9999600639704493,
+      "conf": 0.9999708157890587,
       "coverage": 1.0,
       "ranking": [
        "panen",
@@ -8173,7 +8549,7 @@
      "nlu": {
       "intent": "lingkungan",
       "source": "model",
-      "conf": 0.999973612024821,
+      "conf": 0.9999731388295857,
       "coverage": 1.0,
       "ranking": [
        "lingkungan",
@@ -8201,7 +8577,7 @@
      "nlu": {
       "intent": "pengairan",
       "source": "model",
-      "conf": 0.9998982418578642,
+      "conf": 0.9999085519317489,
       "coverage": 1.0,
       "ranking": [
        "pengairan",
@@ -8225,7 +8601,7 @@
      "nlu": {
       "intent": "pemupukan",
       "source": "model",
-      "conf": 0.9988304447493316,
+      "conf": 0.9996389730537326,
       "coverage": 1.0,
       "ranking": [
        "pemupukan",
@@ -8249,7 +8625,7 @@
      "nlu": {
       "intent": "riwayat",
       "source": "model",
-      "conf": 0.9994172342356578,
+      "conf": 0.9993902196588572,
       "coverage": 1.0,
       "ranking": [
        "riwayat",
@@ -8273,7 +8649,7 @@
      "nlu": {
       "intent": "keyakinan",
       "source": "model",
-      "conf": 0.9999350454606252,
+      "conf": 0.9998748392653214,
       "coverage": 1.0,
       "ranking": [
        "keyakinan",
@@ -8297,7 +8673,7 @@
      "nlu": {
       "intent": "penanganan",
       "source": "model",
-      "conf": 0.998450819499163,
+      "conf": 0.9981227511716563,
       "coverage": 1.0,
       "ranking": [
        "penanganan",
@@ -8319,14 +8695,14 @@
     {
      "q": "apa itu penyakit ini",
      "nlu": {
-      "intent": "info_penyakit",
+      "intent": "diagnosis",
       "source": "model",
-      "conf": 0.5395142527276017,
+      "conf": 0.5531229806655752,
       "coverage": 1.0,
       "ranking": [
-       "info_penyakit",
-       "kondisi_tanaman",
-       "penanganan"
+       "diagnosis",
+       "daftar_penyakit",
+       "info_penyakit"
       ],
       "entities": {
        "penyakit": [],
@@ -8338,19 +8714,19 @@
       "disease_source": null,
       "params": []
      },
-     "answer": "AgroLens saat ini mengenali 4 penyakit padi: Blas, Hawar Daun Bakteri, Bercak Cokelat, dan Tungro. Sebutkan salah satunya, misalnya \"apa gejala blas?\""
+     "answer": "Maaf, saya belum memahami pertanyaan itu.\nMungkin maksud Anda:\n• \"Penyakit apa yang menyerang padi saya?\"\n• \"Apa saja penyakit padi?\"\nSaya dapat menjawab seputar hasil scan, penyakit padi, data sensor, pengairan, pemupukan, waktu panen, dan riwayat pemeriksaan."
     },
     {
      "q": "ada risiko penyakit?",
      "nlu": {
       "intent": "risiko",
       "source": "model",
-      "conf": 0.9991282646943916,
+      "conf": 0.9978853403832036,
       "coverage": 1.0,
       "ranking": [
        "risiko",
-       "info_penyakit",
-       "pencegahan"
+       "daftar_penyakit",
+       "diagnosis"
       ],
       "entities": {
        "penyakit": [],
@@ -8369,7 +8745,7 @@
      "nlu": {
       "intent": "sapaan",
       "source": "model",
-      "conf": 0.8941041922528689,
+      "conf": 0.8729582350444703,
       "coverage": 1.0,
       "ranking": [
        "sapaan",
@@ -8450,7 +8826,7 @@
      "nlu": {
       "intent": "kondisi_tanaman",
       "source": "model",
-      "conf": 0.995985172188089,
+      "conf": 0.9956374586972695,
       "coverage": 1.0,
       "ranking": [
        "kondisi_tanaman",
@@ -8474,7 +8850,7 @@
      "nlu": {
       "intent": "kondisi_tanaman",
       "source": "model",
-      "conf": 0.9999937787879005,
+      "conf": 0.99999390376514,
       "coverage": 1.0,
       "ranking": [
        "kondisi_tanaman",
@@ -8498,12 +8874,12 @@
      "nlu": {
       "intent": "info_penyakit",
       "source": "model",
-      "conf": 0.9990451396104889,
+      "conf": 0.9984941887211204,
       "coverage": 1.0,
       "ranking": [
        "info_penyakit",
        "bantuan",
-       "penanganan"
+       "varietas"
       ],
       "entities": {
        "penyakit": [],
@@ -8524,7 +8900,7 @@
      "nlu": {
       "intent": "penanganan",
       "source": "model",
-      "conf": 0.998450819499163,
+      "conf": 0.9981227511716563,
       "coverage": 1.0,
       "ranking": [
        "penanganan",
@@ -8548,7 +8924,7 @@
      "nlu": {
       "intent": "pencegahan",
       "source": "model",
-      "conf": 0.9999859575359882,
+      "conf": 0.9999868857140356,
       "coverage": 1.0,
       "ranking": [
        "pencegahan",
@@ -8574,7 +8950,7 @@
      "nlu": {
       "intent": "risiko",
       "source": "model",
-      "conf": 0.9997530010300887,
+      "conf": 0.9997204604282608,
       "coverage": 1.0,
       "ranking": [
        "risiko",
@@ -8598,7 +8974,7 @@
      "nlu": {
       "intent": "panen",
       "source": "model",
-      "conf": 0.9999600639704493,
+      "conf": 0.9999708157890587,
       "coverage": 1.0,
       "ranking": [
        "panen",
@@ -8622,7 +8998,7 @@
      "nlu": {
       "intent": "keyakinan",
       "source": "model",
-      "conf": 0.9999350454606252,
+      "conf": 0.9998748392653214,
       "coverage": 1.0,
       "ranking": [
        "keyakinan",
@@ -8646,12 +9022,12 @@
      "nlu": {
       "intent": "lingkungan",
       "source": "model",
-      "conf": 0.9987574819231404,
+      "conf": 0.9987085477267444,
       "coverage": 1.0,
       "ranking": [
        "lingkungan",
        "risiko",
-       "pemupukan"
+       "pengairan"
       ],
       "entities": {
        "penyakit": [],
@@ -8674,7 +9050,7 @@
      "nlu": {
       "intent": "lingkungan",
       "source": "model",
-      "conf": 0.8358562043074047,
+      "conf": 0.8290482756509625,
       "coverage": 1.0,
       "ranking": [
        "lingkungan",
@@ -8702,7 +9078,7 @@
      "nlu": {
       "intent": "pengairan",
       "source": "model",
-      "conf": 0.9998982418578642,
+      "conf": 0.9999085519317489,
       "coverage": 1.0,
       "ranking": [
        "pengairan",
@@ -8726,7 +9102,7 @@
      "nlu": {
       "intent": "pemupukan",
       "source": "model",
-      "conf": 0.9988304447493316,
+      "conf": 0.9996389730537326,
       "coverage": 1.0,
       "ranking": [
        "pemupukan",
@@ -8750,7 +9126,7 @@
      "nlu": {
       "intent": "terima_kasih",
       "source": "model",
-      "conf": 0.9999968051172669,
+      "conf": 0.9999962281923946,
       "coverage": 1.0,
       "ranking": [
        "terima_kasih",
@@ -8845,7 +9221,7 @@
      "nlu": {
       "intent": "kondisi_tanaman",
       "source": "model",
-      "conf": 0.995985172188089,
+      "conf": 0.9956374586972695,
       "coverage": 1.0,
       "ranking": [
        "kondisi_tanaman",
@@ -8869,7 +9245,7 @@
      "nlu": {
       "intent": "keyakinan",
       "source": "model",
-      "conf": 0.9999350454606252,
+      "conf": 0.9998748392653214,
       "coverage": 1.0,
       "ranking": [
        "keyakinan",
@@ -8893,7 +9269,7 @@
      "nlu": {
       "intent": "risiko",
       "source": "model",
-      "conf": 0.9997530010300887,
+      "conf": 0.9997204604282608,
       "coverage": 1.0,
       "ranking": [
        "risiko",
@@ -8917,7 +9293,7 @@
      "nlu": {
       "intent": "risiko",
       "source": "model",
-      "conf": 0.7962390063004803,
+      "conf": 0.7620446348971555,
       "coverage": 1.0,
       "ranking": [
        "risiko",
@@ -8945,7 +9321,7 @@
      "nlu": {
       "intent": "pengairan",
       "source": "model",
-      "conf": 0.9998982418578642,
+      "conf": 0.9999085519317489,
       "coverage": 1.0,
       "ranking": [
        "pengairan",
@@ -8969,7 +9345,7 @@
      "nlu": {
       "intent": "penanganan",
       "source": "model",
-      "conf": 0.9995285323280314,
+      "conf": 0.9994410391510947,
       "coverage": 1.0,
       "ranking": [
        "penanganan",
@@ -8995,7 +9371,7 @@
      "nlu": {
       "intent": "riwayat",
       "source": "model",
-      "conf": 0.8367423711362093,
+      "conf": 0.8106461064198688,
       "coverage": 1.0,
       "ranking": [
        "riwayat",
@@ -9019,7 +9395,7 @@
      "nlu": {
       "intent": "lingkungan",
       "source": "model",
-      "conf": 0.9997098075020736,
+      "conf": 0.9996724503642869,
       "coverage": 1.0,
       "ranking": [
        "lingkungan",
@@ -9043,12 +9419,12 @@
      "nlu": {
       "intent": "lingkungan",
       "source": "model",
-      "conf": 0.9987574819231404,
+      "conf": 0.9987085477267444,
       "coverage": 1.0,
       "ranking": [
        "lingkungan",
        "risiko",
-       "pemupukan"
+       "pengairan"
       ],
       "entities": {
        "penyakit": [],

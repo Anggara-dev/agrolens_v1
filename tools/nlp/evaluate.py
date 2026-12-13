@@ -9,13 +9,16 @@ ASSETS = sys.argv[1] if len(sys.argv) > 1 else str(Path(__file__).resolve().pare
 
 # Kalimat uji yang TIDAK ada di korpus latih.
 HELDOUT = [
+    ('diagnosis', 'padiku kena penyakit apa ya'), ('diagnosis', 'apa penyakit yg nyerang padiku'),
+    ('daftar_penyakit', 'penyakit padi ada brp jenis'), ('daftar_penyakit', 'apa aja penyakit yg bisa dideteksi'),
+    ('varietas', 'padiku varietas apa'), ('varietas', 'ini jenis padi apa ya'),
     ('sapaan', 'hai min selamat siang'), ('sapaan', 'halooo'), ('sapaan', 'pagi agrolens'), ('sapaan', 'assalamualaikum min'),
     ('terima_kasih', 'makasih min'), ('terima_kasih', 'oke deh makasih infonya'), ('terima_kasih', 'siap paham'),
     ('terima_kasih', 'tq ya'),
     ('bantuan', 'kamu bisa bantu apa aja'), ('bantuan', 'cara pakai aplikasi gimana'), ('bantuan', 'apa saja fitur kamu'),
     ('bantuan', 'aku harus nanya apa'),
     ('kondisi_tanaman', 'gmn kondisi padiku'), ('kondisi_tanaman', 'padiku sehat gak'), ('kondisi_tanaman', 'hasil scan tadi apa artinya'),
-    ('kondisi_tanaman', 'kenapa daun padiku kuning'), ('kondisi_tanaman', 'tanamanku kena penyakit apa'),
+    ('kondisi_tanaman', 'kenapa daun padiku kuning'), ('diagnosis', 'tanamanku kena penyakit apa'),
     ('kondisi_tanaman', 'skor kesehatannya berapa'), ('kondisi_tanaman', 'jelasin hasil deteksinya dong'),
     ('kondisi_tanaman', 'padi saya kenapa ya kok bercak'),
     ('info_penyakit', 'penyakit hawar itu apa sih'), ('info_penyakit', 'gejala tungro gimana'), ('info_penyakit', 'blas itu disebabkan apa'),

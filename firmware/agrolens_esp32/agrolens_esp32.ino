@@ -25,8 +25,8 @@
 // ---- 1. WI-FI  <-- ISI DI SINI agar ESP32 tersambung ke internet ----
 //      Hanya jaringan 2,4 GHz (ESP32 tidak bisa 5 GHz). Hotspot HP boleh (pilih pita 2,4 GHz).
 //      Huruf besar/kecil harus persis sama.
-#define WIFI_SSID "nama-wifi"
-#define WIFI_PASS "sandi-wifi"
+#define WIFI_SSID "ndatau"
+#define WIFI_PASS "Pakesajaaa"
 
 // ---- 2. FIREBASE (proyek agrolens-a2723) ----
 // API key: android/app/google-services.json -> "current_key": "AIzaSy..."
@@ -34,7 +34,7 @@
 // Akun khusus alat (Firebase Console -> Authentication -> Users -> Add user).
 // UID akun ini harus didaftarkan di Realtime Database: deviceAccounts/<UID> = "agrolens-01".
 #define DEV_EMAIL "esp32-agrolens02@agrolens.id"
-#define DEV_PASS  "sandi-akun-esp32"
+#define DEV_PASS  "Agrolens2684"
 
 // ---- 3. JANGAN DIUBAH ----
 #define DB_URL    "https://agrolens-a2723-default-rtdb.asia-southeast1.firebasedatabase.app"
@@ -42,12 +42,12 @@
 
 // ---- 4. KALIBRASI (hasil kalibrasi alat kelompok; ulangi bila probe/sensor diganti) ----
 // pH (modul DMS): tegangan = ADC x 3,3 / 4095 saat probe dicelup buffer pH 7,00 dan buffer asam.
-#define PH_V7       1.65f
-#define PH_V4       2.05f
+#define PH_A -0.007265f   // = -0,0333 / 4 (rumus pabrik, ADC 12-bit)
+#define PH_B 8.9347f
 #define PH_BUF_ACID 4.01f  // nilai pH buffer asam yang dipakai (4,01 atau 4,00)
 // Kelembapan tanah: nilai ADC (0-4095) di udara kering (0 %) dan terendam air (100 %).
-#define SOIL_DRY 3850
-#define SOIL_WET 1420
+#define SOIL_DRY 4095
+#define SOIL_WET 1229
 
 // ---- 5. MODE ----
 // 1 = mode kalibrasi: hanya menampilkan tegangan pH & ADC tanah di Serial/OLED, tidak mengirim data.
@@ -69,10 +69,15 @@
 #define DHT_PIN      4     // Kabel oranye: DATA DHT22
 #define SOIL_PIN     35    // Kabel cokelat: A0 sensor kelembapan tanah (ADC1, input saja)
 #define PH_PIN       34    // Kabel ungu: sinyal analog modul pH DMS (ADC1, input saja)
-#define PH_CTRL_PIN  13    // Kabel biru: kontrol modul pH DMS, HIGH = modul aktif
+#define PH_CTRL_PIN  13    // Kontrol modul pH DMS: LOW = AKTIF, HIGH = MATI (sesuai kode penjual)
 #define OLED_SDA     21
 #define OLED_SCL     22
 #define OLED_ADDR    0x3C  // OLED SSD1306 128x64 I2C
+
+#define DMS_ON   LOW
+#define DMS_OFF  HIGH
+const unsigned long DMS_ACTIVE_MS = 10000;  // DMS aktif sebelum dibaca (kode penjual: 10 detik)
+const unsigned long DMS_REST_MS   = 3000;   // DMS istirahat (kode penjual: 3 detik)
 
 const unsigned long LATEST_MS     = 20000;  // data terkini (aplikasi: offline bila > 60 detik)
 const unsigned long HISTORY_MS    = 60000;  // riwayat untuk grafik Monitoring
@@ -99,6 +104,13 @@ unsigned long authRetryAt = 0, authBackoff = AUTH_BACKOFF_MIN;
 bool authWaiting = false;
 bool historySent = false;
 
+// Status siklus DMS (pH dibaca di latar belakang, tidak menghentikan loop)
+bool dmsActive = false;
+unsigned long dmsPhaseStart = 0;
+bool phReady = false;   // false sampai pembacaan pH pertama selesai (~10 detik setelah menyala)
+int phAdc = 0;
+float phValue = NAN;
+
 // ------------------------------------------------------------------ pembacaan sensor
 // Rata-rata 20 pembacaan ADC untuk mengurangi noise sensor analog.
 int avgRaw(int pin) {
@@ -110,15 +122,28 @@ int avgRaw(int pin) {
   return sum / 20;
 }
 
-// Tegangan sinyal pH. Rumus ini SAMA dengan yang dipakai saat kalibrasi (ADC x 3,3 / 4095),
-// sehingga nilai PH_V7 dan PH_V4 di bagian PENGATURAN bisa dipakai langsung.
-float phVolt() { return avgRaw(PH_PIN) * (3.3f / 4095.0f); }
-
-// Kalibrasi dua titik: garis lurus melalui (PH_V7, pH 7,00) dan (PH_V4, pH PH_BUF_ACID).
-float phFromVolt(float v) {
-  float slope = (PH_BUF_ACID - 7.00f) / (PH_V4 - PH_V7);
-  float ph = 7.00f + (v - PH_V7) * slope;
+// Rumus pH dari ADC 12-bit (lihat PENGATURAN no. 4).
+float phFromAdc(int adc) {
+  float ph = PH_A * adc + PH_B;
   return constrain(ph, 0.0f, 14.0f);  // aturan database menolak nilai di luar 0..14
+}
+
+// Siklus DMS penjual tanpa delay: aktif 10 detik -> baca -> istirahat 3 detik -> ulang.
+// Dipanggil setiap loop.
+void updatePh() {
+  unsigned long now = millis();
+  if (!dmsActive && now - dmsPhaseStart >= DMS_REST_MS) {
+    digitalWrite(PH_CTRL_PIN, DMS_ON);       // aktifkan DMS (LOW)
+    dmsActive = true;
+    dmsPhaseStart = now;
+  } else if (dmsActive && now - dmsPhaseStart >= DMS_ACTIVE_MS) {
+    phAdc = avgRaw(PH_PIN);                   // baca setelah 10 detik aktif
+    phValue = phFromAdc(phAdc);
+    phReady = true;
+    digitalWrite(PH_CTRL_PIN, DMS_OFF);      // matikan DMS (HIGH)
+    dmsActive = false;
+    dmsPhaseStart = millis();
+  }
 }
 
 float soilFromRaw(int raw) {
@@ -255,9 +280,9 @@ void setup() {
   delay(200);
   Serial.println(F("\nAgroLens ESP32"));
 
-  // Modul pH DMS harus diaktifkan lewat pin kontrol sebelum dibaca.
+  // Modul pH DMS: mulai dalam keadaan MATI; siklus aktif/istirahat diatur updatePh().
   pinMode(PH_CTRL_PIN, OUTPUT);
-  digitalWrite(PH_CTRL_PIN, HIGH);
+  digitalWrite(PH_CTRL_PIN, DMS_OFF);
 
   analogReadResolution(12);  // ADC 0..4095
   dht.begin();
@@ -298,26 +323,30 @@ void setup() {
   fbdo.setResponseSize(2048);
   Firebase.begin(&config, &auth);
 #endif
+  dmsPhaseStart = millis() - DMS_REST_MS;  // siklus pH pertama langsung dimulai
 }
 
 void loop() {
 #if MODE_KALIBRASI
+  digitalWrite(PH_CTRL_PIN, DMS_ON);
+  delay(DMS_ACTIVE_MS);
   int phRaw = avgRaw(PH_PIN);
-  float v = phRaw * (3.3f / 4095.0f);
+  digitalWrite(PH_CTRL_PIN, DMS_OFF);
   int soilRaw = avgRaw(SOIL_PIN);
-  Serial.printf("pH: ADC %d = %.3f V (pH hitung %.2f) | tanah: ADC %d (%.0f %%)\n", phRaw, v, phFromVolt(v), soilRaw,
-                soilFromRaw(soilRaw));
+  Serial.printf("pH: ADC %d = %.3f V (pH hitung %.2f) | tanah: ADC %d (%.0f %%)\n", phRaw, phRaw * 3.3f / 4095.0f,
+                phFromAdc(phRaw), soilRaw, soilFromRaw(soilRaw));
   if (oledOk) {
     oled.clearDisplay();
     oled.setCursor(0, 0);
     oled.println(F("MODE KALIBRASI"));
-    oled.printf("\npH   : %.3f V\n", v);
-    oled.printf("Tanah: %d ADC\n", soilRaw);
+    oled.printf("\npH   : ADC %d\n", phRaw);
+    oled.printf("Tanah: ADC %d\n", soilRaw);
     oled.display();
   }
-  delay(1000);
+  delay(DMS_REST_MS);
 #else
   ensureWifi();
+  updatePh();
 
   unsigned long now = millis();
   if ((long)(now - nextReadMs) < 0) return;  // aman saat millis() kembali ke nol (±49 hari)
@@ -325,7 +354,7 @@ void loop() {
 
   float t = dht.readTemperature();
   float h = dht.readHumidity();
-  float ph = phFromVolt(phVolt());
+  float ph = phValue;
   float soil = soilFromRaw(avgRaw(SOIL_PIN));
   bool online = firebaseOnline();
   showReadings(t, h, ph, soil, online);  // OLED tetap jalan tanpa internet
@@ -336,6 +365,12 @@ void loop() {
     Serial.println(F("DHT22 gagal dibaca: data tidak dikirim (cek kabel DATA di GPIO 4)."));
     return;
   }
+  
+  if (!phReady) {
+    Serial.println(F("Menunggu pembacaan pH pertama (~10 detik)..."));
+    return;
+  }
+  
   if (!online) return;
 
   FirebaseJson data;

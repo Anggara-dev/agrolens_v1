@@ -62,18 +62,18 @@ class NlpChatService implements ChatService {
     if (ctx.label != null || ctx.phmStatus != null) {
       // hasil scan ML yang sedang dibuka (layar Scan)
       scan = ScanFacts(
-        available: true, status: ctx.phmStatus, label: ctx.label, title: ctx.headline, level: ctx.level, risk: ctx.risk,
+        available: true, status: ctx.phmStatus, label: ctx.label, title: ctx.headline, level: ctx.level,
         health: ctx.health, maturity: ctx.maturity, phase: ctx.phase, harvest: ctx.harvest, note: ctx.note,
         advice: ctx.advice, detections: ctx.detections.length, topConf: _maxConf(ctx.detections),
-        time: rec?.time, model: activeModelVersion,
+        time: rec?.time, model: activeModelVersion, risk: ctx.risk,
       );
     } else if (rec != null) {
       // dibuka dari Utama/Notifikasi: pakai pemeriksaan terakhir yang tersimpan
       final r = ScanResult(rec.score, rec.maturity, rec.pest, rec.note, spot: rec.spot);
       scan = ScanFacts(
         available: true, status: _statusOf(rec), label: rec.label, title: rec.title, health: rec.score,
-        maturity: rec.maturity, phase: r.phase, harvest: r.harvest, note: rec.note, advice: rec.advice, level: rec.level, risk: rec.risk,
-        detections: rec.dets.length, topConf: _maxConf(rec.dets), time: rec.time, model: rec.model,
+        maturity: rec.maturity, phase: r.phase, harvest: r.harvest, note: rec.note, advice: rec.advice, level: rec.level,
+        detections: rec.dets.length, topConf: _maxConf(rec.dets), time: rec.time, model: rec.model, risk: rec.risk,
       );
     } else {
       scan = ScanFacts.none; // belum pernah scan: jangan memakai nilai bawaan app.lastResult
@@ -89,6 +89,9 @@ class NlpChatService implements ChatService {
       history: [for (final r in app.records) HistoryFact(r.time, r.title, r.score, r.label)],
       now: DateTime.now(),
       daysSincePlanting: app.daysSincePlanting,
+      variety: app.land?.variety,
+      landName: app.land?.name,
+      cropPhase: app.land == null ? null : app.cropContext(DateTime.now()).phase,
     );
   }
 
