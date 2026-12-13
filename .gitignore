@@ -54,3 +54,6 @@ log_error.txt
 
 # Hasil ekspor Unity (±565 MB). Buat ulang dari unity/Agrolens_AR_PTC: AgroLens -> Ekspor ke Flutter (Android)
 /android/unityLibrary/
+
+# Sandi Wi-Fi & akun alat ESP32 (nilai asli, jangan di-commit)
+firmware/agrolens_esp32/secrets.h

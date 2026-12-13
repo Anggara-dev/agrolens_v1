@@ -10,31 +10,45 @@
 // Library: DHT sensor library + Adafruit Unified Sensor, Adafruit SSD1306 + Adafruit GFX,
 //          Firebase Arduino Client Library for ESP8266 and ESP32 (Mobizt, v4.4.x)
 //
-// CUKUP SATU FILE INI yang dibuka & di-upload lewat Arduino IDE.
-// Sebelum upload, isi bagian "PENGATURAN" di bawah (Wi-Fi, API key, akun alat).
-// Rangkaian, kalibrasi, dan akun perangkat: lihat README.md di folder ini.
+// Buka file ini di Arduino IDE lalu Upload. Rangkaian, kalibrasi, dan akun perangkat: lihat README.md.
 //
-// PENTING: file ini ada di GitHub. Setelah diisi sandi Wi-Fi & akun alat, JANGAN di-commit.
-// Cara aman: salin folder agrolens_esp32 ke luar folder proyek (mis. Documents\Arduino),
-// isi pengaturan di salinan itu, lalu upload dari sana.
+// PENTING: file ini ada di GitHub, jadi sandi Wi-Fi & sandi akun alat TIDAK ditulis di sini.
+// Tulis di file secrets.h di folder yang sama (sudah diabaikan git lewat .gitignore), isinya:
+//   #define WIFI_SSID "nama wifi asli"
+//   #define WIFI_PASS "sandi wifi asli"
+//   #define DEV_PASS  "sandi akun alat"
+// Nilai di secrets.h otomatis menggantikan placeholder di bagian PENGATURAN di bawah.
 
 // ===================================================================================
 // ============================ PENGATURAN (WAJIB DIISI) =============================
 // ===================================================================================
 
-// ---- 1. WI-FI  <-- ISI DI SINI agar ESP32 tersambung ke internet ----
+// Nilai asli rahasia diambil dari secrets.h (tidak di-commit) bila file itu ada.
+#if __has_include("secrets.h")
+#include "secrets.h"
+#endif
+
+// ---- 1. WI-FI  <-- isi nilai asli di secrets.h, bukan di sini ----
 //      Hanya jaringan 2,4 GHz (ESP32 tidak bisa 5 GHz). Hotspot HP boleh (pilih pita 2,4 GHz).
 //      Huruf besar/kecil harus persis sama.
-#define WIFI_SSID "ndatau"
-#define WIFI_PASS "Pakesajaaa"
+#ifndef WIFI_SSID
+#define WIFI_SSID "nama-wifi"
+#endif
+#ifndef WIFI_PASS
+#define WIFI_PASS "sandi-wifi"
+#endif
 
 // ---- 2. FIREBASE (proyek agrolens-a2723) ----
 // API key: android/app/google-services.json -> "current_key": "AIzaSy..."
 #define API_KEY "AIzaSyDx6gHDHM_nQPdlAEI46HXti5A-HYYdKNA"  // dari android/app/google-services.json (sudah terisi)
 // Akun khusus alat (Firebase Console -> Authentication -> Users -> Add user).
 // UID akun ini harus didaftarkan di Realtime Database: deviceAccounts/<UID> = "agrolens-01".
+#ifndef DEV_EMAIL
 #define DEV_EMAIL "esp32-agrolens02@agrolens.id"
-#define DEV_PASS  "Agrolens2684"
+#endif
+#ifndef DEV_PASS
+#define DEV_PASS  "sandi-akun-esp32"  // <-- isi sandi asli di secrets.h
+#endif
 
 // ---- 3. JANGAN DIUBAH ----
 #define DB_URL    "https://agrolens-a2723-default-rtdb.asia-southeast1.firebasedatabase.app"

@@ -4,11 +4,12 @@ Firmware perangkat IoT AgroLens: membaca **suhu & kelembapan udara (DHT22)**, **
 
 ```
 firmware/agrolens_esp32/
-├── agrolens_esp32.ino   SATU-SATUNYA file program: pengaturan (Wi-Fi, akun, kalibrasi) ada di bagian atas
+├── agrolens_esp32.ino   file program: pengaturan (akun, kalibrasi) ada di bagian atas
+├── secrets.h            sandi Wi-Fi & akun alat (buat sendiri, TIDAK di-commit; lihat bagian 4)
 └── README.md            dokumen ini
 ```
 
-Di Arduino IDE cukup buka **`agrolens_esp32.ino`** (File → Open), isi bagian **PENGATURAN** di atas file, lalu **Upload**.
+Di Arduino IDE buka **`agrolens_esp32.ino`** (File → Open), buat **`secrets.h`** berisi sandi (bagian 4), lalu **Upload**.
 
 ## 1. Komponen dan rangkaian
 
@@ -45,23 +46,28 @@ Aturan database (`database.rules.json`) hanya mengizinkan akun perangkat yang te
 
 ## 4. Mengisi bagian PENGATURAN
 
-Semua pengaturan ada di **bagian atas `agrolens_esp32.ino`**, di antara tanda `PENGATURAN (WAJIB DIISI)` dan `AKHIR PENGATURAN`:
+**Sandi ditulis di `secrets.h`, bukan di `.ino`.** File `.ino` ada di GitHub, jadi di sana `WIFI_SSID`, `WIFI_PASS`, dan `DEV_PASS` hanya berisi placeholder. Buat file **`secrets.h`** di folder yang sama dengan `agrolens_esp32.ino` (Arduino IDE: tombol **⋯** di kanan atas → **New Tab** → `secrets.h`), isinya:
+
+```cpp
+#define WIFI_SSID "nama wifi 2,4 GHz"
+#define WIFI_PASS "sandi wifi"
+#define DEV_PASS  "sandi akun alat dari langkah 3"
+```
+
+`secrets.h` sudah tercantum di `.gitignore`, sehingga **tidak pernah ikut ter-commit**, dan nilainya otomatis menggantikan placeholder saat kompilasi. Bila `secrets.h` tidak ada, ESP32 memakai placeholder dan gagal tersambung (Serial Monitor menampilkan Wi-Fi tidak tersambung). `DEV_EMAIL` juga bisa ditimpa dari `secrets.h` bila memakai akun alat lain.
+
+Pengaturan lain ada di **bagian atas `agrolens_esp32.ino`**, di antara tanda `PENGATURAN (WAJIB DIISI)` dan `AKHIR PENGATURAN`:
 
 | Baris | Isian | Diisi dengan |
 |---|---|---|
-| 28–29 | `WIFI_SSID`, `WIFI_PASS` | Nama dan sandi Wi-Fi **2,4 GHz** (ESP32 tidak mendukung 5 GHz) |
-| 33 | `API_KEY` | `android/app/google-services.json` → `"current_key": "AIzaSy..."` |
-| 36–37 | `DEV_EMAIL`, `DEV_PASS` | Akun perangkat dari langkah 3 |
-| 40–41 | `DB_URL`, `DEVICE_ID` | **Jangan diubah** |
-| 45–50 | Kalibrasi | Sudah berisi hasil kalibrasi alat kelompok |
-| 54 | `MODE_KALIBRASI` | `0` = normal, `1` = mode kalibrasi |
+| 35, 38 | `WIFI_SSID`, `WIFI_PASS` | Placeholder; nilai asli di `secrets.h` (Wi-Fi **2,4 GHz**, ESP32 tidak mendukung 5 GHz) |
+| 43 | `API_KEY` | `android/app/google-services.json` → `"current_key": "AIzaSy..."` (sudah terisi) |
+| 47, 50 | `DEV_EMAIL`, `DEV_PASS` | Akun perangkat dari langkah 3; sandi di `secrets.h` |
+| 54–55 | `DB_URL`, `DEVICE_ID` | **Jangan diubah** |
+| 59–64 | Kalibrasi | Sudah berisi hasil kalibrasi alat kelompok |
+| 68 | `MODE_KALIBRASI` | `0` = normal, `1` = mode kalibrasi |
 
-**Jaga kerahasiaan.** File ini ada di GitHub. Setelah diisi sandi Wi-Fi dan akun alat, **jangan di-commit**. Cara paling aman:
-1. Salin folder `agrolens_esp32` ke **luar folder proyek**, misalnya `Documents\Arduino\agrolens_esp32`.
-2. Isi pengaturan di salinan itu, lalu upload dari sana.
-3. File di folder proyek tetap berisi nilai contoh, sehingga aman di-commit.
-
-Kalau terlanjur mengisi di folder proyek, kembalikan sebelum commit dengan `git restore firmware/agrolens_esp32/agrolens_esp32.ino`.
+Sebelum commit, pastikan `git status` tidak menampilkan `secrets.h` dan `agrolens_esp32.ino` tidak berisi sandi asli.
 
 ## 5. Kalibrasi
 
