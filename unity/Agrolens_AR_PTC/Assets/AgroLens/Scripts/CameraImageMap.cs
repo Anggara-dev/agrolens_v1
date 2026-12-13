@@ -45,6 +45,31 @@ namespace AgroLens.AR
                 case 180: sx = 1f - u; sy = 1f - v; break;
                 default: sx = u; sy = v; break;
             }
+            return RawToDir(k, rot, sx, sy);
+        }
+
+        /// <summary>Kebalikan [ImageToDir]. false bila arah tidak ke depan kamera.</summary>
+        public static bool DirToImage(XRCameraIntrinsics k, int rot, Vector3 dir, out Vector2 uv)
+        {
+            uv = default;
+            if (!DirToRaw(k, rot, dir, out var s)) return false;
+            float sx = s.x, sy = s.y;
+            switch (rot)
+            {
+                case 90: uv = new Vector2(1f - sy, sx); break;
+                case 270: uv = new Vector2(sy, 1f - sx); break;
+                case 180: uv = new Vector2(1f - sx, 1f - sy); break;
+                default: uv = new Vector2(sx, sy); break;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Titik gambar CPU yang belum diputar (0..1, y dari atas, seperti data bidang Y ARCore) -> arah pandang
+        /// kamera (z = 1). Dipakai juga oleh kedalaman dari gerak HP (DepthFromMotion), yang membaca gambar CPU apa adanya.
+        /// </summary>
+        public static Vector3 RawToDir(XRCameraIntrinsics k, int rot, float sx, float sy)
+        {
             var a = (sx * k.resolution.x - k.principalPoint.x) / k.focalLength.x; // ke kanan gambar CPU
             var b = (sy * k.resolution.y - k.principalPoint.y) / k.focalLength.y; // ke bawah gambar CPU
             float right, down; // pada gambar tegak = pada layar
@@ -58,10 +83,10 @@ namespace AgroLens.AR
             return new Vector3(right, -down, 1f);
         }
 
-        /// <summary>Kebalikan [ImageToDir]. false bila arah tidak ke depan kamera.</summary>
-        public static bool DirToImage(XRCameraIntrinsics k, int rot, Vector3 dir, out Vector2 uv)
+        /// <summary>Kebalikan [RawToDir]. false bila arah tidak ke depan kamera.</summary>
+        public static bool DirToRaw(XRCameraIntrinsics k, int rot, Vector3 dir, out Vector2 s)
         {
-            uv = default;
+            s = default;
             if (dir.z <= 1e-5f) return false;
             var right = dir.x / dir.z;
             var down = -dir.y / dir.z;
@@ -73,15 +98,8 @@ namespace AgroLens.AR
                 case 180: a = -right; b = -down; break;
                 default: a = right; b = down; break;
             }
-            var sx = (a * k.focalLength.x + k.principalPoint.x) / k.resolution.x;
-            var sy = (b * k.focalLength.y + k.principalPoint.y) / k.resolution.y;
-            switch (rot)
-            {
-                case 90: uv = new Vector2(1f - sy, sx); break;
-                case 270: uv = new Vector2(sy, 1f - sx); break;
-                case 180: uv = new Vector2(1f - sx, 1f - sy); break;
-                default: uv = new Vector2(sx, sy); break;
-            }
+            s = new Vector2((a * k.focalLength.x + k.principalPoint.x) / k.resolution.x,
+                (b * k.focalLength.y + k.principalPoint.y) / k.resolution.y);
             return true;
         }
 

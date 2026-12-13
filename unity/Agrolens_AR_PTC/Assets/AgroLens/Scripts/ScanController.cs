@@ -10,9 +10,12 @@
 //    daun akan menembus ke tanah di belakangnya dan label menjadi terlalu jauh. Bila semuanya belum ada,
 //    ditunggu sebentar (titik fitur bertambah saat HP bergerak pelan) sebelum memakai perkiraan jarak.
 // 3. Label diikat ke ARAnchor dunia (tidak ke bidang, yang terus diperbarui ARCore), sehingga tetap di titik itu.
-// 4. Label TERKUNCI di bagian yang terdeteksi penyakit. Kedalamannya hanya boleh diperhalus sebentar setelah
-//    ditempel dan selama HP masih di posisi saat foto diambil: pergeseran sepanjang garis pandang itu tidak
-//    tampak di layar. Begitu HP bergeser, atau setelah [refineWindow] detik, label dikunci dan tidak bergerak lagi.
+// 4. Label TERKUNCI di bagian yang terdeteksi penyakit: hanya jaraknya di garis pandang saat foto diambil yang
+//    boleh diperbaiki, dan hanya oleh bukti yang lebih kuat (lebih banyak titik fitur di kotak tanaman, atau jarak
+//    dari gerak HP, lihat DepthFromMotion). Jarak yang salah membuat label ikut bergeser saat HP digeser
+//    (paralaks): uji di Infinix X6833B, label berjarak perkiraan kadang tidak tetap di tempat. Label dengan jarak
+//    perkiraan / sedikit titik terus diperbaiki sampai jaraknya pasti (lalu dikunci) atau [refineMax] detik lewat.
+//    Perbaikan digeser halus, sehingga label tampak meluncur ke tanaman, bukan melompat.
 // 5. Hasil baru yang jatuh di dekat label lama memperbarui isi label itu dan tidak membuat label kembar. Bila label
 //    lama ternyata tampak jauh dari bagian yang baru terdeteksi, label dipindah ke bagian itu (anchor baru).
 // 6. Saat pelacakan hilang, label disembunyikan (posisinya tidak dapat dipercaya) dan muncul lagi
@@ -40,9 +43,7 @@ namespace AgroLens.AR
         [Tooltip("Label baru dalam jarak layar ini (porsi lebar layar) memperbarui label lama")] public float mergeScreen = 0.2f;
         [Tooltip("Sama, untuk label dengan hasil (kelas) yang sama: satu label per tanaman")] public float mergeScreenSameLabel = 0.4f;
         [Tooltip("Batas tunggu titik fitur / bidang sebelum memakai perkiraan jarak (detik)")] public float placeTimeout = 2.5f;
-        [Tooltip("Kedalaman label boleh diperhalus paling lama selama ini setelah ditempel, lalu dikunci (detik)")] public float refineWindow = 3f;
-        [Tooltip("Label dikunci begitu kamera bergeser lebih dari ini dari posisi saat foto diambil (meter)")] public float lockMove = 0.03f;
-        [Tooltip("Sama, untuk putaran kamera (derajat)")] public float lockTurn = 4f;
+        [Tooltip("Jarak label yang belum pasti diperbaiki paling lama selama ini setelah ditempel, lalu dikunci (detik)")] public float refineMax = 25f;
         [Header("Kunci lokasi label")]
         [Tooltip("Kamera dianggap melompat (pelacakan ARCore dikoreksi) bila bergeser lebih dari ini dalam satu frame (meter)")] public float cameraJump = 0.10f;
         [Tooltip("Sama, untuk putaran kamera dalam satu frame (derajat)")] public float cameraJumpTurn = 25f;
@@ -76,6 +77,14 @@ namespace AgroLens.AR
         Quaternion _prevCamRot;
         bool _hasPrevCam;
         int _dbgCamJumps, _dbgAnchorJumps, _dbgFast, _dbgMoved;
+        int _dbgMotionHit, _dbgMotionMiss, _dbgFixed;
+        string _dbgMotion = "-";
+        int _grayVersion, _motionTurn;
+
+        // Bukti jarak label (PlantLabel.Evidence): perkiraan 0, bidang 4, titik fitur 0,4 per titik, gerak HP setengah
+        // paralaksnya (piksel, DepthFromMotion.Combine). Mulai [LockEvidence] (±25 titik, atau paralaks ±20 piksel =
+        // galat ±5 %) label dikunci.
+        const float LockEvidence = DepthFromMotion.LockEvidence;
 
         // titik fitur ARCore beberapa detik terakhir (posisi dunia), dikunci dengan id titik dari ARCore
         struct CloudPoint
@@ -104,6 +113,7 @@ namespace AgroLens.AR
         {
             public ResultMsg result;
             public Pose cam;
+            public MotionRef motion;
             public float since;
             public bool hinted;
         }
@@ -271,12 +281,14 @@ namespace AgroLens.AR
             if (Demo)
             {
                 var ray = RayFrom(cam, ImageToScreen(r.u, r.v));
-                Place(r, cam, ray.GetPoint(fallbackDistance), "instant", null);
+                Place(r, cam, ray.GetPoint(fallbackDistance), "instant", null, null);
                 return;
             }
             // Hasil untuk objek yang sama dari frame sebelumnya yang belum sempat ditempel: ganti yang lama.
             _pending.RemoveAll(p => p.result.label == r.label);
-            _pending.Add(new Pending { result = r, cam = cam, since = Time.unscaledTime });
+            // Bagian gambar rujukan diambil sekarang: gambar frame itu hanya disimpan beberapa detik.
+            var motion = streamer == null ? null : DepthFromMotion.MakeRef(streamer.GrayOf(r.seq), RayFrom(cam, ImageToScreen(r.u, r.v)));
+            _pending.Add(new Pending { result = r, cam = cam, motion = motion, since = Time.unscaledTime });
             while (_pending.Count > 3) _pending.RemoveAt(0);
             TryPlacePending();
         }
@@ -301,7 +313,7 @@ namespace AgroLens.AR
                     continue;
                 }
                 _pending.RemoveAt(i);
-                Place(p.result, p.cam, pos, method, plane);
+                Place(p.result, p.cam, pos, method, plane, p.motion);
             }
         }
 
@@ -393,8 +405,10 @@ namespace AgroLens.AR
             return true;
         }
 
-        void Place(ResultMsg r, Pose cam, Vector3 pos, string method, ARPlane plane)
+        void Place(ResultMsg r, Pose cam, Vector3 pos, string method, ARPlane plane, MotionRef motion)
         {
+            var points = method == "point" ? _resolvedPoints : 0;
+            var evidence = EvidenceOf(method, points);
             var label = FindNear(r, pos);
             string info;
             var screen = ImageToScreen(r.u, r.v);
@@ -414,7 +428,7 @@ namespace AgroLens.AR
                 var (anchorGo, anchor) = NewAnchor(pos, r);
                 label.MoveTo(anchorGo.transform, pos);
                 label.Anchor = anchor;
-                label.SetPlacement(cam, ray, box, method, method == "point" ? _resolvedPoints : 0);
+                label.SetPlacement(cam, ray, box, method, points, evidence, motion);
                 if (oldAnchor != null) Destroy(oldAnchor.gameObject);
                 label.Apply(r);
                 label.Pulse();
@@ -425,16 +439,23 @@ namespace AgroLens.AR
             }
             else if (label != null)
             {
-                // Label sudah menempel di bagian yang terdeteksi: hanya isinya yang diperbarui, posisinya tetap.
+                // Label sudah menempel di bagian yang terdeteksi: isinya diperbarui. Posisinya tetap, kecuali jarak
+                // hasil baru jauh lebih pasti (mis. label lama hanya perkiraan jarak): label digeser halus ke situ.
                 label.Apply(r);
                 label.Pulse();
                 info = Loc.T("Label diperbarui", "Label updated");
+                if (evidence > label.Evidence + 1f)
+                {
+                    label.SetPlacement(cam, ray, box, method, points, evidence, motion);
+                    label.SetDepthPosition(pos);
+                    _dbgFixed++;
+                }
             }
             else
             {
                 var (anchorGo, anchor) = NewAnchor(pos, r);
                 label = PlantLabel.Create(anchorGo.transform, pos, r, arCamera, OpenDetail);
-                label.SetPlacement(cam, ray, box, method, method == "point" ? _resolvedPoints : 0);
+                label.SetPlacement(cam, ray, box, method, points, evidence, motion);
                 label.Anchor = anchor;
                 _labels.Add(label);
                 while (_labels.Count > maxLabels)
@@ -452,7 +473,9 @@ namespace AgroLens.AR
             var title = PlantLabel.TitleOf(r);
             _hud.MarkPlaced(r.check != null && !string.IsNullOrEmpty(r.check.h) ? $"{title} · {r.check.h}" : title);
             _hud.ShowResult(r);
-            _hud.Toast(info + (r.saved ? Loc.T(" · tersimpan ke Riwayat", " · saved to History") : ""));
+            // jarak masih perkiraan: HP perlu digeser sedikit agar jaraknya bisa diukur (paralaks)
+            var hint = label.Evidence < 4f && !label.Locked ? Loc.T(" · geser HP sedikit ke samping agar label pas", " · move the phone slightly sideways to settle the label") : "";
+            _hud.Toast(info + (r.saved ? Loc.T(" · tersimpan ke Riwayat", " · saved to History") : "") + hint, hint.Length > 0 ? 3.6f : 2.4f);
             _hud.SetLabelCount(_labels.Count);
         }
 
@@ -629,41 +652,98 @@ namespace AgroLens.AR
         }
 
         /// <summary>
-        /// Label yang ditempel dengan perkiraan jarak / bidang / sedikit titik boleh diperhalus sebentar: bila titik
-        /// fitur di kotak tanaman (dilihat dari posisi kamera saat foto diambil) sudah cukup, label pindah ke
-        /// kedalaman itu sepanjang garis pandang yang sama. Selama HP masih di posisi saat foto diambil, pergeseran
-        /// itu tidak tampak di layar (label tetap di bercak). Begitu HP bergeser atau [refineWindow] lewat, label
-        /// dikunci: posisinya tidak diubah lagi, hanya ARCore (anchor) yang menjaganya tetap di tempat.
+        /// Jarak label yang belum pasti diperbaiki sepanjang garis pandang saat foto diambil, hanya oleh bukti yang lebih
+        /// kuat: (1) jarak dari gerak HP (bagian gambar rujukan dicari lagi setelah HP bergeser, DepthFromMotion), dan
+        /// (2) titik fitur ARCore di kotak tanaman dilihat dari posisi kamera saat foto diambil (titik bertambah saat
+        /// HP bergerak). Label dikunci begitu jaraknya pasti ([LockEvidence]) atau setelah [refineMax] detik; setelah
+        /// itu hanya ARCore (anchor) yang menjaganya tetap di tempat.
         /// </summary>
         void RefineLabels()
         {
-            if (Demo || !Tracking) return;
+            if (Demo || !Tracking)
+            {
+                if (streamer != null) streamer.GrayWanted = false;
+                return;
+            }
             var now = Time.unscaledTime;
-            var camT = arCamera.transform;
+            var wanted = false;
             foreach (var l in _labels)
             {
                 if (l == null || l.Locked) continue;
-                var from = l.PlacedFrom;
-                if (now - l.PlacedAt > refineWindow ||
-                    Vector3.Distance(camT.position, from.position) > lockMove ||
-                    Quaternion.Angle(camT.rotation, from.rotation) > lockTurn)
+                if (l.Evidence >= LockEvidence || now - l.PlacedAt > refineMax)
+                {
                     l.Lock();
+                    continue;
+                }
+                if (l.Motion != null) wanted = true;
             }
+            if (streamer != null) streamer.GrayWanted = wanted;
+
+            // 1. jarak dari gerak HP, setiap ada gambar kamera baru (±5 kali per detik). Paling banyak 2 label per gambar
+            //    (±2 ms per label), bergiliran, agar tampilan kamera tidak tersendat.
+            if (streamer != null && streamer.GrayVersion != _grayVersion)
+            {
+                _grayVersion = streamer.GrayVersion;
+                var g = streamer.LatestGray;
+                var budget = 2;
+                var count = _labels.Count;
+                _motionTurn = count == 0 ? 0 : (_motionTurn + 1) % count;
+                for (var k = 0; k < count && budget > 0; k++)
+                {
+                    var l = _labels[(_motionTurn + k) % count];
+                    if (l == null || l.Locked || l.Motion == null || !l.gameObject.activeInHierarchy) continue;
+                    budget--;
+                    if (!DepthFromMotion.Match(l.Motion, g, out var e))
+                    {
+                        _dbgMotionMiss++;
+                        _dbgMotion = DepthFromMotion.LastReject;
+                        continue;
+                    }
+                    _dbgMotionHit++;
+                    _dbgMotion = $"{e.depth:0.00}m·{e.disparity:0}px·{e.score:0.00}·{e.baseline * 100f:0.0}cm";
+                    if (!DepthFromMotion.Combine(l.Estimates, e, out var depth, out var evidence) || evidence <= l.Evidence + 0.5f) continue;
+                    Correct(l, l.PlacedRay.GetPoint(depth), "motion", evidence);
+                }
+            }
+
+            // 2. titik fitur ARCore di kotak tanaman
             if (now < _refineAt) return;
             _refineAt = now + 0.25f;
             foreach (var l in _labels)
             {
                 if (l == null || l.Locked || !l.gameObject.activeInHierarchy) continue;
                 if (!DepthFromPoints(l.PlacedFrom, l.PlacedBox, 5, out var z, out var count)) continue;
-                if (l.Method == "point" && count < l.DepthPoints * 1.5f + 3) continue; // bukti baru belum lebih kuat
-                var pos = AtDepth(l.PlacedFrom, l.PlacedRay, z);
-                l.Method = "point";
+                var evidence = EvidenceOf("point", count);
+                if (evidence <= l.Evidence + 0.5f) continue; // bukti baru belum lebih kuat
                 l.DepthPoints = count;
-                l.SetDepthPosition(pos);
-                _lastDepth = Mathf.Clamp(z, 0.15f, 3f);
                 _dbgPlace = $"halus·{count}·{z:0.00}m";
+                Correct(l, AtDepth(l.PlacedFrom, l.PlacedRay, z), "point", evidence);
             }
         }
+
+        /// <summary>Jarak label diganti (digeser halus); dikunci bila sudah pasti.</summary>
+        void Correct(PlantLabel l, Vector3 pos, string method, float evidence)
+        {
+            var shift = Vector3.Distance(l.transform.position, pos);
+            l.Method = method;
+            l.Evidence = evidence;
+            l.SetDepthPosition(pos);
+            _lastDepth = Mathf.Clamp(Vector3.Dot(pos - l.PlacedFrom.position, l.PlacedFrom.forward), 0.15f, 3f);
+            _dbgFixed++;
+            if (evidence >= LockEvidence) l.Lock();
+            if (shift < 0.02f || l.CorrectionShown) return;
+            l.CorrectionShown = true;
+            var d = Vector3.Distance(l.PlacedFrom.position, pos);
+            _hud.Toast($"{Loc.T("Posisi label disesuaikan", "Label position adjusted")} ({MethodText(method)}, ±{Theme.Num(d, 2)} m)");
+        }
+
+        /// <summary>Bukti jarak dari cara label ditempel (lihat [LockEvidence]).</summary>
+        static float EvidenceOf(string method, int points) => method switch
+        {
+            "point" => Mathf.Min(points, 25) * 0.4f,
+            "plane" => 4f,
+            _ => 0f,
+        };
 
         /// <summary>Titik fitur yang sedang tampak digambar di HUD selama analisis berjalan.</summary>
         void UpdateSparkles()
@@ -743,10 +823,23 @@ namespace AgroLens.AR
                           (_dbgHasP0 ? $"titik sah {V(_dbgRaw)} di kamera {V(_dbgP0Cam)}" : "titik sah -") +
                           $" · langkah {_dbgSteps}\n{MapText}\n" +
                           $"kunci lokasi: lompat kamera {_dbgCamJumps} · anchor {_dbgAnchorJumps} · terlalu cepat {_dbgFast} · label dipindah {_dbgMoved}" +
-                          (Time.unscaledTime < _unstableUntil ? " · label disembunyikan" : ""));
+                          (Time.unscaledTime < _unstableUntil ? " · label disembunyikan" : "") +
+                          $"\njarak dari gerak HP: cocok {_dbgMotionHit} · gagal {_dbgMotionMiss} · terakhir {_dbgMotion} · jarak diperbaiki {_dbgFixed} · {LabelState()}");
         }
 
         static string V(Vector3 v) => $"({v.x:0.00},{v.y:0.00},{v.z:0.00})";
+
+        /// <summary>Diagnostik: cara jarak label terbaru ditentukan, buktinya, dan apakah sudah dikunci.</summary>
+        string LabelState()
+        {
+            for (var i = _labels.Count - 1; i >= 0; i--)
+            {
+                var l = _labels[i];
+                if (l == null) continue;
+                return $"label {l.Method} bukti {l.Evidence:0.0}{(l.Locked ? " terkunci" : "")}{(l.Motion == null ? " tanpa rujukan" : "")}";
+            }
+            return "label -";
+        }
 
         string FrameSize => streamer == null || streamer.LastSize.x == 0 ? "-" : $"{streamer.LastSize.x}×{streamer.LastSize.y}";
 
@@ -803,6 +896,7 @@ namespace AgroLens.AR
             "plane" => Loc.T("permukaan", "surface"),
             "depth" => Loc.T("kedalaman", "depth"),
             "point" => Loc.T("titik fitur", "feature point"),
+            "motion" => Loc.T("gerak HP", "phone motion"),
             _ => Loc.T("perkiraan jarak", "estimated distance"),
         };
 

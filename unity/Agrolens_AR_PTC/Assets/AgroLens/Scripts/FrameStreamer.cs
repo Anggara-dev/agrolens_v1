@@ -13,6 +13,9 @@
 // dan JSON dikerjakan di thread latar (ImageConversion.EncodeArrayToJPG dan JsonUtility aman dipakai di luar
 // thread utama), lalu pesannya dikirim dari Update. Sebelumnya semua itu di thread utama dan membuat tampilan
 // kamera tersendat setiap kali frame dikirim (±3 kali per detik).
+// Bidang Y (terang) gambar CPU setiap frame yang dikirim juga disimpan (8 terakhir), dan selama ada label yang
+// jaraknya belum pasti gambar terang tetap diambil ±5 kali per detik walau analisis dijeda. Keduanya dipakai untuk
+// mengukur jarak label dari gerak HP (DepthFromMotion). Hanya disalin (tanpa konversi), ±0,3 MB per gambar.
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -36,6 +39,35 @@ namespace AgroLens.AR
 
         /// <summary>Mode hemat: frame dikirim lebih jarang.</summary>
         public bool Eco { get; set; }
+
+        [Tooltip("Jeda minimal antar-gambar pantauan untuk jarak label dari gerak HP (detik)")] public float grayInterval = 0.2f;
+
+        /// <summary>
+        /// Ada label yang jaraknya belum pasti: gambar terang (bidang Y gambar CPU) tetap diambil walau analisis
+        /// dijeda, untuk jarak label dari gerak HP (DepthFromMotion).
+        /// </summary>
+        public bool GrayWanted { get; set; }
+
+        /// <summary>Gambar terang terbaru (frame yang dikirim atau gambar pantauan); [GrayVersion] bertambah tiap gambar baru.</summary>
+        public GrayFrame LatestGray { get; private set; }
+
+        public int GrayVersion { get; private set; }
+
+        /// <summary>Gambar terang frame [seq] yang dikirim ke Flutter (rujukan jarak dari gerak HP); null bila sudah terhapus.</summary>
+        public GrayFrame GrayOf(int seq)
+        {
+            foreach (var g in _sentGray)
+                if (g != null && g.seq > 0 && g.seq == seq) return g;
+            return null;
+        }
+
+        // Gambar terang 8 frame terakhir yang dikirim (hasil tervalidasi menunjuk salah satunya lewat seq), dan dua
+        // gambar pantauan bergantian. Penampungnya dipakai ulang agar tidak membebani pengumpul sampah memori.
+        const int GrayMaxSide = 640;
+        readonly GrayFrame[] _sentGray = new GrayFrame[8];
+        readonly GrayFrame[] _watchGray = { new GrayFrame { seq = -1 }, new GrayFrame { seq = -1 } };
+        int _sentGrayNext, _watchNext;
+        float _lastGray = -10f;
 
         const int PoseHistory = 48;
         readonly Dictionary<int, Pose> _poses = new Dictionary<int, Pose>();
@@ -176,74 +208,142 @@ namespace AgroLens.AR
         void OnFrame(ARCameraFrameEventArgs _)
         {
             TrackMotion();
-            var bridge = AgroBridge.Instance;
-            if (!Streaming || bridge == null || !bridge.Embedded) return;
-            ListenForResults();
-            if (_encoding || HasOutput) return; // frame sebelumnya masih disiapkan / belum terkirim
             var now = Time.unscaledTime;
-            if (now - _lastSent < (Eco ? ecoInterval : interval)) return;
-            if (_awaiting && now - _lastSent < 2f) return; // Flutter belum membalas; batas tunggu 2 detik
+            var bridge = AgroBridge.Instance;
+            var send = Streaming && bridge != null && bridge.Embedded;
+            if (send)
+            {
+                ListenForResults();
+                if (_encoding || HasOutput) send = false; // frame sebelumnya masih disiapkan / belum terkirim
+                else if (now - _lastSent < (Eco ? ecoInterval : interval)) send = false;
+                else if (_awaiting && now - _lastSent < 2f) send = false; // Flutter belum membalas; batas tunggu 2 detik
+            }
+            // gambar pantauan untuk jarak label dari gerak HP (juga saat analisis dijeda setelah hasil tervalidasi)
+            var watch = GrayWanted && now - _lastGray >= grayInterval;
+            if (!send && !watch) return;
             if (!cameraManager.TryAcquireLatestCpuImage(out var image)) return;
 
-            Job job;
+            Job job = null;
             using (image)
             {
-                var factor = Mathf.Max(1, Mathf.CeilToInt(Mathf.Max(image.width, image.height) / (float)maxSide));
-                var w = image.width / factor;
-                var h = image.height / factor;
-                var conv = new XRCpuImage.ConversionParams
-                {
-                    inputRect = new RectInt(0, 0, image.width, image.height),
-                    outputDimensions = new Vector2Int(w, h),
-                    outputFormat = TextureFormat.RGBA32,
-                    // MirrorX = urutan baris dibalik (baris bawah dulu, sesuai tekstur Unity yang diharapkan Rotate dan
-                    // EncodeArrayToJPG). Dulu dipakai MirrorY, padahal MirrorY membalik kiri-kanan tiap baris. Cermin
-                    // kiri-kanan + baris yang dianggap terbalik = putar 180°, sehingga di HP uji (10 Des 2026) gambar
-                    // ke model terbalik dan kotak/label AR tertempel di titik cerminnya terhadap tengah gambar.
-                    transformation = XRCpuImage.Transformation.MirrorX,
-                };
-                var size = image.GetConvertedDataSize(conv);
-                if (_raw == null || _raw.Length != size) _raw = new byte[size];
-                using (var raw = new NativeArray<byte>(size, Allocator.Temp))
-                {
-                    image.Convert(conv, raw);
-                    raw.CopyTo(_raw);
-                }
-
-                var rot = RotationForScreen();
-                var (ow, oh) = rot % 180 == 0 ? (w, h) : (h, w);
-                ImageAspect = ow / (float)oh;
-                LastSize = new Vector2Int(ow, oh);
-                UpdateMapping(image.width, image.height, rot);
-                var view = VisibleRect();
-                _seq++;
                 var cam = cameraManager.transform;
-                _poses[_seq] = new Pose(cam.position, cam.rotation);
-                _poseOrder.Enqueue(_seq);
-                while (_poseOrder.Count > PoseHistory) _poses.Remove(_poseOrder.Dequeue());
-                job = new Job
+                var pose = new Pose(cam.position, cam.rotation);
+                if (send)
                 {
-                    w = w,
-                    h = h,
-                    rot = rot,
-                    quality = jpegQuality,
-                    msg = new FrameOutMsg
-                    {
-                        seq = _seq,
-                        w = ow,
-                        h = oh,
-                        t = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-                        vx1 = view.xMin,
-                        vy1 = view.yMin,
-                        vx2 = view.xMax,
-                        vy2 = view.yMax,
-                        motion = ImageMotion,
-                    },
-                };
+                    job = PrepareFrame(image, pose);
+                    var g = _sentGray[_sentGrayNext] ??= new GrayFrame();
+                    if (CaptureGray(image, g, pose, _seq, now)) _sentGrayNext = (_sentGrayNext + 1) % _sentGray.Length;
+                    else g.seq = -1;
+                }
+                else
+                {
+                    UpdateMapping(image.width, image.height, RotationForScreen());
+                    if (CaptureGray(image, _watchGray[_watchNext], pose, 0, now)) _watchNext ^= 1;
+                }
             }
+            if (job == null) return;
             _lastSent = now;
             _encoding = true;
             if (!ThreadPool.QueueUserWorkItem(Encode, job)) _encoding = false;
+        }
+
+        /// <summary>
+        /// Bidang Y (terang) gambar CPU ARCore -> [g], apa adanya (tanpa diputar; diperkecil hanya bila sisi
+        /// terpanjangnya di atas 640 px). false bila formatnya bukan YUV ARCore atau intrinsik kamera tidak tersedia.
+        /// </summary>
+        bool CaptureGray(XRCpuImage image, GrayFrame g, Pose pose, int seq, float now)
+        {
+            if (!_hasIntr || image.format != XRCpuImage.Format.AndroidYuv420_888 || image.planeCount < 1) return false;
+            var f = Mathf.Max(1, Mathf.CeilToInt(Mathf.Max(image.width, image.height) / (float)GrayMaxSide));
+            int w = image.width / f, h = image.height / f;
+            if (g.px == null || g.px.Length != w * h) g.px = new byte[w * h];
+            var plane = image.GetPlane(0);
+            var data = plane.data;
+            int rs = plane.rowStride, ps = plane.pixelStride;
+            for (var y = 0; y < h; y++)
+            {
+                var src = y * f * rs;
+                if (f == 1 && ps == 1)
+                {
+                    var n = Mathf.Min(w, data.Length - src);
+                    if (n <= 0) return false;
+                    NativeArray<byte>.Copy(data, src, g.px, y * w, n);
+                    continue;
+                }
+                for (var x = 0; x < w; x++)
+                {
+                    var si = src + x * f * ps;
+                    if (si >= data.Length) return false;
+                    g.px[y * w + x] = data[si];
+                }
+            }
+            g.w = w;
+            g.h = h;
+            g.pose = pose;
+            g.k = _intr;
+            g.rot = _rot;
+            g.seq = seq;
+            g.time = now;
+            _lastGray = now;
+            LatestGray = g;
+            GrayVersion++;
+            return true;
+        }
+
+        /// <summary>Gambar CPU -> RGBA (dikirim ke thread latar) dan data frame. Pose kamera frame ini dicatat per seq.</summary>
+        Job PrepareFrame(XRCpuImage image, Pose pose)
+        {
+            var factor = Mathf.Max(1, Mathf.CeilToInt(Mathf.Max(image.width, image.height) / (float)maxSide));
+            var w = image.width / factor;
+            var h = image.height / factor;
+            var conv = new XRCpuImage.ConversionParams
+            {
+                inputRect = new RectInt(0, 0, image.width, image.height),
+                outputDimensions = new Vector2Int(w, h),
+                outputFormat = TextureFormat.RGBA32,
+                // MirrorX = urutan baris dibalik (baris bawah dulu, sesuai tekstur Unity yang diharapkan Rotate dan
+                // EncodeArrayToJPG). Dulu dipakai MirrorY, padahal MirrorY membalik kiri-kanan tiap baris. Cermin
+                // kiri-kanan + baris yang dianggap terbalik = putar 180°, sehingga di HP uji (10 Des 2026) gambar
+                // ke model terbalik dan kotak/label AR tertempel di titik cerminnya terhadap tengah gambar.
+                transformation = XRCpuImage.Transformation.MirrorX,
+            };
+            var size = image.GetConvertedDataSize(conv);
+            if (_raw == null || _raw.Length != size) _raw = new byte[size];
+            using (var raw = new NativeArray<byte>(size, Allocator.Temp))
+            {
+                image.Convert(conv, raw);
+                raw.CopyTo(_raw);
+            }
+
+            var rot = RotationForScreen();
+            var (ow, oh) = rot % 180 == 0 ? (w, h) : (h, w);
+            ImageAspect = ow / (float)oh;
+            LastSize = new Vector2Int(ow, oh);
+            UpdateMapping(image.width, image.height, rot);
+            var view = VisibleRect();
+            _seq++;
+            _poses[_seq] = pose;
+            _poseOrder.Enqueue(_seq);
+            while (_poseOrder.Count > PoseHistory) _poses.Remove(_poseOrder.Dequeue());
+            return new Job
+            {
+                w = w,
+                h = h,
+                rot = rot,
+                quality = jpegQuality,
+                msg = new FrameOutMsg
+                {
+                    seq = _seq,
+                    w = ow,
+                    h = oh,
+                    t = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                    vx1 = view.xMin,
+                    vy1 = view.yMin,
+                    vx2 = view.xMax,
+                    vy2 = view.yMax,
+                    motion = ImageMotion,
+                },
+            };
         }
 
         /// <summary>Thread latar: putar gambar, JPEG, base64, JSON. Tidak menyentuh objek Unity.</summary>
