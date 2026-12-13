@@ -166,7 +166,7 @@ void main() {
         expect(['mendukung', 'tidakMendukung', 'normal', 'catatan', 'tidakAda'], contains((x as Map)['k']));
       }
       expect(h.alsoDetected, contains('Brown Spot'));
-      expect(((c['o'] as List).single as Map)['l'], 'Brown Spot');
+      expect(c.containsKey('o'), isFalse); // kemungkinan penyakit lain tidak lagi dikirim ke lembar detail
       // Harus bisa dikodekan JSON (dikirim sebagai string ke Unity).
       expect(() => jsonEncode(m), returnsNormally);
     });

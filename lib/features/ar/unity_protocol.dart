@@ -228,7 +228,8 @@ Map<String, dynamic> validatedMsg({
 /// Hasil PHM v5 -> blok `check` pada pesan `validated` (ValidationMsg di AgroMessages.cs).
 /// Label 3D dan lembar detail Unity menampilkan: relasi tiap faktor lingkungan terhadap penyakit
 /// (mendukung / tidak mendukung / perlu diperhatikan / tidak dapat dinilai), tingkat risiko, narasi
-/// hubungan kamera–sensor, dan penyakit lain yang juga terdeteksi kamera.
+/// hubungan kamera–sensor. Penyakit lain yang juga terdeteksi kamera tidak lagi dikirim (revisi Des 2026), sehingga
+/// bagian "Kemungkinan penyakit lain" di lembar detail Unity tidak tampil.
 Map<String, dynamic> phmCheckJson(PlantHealthResult h) {
   final links = [
     for (final l in h.links)
@@ -272,17 +273,6 @@ Map<String, dynamic> phmCheckJson(PlantHealthResult h) {
           't': l.message,
         },
     ],
-    if (h.alsoDetected.isNotEmpty)
-      'o': [
-        for (final n in h.alsoDetected)
-          {
-            'l': n,
-            'sc': _r3((h.alsoDetectedScores[n] ?? h.fused[n] ?? 0.0).clamp(0.0, 1.0).toDouble()),
-            'v': 'tidak_dicek',
-            'h': tr('Juga terdeteksi kamera', 'Also detected by the camera'),
-            's': '',
-          },
-      ],
   };
 }
 

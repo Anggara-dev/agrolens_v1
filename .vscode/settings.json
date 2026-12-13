@@ -1,0 +1,8 @@
+{
+  // Project Unity (unity/Agrolens_AR_PTC) dibuka lewat Unity, bukan VS Code. Tanpa ini C# Dev Kit memuat
+  // file .csproj Unity (membuat agrolens_v1.sln sendiri) dan gagal karena .NET SDK tidak terpasang.
+  "dotnet.preferCSharpExtension": true,
+  "dotnet.defaultSolution": "disable",
+  // Debug .NET tidak dipakai di project ini; jangan tampilkan peringatan "The .NET SDK cannot be located".
+  "csharp.suppressDotnetInstallWarning": true
+}

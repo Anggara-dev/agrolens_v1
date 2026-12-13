@@ -10,8 +10,9 @@
 //   5. Relevansi       : apakah temuan SC dan data IoT layak dianalisis bersama (phm_relevance.dart, R1–R5).
 //   6. Relasi SC–IoT   : aturan bersumber BL-/HD-/BC-/TG- menilai apakah lingkungan MENDUKUNG penyakit itu.
 //                        Data IoT tidak pernah menentukan atau mengganti nama penyakit.
-//   7. Risiko          : dasar = tingkat keyakinan (dugaan paling tinggi sedang), naik paling banyak satu tingkat
-//                        oleh faktor pendukung (matriks bagian 6); hanya dihitung bila ada temuan penyakit.
+//   7. Risiko          : dasar = yang lebih tinggi antara tingkat keyakinan (dugaan paling tinggi sedang) dan
+//                        keparahan gejala (jumlah & luas gejala yang ditandai SC, revisi v5.3), lalu naik paling
+//                        banyak satu tingkat oleh faktor pendukung (matriks bagian 6); hanya bila ada temuan penyakit.
 //   8. Saran           : per penyakit, aturan pemicu, dan fase pertumbuhan (matriks bagian 7), dengan kode sumber.
 //   9. Keluaran        : status hasil, ringkasan, gejala, skor model, interpretasi IoT, alasan, risiko, saran,
 //                        dan keterbatasan, semuanya disusun dari data pindaian (tidak ada teks diagnosis statis).
@@ -65,6 +66,26 @@ class PlantHealthConfig {
   final double cnnDiseaseStrictMin; // K5 tanpa kotak untuk Blas / Bercak Cokelat / HDB (0,95)
   final double cnnAltMin; // peluang CNN penyakit lain >= ini disebut "kemungkinan lain" (0,20)
 
+  // Keparahan gejala (revisi v5.3, uji lapangan Des 2026): serangan parah sempat berisiko "sedang/rendah" karena
+  // risiko hanya mengikuti keyakinan model. Keparahan dinilai dari kotak YOLO kelas terpilih (rancangan, perlu
+  // dikalibrasi dengan foto lapangan):
+  // - per bercak (Blas, Bercak Cokelat): sedang >= lesionMid (3) bercak atau >= 5 % bidang; berat >= lesionHigh (10)
+  //   bercak atau >= 20 % bidang.
+  // - per area (HDB, Tungro): sedang >= 2 area atau >= 10 % bidang; berat >= 4 area atau >= 30 % bidang.
+  final double sevSpotAreaMid, sevSpotAreaHigh; // 5 / 20 (% bidang gambar)
+
+  // HDB tanpa kotak (revisi v5.3, uji foto Tungro 13 Des 2026): foto Tungro terbaca CNN sebagai HDB 95–99 % tanpa
+  // satu pun kotak YOLO, sedangkan foto HDB asli selalu mendapat kotak HDB (0,63–0,80, uji v5.2). Jadi HDB yang
+  // HANYA berasal dari CNN tidak dipakai sebagai diagnosis: hasilnya "belum dapat dipastikan" + pemeriksaan pembeda
+  // HDB/Tungro. false = perilaku lama (K5 HDB tetap "dugaan").
+  final bool blockCnnOnlyBlight;
+  // ... dan bila true, pola itu dibaca sebagai "Dugaan Tungro" (keyakinan dibatasi sedang), bukan "belum dapat
+  // dipastikan". Dasar: YOLO andal untuk HDB (selalu memberi kotak) tetapi hampir tidak pernah memberi kotak Tungro,
+  // sedangkan CNN membaca daun tungro sebagai HDB. Rancangan berbasis uji terbatas (4 foto); perlu divalidasi.
+  final bool cnnOnlyBlightAsTungro;
+  final int sevPatchMid, sevPatchHigh; // 2 / 4 area
+  final double sevPatchAreaMid, sevPatchAreaHigh; // 10 / 30 (% bidang gambar)
+
   /// Batas "data terkini" untuk label riwayat (dipakai history.dart).
   Duration get sensorMaxAge => freshMax;
 
@@ -93,6 +114,14 @@ class PlantHealthConfig {
     this.cnnConfirm = 0.95,
     this.cnnDiseaseStrictMin = 0.95,
     this.cnnAltMin = 0.20,
+    this.blockCnnOnlyBlight = true,
+    this.cnnOnlyBlightAsTungro = true,
+    this.sevSpotAreaMid = 5,
+    this.sevSpotAreaHigh = 20,
+    this.sevPatchMid = 2,
+    this.sevPatchHigh = 4,
+    this.sevPatchAreaMid = 10,
+    this.sevPatchAreaHigh = 30,
   });
 }
 
@@ -193,6 +222,9 @@ class PlantHealthResult {
   final Map<String, double> alsoDetectedScores; // skor tiap penyakit di [alsoDetected] (maks YOLO / CNN)
   final int lesionCount;
   final String? lesionLevel; // sedikit | sedang | banyak (Blas / Bercak Cokelat)
+
+  /// Keparahan gejala yang ditandai SC: ringan | sedang | berat | tidak_diketahui (tanpa kotak / bukan penyakit).
+  final String severity;
   final double? plantCoverage;
   final ScCheck scCheck;
   final VisualEvidence visual;
@@ -254,6 +286,7 @@ class PlantHealthResult {
     this.alsoDetectedScores = const {},
     required this.lesionCount,
     required this.lesionLevel,
+    this.severity = 'tidak_diketahui',
     required this.plantCoverage,
     required this.scCheck,
     required this.visual,
@@ -436,6 +469,20 @@ PlantHealthResult evaluatePlantHealth(
     source = 'cnn';
     term = 'tampak sehat';
     caseId = 'K4';
+  } else if (cnnTop == 'Blight' && cnnConf >= cnnOnlyMin && cfg.blockCnnOnlyBlight) {
+    // HDB hanya dari CNN (tanpa kotak HDB): pada uji lapangan ternyata daun tungro (menguning dari ujung)
+    visualNotes.add('hdb_tanpa_kotak');
+    if (cfg.cnnOnlyBlightAsTungro) {
+      label = 'Tungro';
+      score = cfg.confMid; // skor CNN milik kelas HDB, jadi keyakinan tungro dibatasi sedang (50 %)
+      source = 'cnn';
+      term = 'dugaan';
+      caseId = 'K5';
+      visualNotes.add('hanya_cnn');
+    } else {
+      term = 'belum dapat dipastikan';
+      caseId = 'K6';
+    }
   } else if (cnnTop != 'Healthy' && cnnConf >= cnnOnlyMin) {
     // K5: penyakit HANYA dari CNN (YOLO tidak menemukan gejala) -> ambang lebih ketat
     label = cnnTop;
@@ -488,7 +535,17 @@ PlantHealthResult evaluatePlantHealth(
       : {for (final n in kYoloLabels) n: cnn[n] ?? 0.0};
 
   // ================= 3. analisis gejala visual + basis pengetahuan
-  final visual = _visualEvidence(accepted, label, source, cfg);
+  var visual = _visualEvidence(accepted, label, source, cfg);
+  if (label == 'Tungro' && visualNotes.contains('hdb_tanpa_kotak')) {
+    visual = VisualEvidence(
+      boxes: 0,
+      areaPct: 0,
+      pattern: 'tanpa_kotak',
+      description: tr('Daun tampak menguning tanpa garis gejala HDB di tepi daun; pola ini lebih sesuai dengan tungro.',
+          'The leaves look yellowed without blight streaks on the leaf edges; this pattern fits tungro better.'),
+      knowledge: visual.knowledge,
+    );
+  }
 
   // ================= 4. validasi data IoT
   String freshness;
@@ -559,15 +616,17 @@ PlantHealthResult evaluatePlantHealth(
   final envSupport = relevance.combined ? links.where((l) => l.supports && l.factor != 'phase').toList() : <PhmLink>[];
   final phaseLink = links.where((l) => l.factor == 'phase' && l.supports).firstOrNull;
 
-  // ================= 7. risiko (matriks bagian 6, PHM v5.2)
-  // Risiko dasar mengikuti tingkat keyakinan hasil kamera, sehingga keyakinan dan risiko tidak bertentangan
-  // (mis. indikasi dengan keyakinan tinggi tidak lagi berisiko "sedang" hanya karena belum ada data sensor):
-  //   indikasi (kedua model sepakat)        : dasar = tingkat keyakinan (tinggi / sedang / rendah)
-  //   dugaan (belum dikonfirmasi kedua model): dasar = tingkat keyakinan, paling tinggi sedang
-  // Faktor pendukung: lingkungan (1 faktor = 1 poin, >= 2 faktor = 2 poin), fase rentan 1, bercak banyak 1.
+  // ================= 7. risiko (matriks bagian 6, PHM v5.3)
+  // Risiko dasar = yang LEBIH TINGGI antara:
+  //   a. tingkat keyakinan hasil kamera: indikasi = tingkat keyakinan; dugaan = tingkat keyakinan, paling tinggi sedang
+  //   b. keparahan gejala yang ditandai SC (jumlah & luas kotak): ringan / sedang / berat
+  // Keparahan ditambahkan karena serangan yang sudah parah (banyak bercak / area luas) sering mendapat skor model
+  // per kotak yang hanya sedang, sehingga risikonya terbaca "sedang/rendah" padahal kondisi lahan sudah berat.
+  // Faktor pendukung: lingkungan (1 faktor = 1 poin, >= 2 faktor = 2 poin) dan fase rentan 1.
   // Skor = dasar (rendah 0 / sedang 2 / tinggi 4) + min(poin pendukung, 2); >= 4 tinggi, >= 2 sedang, lainnya
-  // rendah. Jadi faktor pendukung menaikkan risiko paling banyak satu tingkat (perlu >= 2 poin) dan risiko
-  // tidak pernah lebih rendah daripada dasar visualnya. Berlaku sama untuk keempat penyakit.
+  // rendah. Faktor pendukung menaikkan risiko paling banyak satu tingkat (perlu >= 2 poin) dan risiko tidak pernah
+  // lebih rendah daripada dasar visualnya. Berlaku sama untuk keempat penyakit.
+  final severity = isDisease && term != 'belum dapat dipastikan' ? _severity(visual, cfg) : 'tidak_diketahui';
   var riskScore = 0;
   final reasons = <String>[];
   String risk;
@@ -579,8 +638,11 @@ PlantHealthResult evaluatePlantHealth(
     reasons.add(tr('tidak ditemukan gejala penyakit pada bagian yang dipindai', 'no disease symptoms were found in the scanned part'));
   } else {
     final capped = term == 'dugaan' && level == 'tinggi';
-    final base = capped ? 'sedang' : level;
-    riskScore = switch (base) { 'tinggi' => 4, 'sedang' => 2, _ => 0 };
+    final confBase = capped ? 'sedang' : level;
+    const rankOf = {'rendah': 0, 'sedang': 2, 'tinggi': 4};
+    final sevBase = switch (severity) { 'berat' => 'tinggi', 'sedang' => 'sedang', _ => 'rendah' };
+    final base = rankOf[sevBase]! > rankOf[confBase]! ? sevBase : confBase;
+    riskScore = rankOf[base]!;
     reasons.add(term == 'indikasi'
         ? tr('indikasi (kedua model sepakat) dengan keyakinan ${levelName(level)}',
             'an indication (both models agree) with ${levelName(level)} confidence')
@@ -588,6 +650,15 @@ PlantHealthResult evaluatePlantHealth(
             ? tr('hasil masih dugaan (belum dikonfirmasi kedua model), sehingga risiko dasar dibatasi sedang walau keyakinan tinggi',
                 'the result is still only suspected (not confirmed by both models), so the base risk is capped at medium despite high confidence')
             : tr('hasil masih dugaan dengan keyakinan ${levelName(level)}', 'the result is still only suspected, with ${levelName(level)} confidence'));
+    if (severity == 'sedang' || severity == 'berat') {
+      final n = visual.boxes, area = visual.areaPct.toStringAsFixed(0);
+      final unit = visual.pattern == 'per_bercak' ? tr('bercak', 'spots') : tr('area daun', 'leaf areas');
+      reasons.add(tr('gejala ${severityName(severity)} ($n $unit, ±$area % bidang gambar)',
+          '${severityName(severity)} symptoms ($n $unit, ±$area % of the image)'));
+      if (rankOf[sevBase]! > rankOf[confBase]!) {
+        reasons.add(tr('keparahan gejala menjadi dasar risiko ${riskName(base)}', 'symptom severity sets the base risk to ${riskName(base)}'));
+      }
+    }
     var support = 0;
     if (envSupport.isNotEmpty) {
       support += envSupport.length >= 2 ? 2 : 1;
@@ -598,10 +669,6 @@ PlantHealthResult evaluatePlantHealth(
     if (phaseLink != null) {
       support += 1;
       reasons.add(tr('fase ${phaseName(crop.phase)} rentan', 'the ${phaseName(crop.phase)} stage is susceptible'));
-    }
-    if (lesionLevel == 'banyak') {
-      support += 1;
-      reasons.add(tr('bercak banyak ($lesions)', 'many lesions ($lesions)'));
     }
     riskScore += support > 2 ? 2 : support;
     risk = riskScore >= 4 ? 'tinggi' : (riskScore >= 2 ? 'sedang' : 'rendah');
@@ -620,6 +687,11 @@ PlantHealthResult evaluatePlantHealth(
   final evidence = <String>[];
   if (isDisease && term != 'belum dapat dipastikan') {
     evidence.add(visual.description);
+    if (visualNotes.contains('hdb_tanpa_kotak')) {
+      evidence.add(tr(
+          'Model klasifikasi menilai gambar mirip hawar daun bakteri (skor ${(cnnConf * 100).round()} %), tetapi model deteksi tidak menandai garis gejala HDB, padahal HDB asli selalu ditandai. Karena itu hasil dibaca sebagai dugaan tungro dan perlu dipastikan di lahan.',
+          'The classification model rates the image as resembling bacterial leaf blight (score ${(cnnConf * 100).round()} %), but the detection model marked no blight streaks, which real blight always gets. The result is therefore read as suspected tungro and needs field confirmation.'));
+    }
     if (source == 'yolo') {
       evidence.add(!hasCnn
           ? tr('Hasil klasifikasi CNN belum tersedia untuk pembanding.', 'The CNN classification is not yet available for comparison.')
@@ -652,6 +724,9 @@ PlantHealthResult evaluatePlantHealth(
           'The detection model marked ${kNamaPenyakit[top.label]} symptoms (score ${(top.conf * 100).round()} %), but the classification model is very confident the plant is healthy (score ${(cnnConf * 100).round()} %).'),
       'K7' => tr('Gejala yang ditandai memiliki skor model terlalu rendah (< ${(cfg.uncertainBelow * 100).round()} %).',
           'The marked symptoms have model scores that are too low (< ${(cfg.uncertainBelow * 100).round()} %).'),
+      _ when visualNotes.contains('hdb_tanpa_kotak') => tr(
+          'Model klasifikasi menilai gambar mirip hawar daun bakteri (skor ${(cnnConf * 100).round()} %), tetapi model deteksi tidak menandai garis gejala HDB di tepi daun. Daun menguning seperti ini juga dapat berasal dari tungro, sehingga belum dipastikan.',
+          'The classification model rates the image as resembling bacterial leaf blight (score ${(cnnConf * 100).round()} %), but the detection model marked no blight streaks on the leaf edges. Yellowing like this can also come from tungro, so it is not yet conclusive.'),
       _ when visualNotes.contains('bukan_tanaman') => tr('Gambar belum memuat cukup bagian tanaman padi.', 'The image does not contain enough of the rice plant.'),
       _ when visualNotes.contains('menunggu_cnn') => tr('Analisis model belum selesai.', 'Model analysis is not finished yet.'),
       _ => cnnTop != null && cnnTop != 'Healthy'
@@ -681,10 +756,9 @@ PlantHealthResult evaluatePlantHealth(
             'Dekatkan kamera ke bagian yang ditandai untuk memastikan.',
         'The detection model marked $marked, but the classification model rates the plant as healthy ($healthy). '
             'Move the camera closer to the marked part to confirm.'));
-  } else if (others.isNotEmpty) {
-    final list = others.map((n) => '${kNamaPenyakit[n]} ${(otherScore[n]! * 100).round()}%').join(', ');
-    notes.add(tr('Juga terdeteksi: $list.', 'Also detected: $list.'));
   }
+  // Kemungkinan penyakit lain (alsoDetected) tetap dihitung untuk log & pengujian, tetapi tidak lagi ditampilkan
+  // kepada pengguna (revisi Des 2026): diagnosis yang ditampilkan hanya hasil utama.
   if (freshness == 'terlambat') {
     notes.add(tr('Data sensor dibaca ${_when(sensor!.timestamp)} (bukan data terkini).',
         'Sensor data was read at ${_when(sensor.timestamp)} (not current).'));
@@ -742,6 +816,7 @@ PlantHealthResult evaluatePlantHealth(
     alsoDetectedScores: otherScore,
     lesionCount: lesions,
     lesionLevel: lesionLevel,
+    severity: severity,
     plantCoverage: plantCoverage,
     scCheck: ScCheck(
       plant: plant,
@@ -806,6 +881,29 @@ VisualEvidence _visualEvidence(List<Detection> dets, String? label, String sourc
   }
   return VisualEvidence(boxes: n, areaPct: areaPct, pattern: pattern, description: description, knowledge: kb);
 }
+
+/// Keparahan gejala dari kotak YOLO kelas terpilih (revisi v5.3). Tanpa kotak (hasil hanya dari CNN) keparahan
+/// tidak dapat diukur sehingga tidak ikut menentukan risiko.
+String _severity(VisualEvidence v, PlantHealthConfig cfg) {
+  if (v.boxes == 0 || v.pattern == 'tanpa_kotak') return 'tidak_diketahui';
+  final n = v.boxes, a = v.areaPct;
+  if (v.pattern == 'per_bercak') {
+    if (n >= cfg.lesionHigh || a >= cfg.sevSpotAreaHigh) return 'berat';
+    if (n >= cfg.lesionMid || a >= cfg.sevSpotAreaMid) return 'sedang';
+    return 'ringan';
+  }
+  if (n >= cfg.sevPatchHigh || a >= cfg.sevPatchAreaHigh) return 'berat';
+  if (n >= cfg.sevPatchMid || a >= cfg.sevPatchAreaMid) return 'sedang';
+  return 'ringan';
+}
+
+/// Nama tingkat keparahan untuk pengguna.
+String severityName(String s) => switch (s) {
+      'berat' => tr('berat', 'severe'),
+      'sedang' => tr('sedang', 'moderate'),
+      'ringan' => tr('ringan', 'mild'),
+      _ => tr('tidak diketahui', 'unknown'),
+    };
 
 // ------------------------------------------------------------------ interpretasi IoT
 
@@ -1136,11 +1234,25 @@ class _A {
 
 const _vegRep = {'vegetatif', 'reproduktif'};
 
+/// Pembeda HDB dan tungro di lahan (keduanya membuat daun menguning).
+String get _blightTungroText => tr(
+    'Bedakan HDB dan tungro: HDB = garis kebasahan kuning-oranye bergelombang dari tepi daun; tungro = daun menguning-oranye dari ujung, tanaman kerdil, anakan sedikit.',
+    'Tell blight and tungro apart: blight = wavy yellow-orange water-soaked streaks from the leaf edge; tungro = leaves yellow-orange from the tip, stunted plants, few tillers.');
+
 List<PhmAction> _actions(String term, String? label, String phase, List<PhmLink> links, String risk,
     List<String> visualNotes, int max) {
   bool rule(String id) => links.any((l) => l.ruleId == id && (l.supports || l.relation == 'perlu_diperhatikan'));
   final list = <_A>[];
-  if (term == 'belum dapat dipastikan') {
+  if (term == 'belum dapat dipastikan' && visualNotes.contains('hdb_tanpa_kotak')) {
+    list.addAll([
+      _A('pemeriksaan_lanjutan', _blightTungroText, sources: const ['S2', 'S3']),
+      _A('pemeriksaan_lanjutan',
+          tr('Dekatkan kamera (±20–30 cm) ke tepi daun yang bergejala, lalu pindai ulang.',
+              'Bring the camera close (±20–30 cm) to the symptomatic leaf edge, then scan again.')),
+      _A('pemantauan', tr('Periksa keberadaan wereng hijau (penular tungro) di sekitar rumpun.', 'Check for green leafhoppers (tungro carriers) around the clumps.'),
+          sources: const ['S3', 'S18']),
+    ]);
+  } else if (term == 'belum dapat dipastikan') {
     list.add(visualNotes.contains('bukan_tanaman')
         ? _A('pemeriksaan_lanjutan', tr('Arahkan kamera ke daun atau rumpun padi.', 'Point the camera at rice leaves or clumps.'))
         : _A('pemeriksaan_lanjutan',
@@ -1180,6 +1292,7 @@ List<PhmAction> _actions(String term, String? label, String phase, List<PhmLink>
               tr('Periksa tepi daun: garis kebasahan yang berubah kuning-oranye memanjang, kadang ada tetesan bakteri.',
                   'Check the leaf edges: water-soaked streaks turning long and yellow-orange, sometimes with bacterial droplets.'),
               sources: const ['S3']),
+          _A('pemeriksaan_lanjutan', _blightTungroText, sources: const ['S2', 'S3']),
           _A('air', tr('Jaga drainase; air genangan atau banjir menyebarkan bakteri antartanaman.', 'Keep drainage working; standing water or floods spread the bacteria between plants.'),
               sources: const ['S10']),
           _A('pemupukan', tr('Berikan N secukupnya; tunda pemupukan N tambahan.', 'Apply only enough N; postpone extra N fertilizer.'),
@@ -1212,6 +1325,7 @@ List<PhmAction> _actions(String term, String? label, String phase, List<PhmLink>
         break;
       case 'Tungro':
         list.addAll([
+          if (visualNotes.contains('hdb_tanpa_kotak')) _A('pemeriksaan_lanjutan', _blightTungroText, sources: const ['S2', 'S3']),
           if (term == 'dugaan')
             _A('pemeriksaan_lanjutan',
                 tr('Periksa rumpun lain: daun menguning-oranye dari ujung, tanaman kerdil, dan anakan sedikit.',
@@ -1362,7 +1476,10 @@ String healthNarrative(PlantHealthResult r) {
           'No disease symptoms were found in the scanned part; the plant looks healthy (model score $pct).'));
       break;
     default:
-      s.add(r.visualNotes.contains('bukan_tanaman')
+      s.add(r.visualNotes.contains('hdb_tanpa_kotak')
+          ? tr('Daun tampak menguning, tetapi belum dapat dibedakan antara hawar daun bakteri dan tungro dari pindaian ini.',
+              'The leaves look yellowed, but bacterial leaf blight and tungro cannot be told apart from this scan.')
+          : r.visualNotes.contains('bukan_tanaman')
           ? tr('Kamera belum mengarah ke tanaman padi, sehingga kondisi tanaman belum dapat dinilai.',
               'The camera is not pointing at rice plants yet, so the plant condition cannot be assessed.')
           : r.visualNotes.contains('model_bertentangan')
